@@ -19,7 +19,7 @@ from app.schemas.notes import SchoolNotesDocument
 from app.services.themes.registry import get_theme
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
-_KATEX_DIST_DIR = Path(__file__).parent / "assets" / "katex" / "package" / "dist"
+_KATEX_DIST_DIR = Path(__file__).parent / "assets" / "katex"
 
 
 @dataclass
