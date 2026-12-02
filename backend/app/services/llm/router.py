@@ -1,11 +1,11 @@
-"""Multi-Model LLM Router (Locked v1 Routing Rules + 1-Retry Validation Repair).
+"""Multi-Model LLM Router (Supports 100% Free Gemini-Only Default + Optional Hybrid OpenAI).
 
-- OpenAI (`gpt-4o-mini`):
-    * School Notes (Hinglish & English) -> `SchoolNotesDocument`
-    * 9:16 Simple English Cheat Sheets  -> `CheatSheetDocument`
-- Google Gemini (`gemini-2.5-flash`, `max_output_tokens=16384`):
-    * CBSE Blueprint Question Papers  -> `CbseQuestionPaperDocument`
-    * College / B.Tech Notes & PPT    -> `CollegeNotesDocument`
+- When `LLM_PROVIDER_MODE == "gemini_only"` (default) OR `OPENAI_API_KEY` is empty:
+    * All 4 pipelines (`school_notes`, `cheat_sheet`, `cbse_paper`, `college_notes`)
+      route to Google Gemini (`gemini-2.5-flash`).
+- When `LLM_PROVIDER_MODE == "hybrid"` AND `OPENAI_API_KEY` is configured:
+    * `school_notes` & `cheat_sheet` -> OpenAI (`gpt-4o-mini`)
+    * `cbse_paper` & `college_notes` -> Google Gemini (`gemini-2.5-flash`)
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import Optional
 
 from pydantic import ValidationError
 
+from app.core.config import Settings, get_settings
 from app.schemas.common import ClassBand, LLMModelName, OutputKind
 from app.schemas.envelope import DocumentUnion
 from app.services.llm.gemini_client import GeminiLLMClient
@@ -49,24 +50,30 @@ class RouterRequest:
     difficulty: str = "Board-Level"
 
 
-def select_model(output_kind: OutputKind) -> LLMModelName:
-    if output_kind in (OutputKind.SCHOOL_NOTES, OutputKind.CHEAT_SHEET):
-        return LLMModelName.GPT_4O_MINI
+def select_model(output_kind: OutputKind, settings: Optional[Settings] = None) -> LLMModelName:
+    cfg = settings or get_settings()
     if output_kind in (OutputKind.CBSE_PAPER, OutputKind.COLLEGE_NOTES):
         return LLMModelName.GEMINI_2_5_FLASH
+
+    if output_kind in (OutputKind.SCHOOL_NOTES, OutputKind.CHEAT_SHEET):
+        use_openai = cfg.llm_provider_mode == "hybrid" and bool(cfg.openai_api_key.strip())
+        return LLMModelName.GPT_4O_MINI if use_openai else LLMModelName.GEMINI_2_5_FLASH
+
     raise ValueError(f"Unsupported output_kind: {output_kind}")
 
 
 class LLMRouter:
-    """Orchestrates OpenAI / Gemini generation with deterministic validation & 1 repair retry."""
+    """Orchestrates Gemini-only or Hybrid generation with validation & 1 repair retry."""
 
     def __init__(
         self,
         openai_client: Optional[OpenAILLMClient] = None,
         gemini_client: Optional[GeminiLLMClient] = None,
+        settings: Optional[Settings] = None,
     ) -> None:
         self._openai_client = openai_client
         self._gemini_client = gemini_client
+        self._settings = settings or get_settings()
 
     def _get_openai(self) -> OpenAILLMClient:
         if self._openai_client is None:
@@ -81,6 +88,7 @@ class LLMRouter:
     async def _invoke_once(
         self,
         req: RouterRequest,
+        model_used: LLMModelName,
         repair_errors: list[str] | None = None,
     ) -> tuple[DocumentUnion, list[str]]:
         kind = req.output_kind
@@ -88,7 +96,12 @@ class LLMRouter:
         if kind == OutputKind.SCHOOL_NOTES:
             if req.class_level is None:
                 raise ValueError("class_level (6-12) is required for school_notes.")
-            doc = await self._get_openai().generate_school_notes(
+            client = (
+                self._get_openai()
+                if model_used == LLMModelName.GPT_4O_MINI
+                else self._get_gemini()
+            )
+            doc = await client.generate_school_notes(
                 class_level=req.class_level,
                 subject=req.subject,
                 language=req.language,
@@ -99,7 +112,12 @@ class LLMRouter:
             return doc, validate_school_notes(doc)
 
         if kind == OutputKind.CHEAT_SHEET:
-            doc = await self._get_openai().generate_cheat_sheet(
+            client = (
+                self._get_openai()
+                if model_used == LLMModelName.GPT_4O_MINI
+                else self._get_gemini()
+            )
+            doc = await client.generate_cheat_sheet(
                 class_band=req.class_band,
                 subject=req.subject,
                 source_text=req.combined_text,
@@ -134,13 +152,17 @@ class LLMRouter:
         raise ValueError(f"Unsupported output_kind: {kind}")
 
     async def generate(self, req: RouterRequest) -> tuple[DocumentUnion, LLMModelName]:
-        model_used = select_model(req.output_kind)
+        model_used = select_model(req.output_kind, self._settings)
         last_errors: list[str] = []
 
         for attempt in range(2):  # Initial attempt + at most 1 targeted repair retry
             repair = last_errors if attempt == 1 else None
             try:
-                doc, errors = await self._invoke_once(req, repair_errors=repair)
+                doc, errors = await self._invoke_once(
+                    req,
+                    model_used=model_used,
+                    repair_errors=repair,
+                )
                 if not errors:
                     return doc, model_used
                 last_errors = errors

@@ -5,9 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.config import Settings
 from app.schemas.common import ClassBand, OutputKind
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
+from app.services.llm.prompts.cheat_sheet import CHEATSHEET_9_16_PROMPT
+from app.services.llm.prompts.school_notes import SCHOOL_NOTES_PROMPT
 from app.services.llm.router import LLMGenerationError, LLMRouter, RouterRequest
 from tests.test_schemas_and_prompts import (
     _build_valid_40m_cbse_paper,
@@ -280,3 +283,84 @@ async def test_router_raises_after_failed_repair_retry():
     )
     with pytest.raises(LLMGenerationError):
         await router.generate(req)
+
+
+@pytest.mark.asyncio
+async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
+    fake_gem = _FakeGeminiClient(
+        [
+            _sample_school_notes_json(),
+            _sample_cheat_sheet_json(),
+            json.dumps(_build_valid_40m_cbse_paper()),
+            json.dumps(_build_valid_college_notes()),
+        ]
+    )
+    gem_client = GeminiLLMClient(client=fake_gem, model="gemini-2.5-flash", max_output_tokens=16384)
+    gemini_only_settings = Settings(llm_provider_mode="gemini_only", openai_api_key="")
+    router = LLMRouter(gemini_client=gem_client, settings=gemini_only_settings)
+
+    school_doc, school_model = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.SCHOOL_NOTES,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Hinglish",
+            chapters=[{"name": "Light", "content": "Mirror formula"}],
+            combined_text="Mirror formula",
+            available_pdf_diagrams=[],
+        )
+    )
+    assert school_model.value == "gemini-2.5-flash"
+    assert school_doc.doc_type == "school_notes"
+    assert fake_gem.calls[0]["config"].system_instruction == SCHOOL_NOTES_PROMPT
+    assert fake_gem.calls[0]["config"].response_mime_type == "application/json"
+
+    sheet_doc, sheet_model = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.CHEAT_SHEET,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Hinglish",
+            chapters=[{"name": "Light", "content": "Mirror formula"}],
+            combined_text="Mirror formula",
+            available_pdf_diagrams=[],
+        )
+    )
+    assert sheet_model.value == "gemini-2.5-flash"
+    assert sheet_doc.doc_type == "cheat_sheet"
+    assert fake_gem.calls[1]["config"].system_instruction == CHEATSHEET_9_16_PROMPT
+    assert fake_gem.calls[1]["config"].response_mime_type == "application/json"
+
+    cbse_doc, cbse_model = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.CBSE_PAPER,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Formal English",
+            chapters=[{"name": "Light", "content": "Mirror formula"}],
+            combined_text="Mirror formula",
+            available_pdf_diagrams=[],
+            total_marks=40,
+            difficulty="Board-Level",
+        )
+    )
+    assert cbse_model.value == "gemini-2.5-flash"
+    assert cbse_doc.doc_type == "cbse_paper"
+
+    college_doc, college_model = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.COLLEGE_NOTES,
+            class_level=None,
+            class_band=ClassBand.COLLEGE,
+            subject="Electrical Engineering",
+            language="Formal English",
+            chapters=[{"name": "RLC", "content": "RLC transient"}],
+            combined_text="RLC transient",
+            available_pdf_diagrams=[],
+        )
+    )
+    assert college_model.value == "gemini-2.5-flash"
+    assert college_doc.doc_type == "college_notes"

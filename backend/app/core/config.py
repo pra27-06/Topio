@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,7 +21,8 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
 
-    # Multi-Model Router (Locked v1 Configuration)
+    # Multi-Model Router ("gemini_only" runs 100% on free Gemini; "hybrid" uses OpenAI when key is set)
+    llm_provider_mode: Literal["gemini_only", "hybrid"] = "gemini_only"
     openai_api_key: str = ""
     gemini_api_key: str = ""
     openai_model: str = "gpt-4o-mini"

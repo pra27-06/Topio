@@ -243,7 +243,7 @@ def test_pptx_renderer_school_and_college_pacing_and_exports_route(tmp_path: Pat
     assert "diag_0_0" not in all_school_text
     assert "Mixed Practice Questions" in all_school_text
 
-    # College PPTX (Title + Check-Sheet Table + 1 topic slide + Exam Questions = 4 slides)
+    # College PPTX (Title + Check-Sheet Table + 3 topic slides + Exam Questions = 6 slides)
     college_doc = CollegeNotesDocument.model_validate(_build_valid_college_notes())
     college_payload = TopioRenderPayload(
         meta=GenerationMeta(
@@ -268,7 +268,7 @@ def test_pptx_renderer_school_and_college_pacing_and_exports_route(tmp_path: Pat
         diagram_file_map={"diag_0_0": diag_png},
     )
     prs_college = Presentation(str(college_pptx))
-    assert len(prs_college.slides) == 4
+    assert len(prs_college.slides) == 6
     assert any(shape.has_table for shape in prs_college.slides[1].shapes)
 
 

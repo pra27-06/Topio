@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from app.core.config import Settings
 from app.schemas import (
     CbseQuestionPaperDocument,
     CheatSheetDocument,
@@ -318,7 +319,25 @@ def _build_valid_college_notes() -> dict:
                             "caption": "Series RLC loop",
                         },
                         "table_id_ref": None,
-                    }
+                    },
+                    {
+                        "slide_number_in_topic": 2,
+                        "slide_title": "Characteristic Roots & Damping",
+                        "slide_layout": "EQUATION_FOCUS",
+                        "bullets": ["Alpha = R/(2L)", "Omega_0 = 1/sqrt(LC)"],
+                        "featured_equation_latex": "$$s_{1,2} = -\\alpha \\pm \\sqrt{\\alpha^2 - \\omega_0^2}$$",
+                        "diagram": None,
+                        "table_id_ref": None,
+                    },
+                    {
+                        "slide_number_in_topic": 3,
+                        "slide_title": "Damping Cases Comparison",
+                        "slide_layout": "TABLE_COMPARISON",
+                        "bullets": ["Compare underdamped, critically damped, overdamped"],
+                        "featured_equation_latex": None,
+                        "diagram": None,
+                        "table_id_ref": "TBL-01",
+                    },
                 ],
             }
         ],
@@ -346,10 +365,21 @@ def test_all_json_schemas_compile_and_router_matches():
         schema = model_cls.model_json_schema()
         assert "properties" in schema
 
-    assert select_model(OutputKind.SCHOOL_NOTES).value == "gpt-4o-mini"
-    assert select_model(OutputKind.CHEAT_SHEET).value == "gpt-4o-mini"
-    assert select_model(OutputKind.CBSE_PAPER).value == "gemini-2.5-flash"
-    assert select_model(OutputKind.COLLEGE_NOTES).value == "gemini-2.5-flash"
+    # Default mode: gemini_only (100% Gemini, zero OpenAI key required)
+    for kind in OutputKind:
+        assert select_model(kind).value == "gemini-2.5-flash"
+
+    # Hybrid mode with OpenAI key routes school_notes & cheat_sheet to gpt-4o-mini
+    hybrid_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-test")
+    assert select_model(OutputKind.SCHOOL_NOTES, hybrid_cfg).value == "gpt-4o-mini"
+    assert select_model(OutputKind.CHEAT_SHEET, hybrid_cfg).value == "gpt-4o-mini"
+    assert select_model(OutputKind.CBSE_PAPER, hybrid_cfg).value == "gemini-2.5-flash"
+    assert select_model(OutputKind.COLLEGE_NOTES, hybrid_cfg).value == "gemini-2.5-flash"
+
+    # Hybrid mode with empty OpenAI key automatically falls back to Gemini
+    fallback_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="")
+    assert select_model(OutputKind.SCHOOL_NOTES, fallback_cfg).value == "gemini-2.5-flash"
+    assert select_model(OutputKind.CHEAT_SHEET, fallback_cfg).value == "gemini-2.5-flash"
 
 
 def test_cbse_schema_sync_and_blueprint_validator():
