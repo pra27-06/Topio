@@ -1,18 +1,23 @@
-"""Multi-Model LLM Router (Supports 100% Free Gemini-Only Default + Optional Hybrid OpenAI).
+"""Multi-Model LLM Router (Hybrid OpenAI + Gemini with Automatic Gemini Fallback).
 
-- When `LLM_PROVIDER_MODE == "gemini_only"` (default) OR `OPENAI_API_KEY` is empty:
-    * All 4 pipelines (`school_notes`, `cheat_sheet`, `cbse_paper`, `college_notes`)
-      route to Google Gemini (`gemini-2.5-flash`).
-- When `LLM_PROVIDER_MODE == "hybrid"` AND `OPENAI_API_KEY` is configured:
-    * `school_notes` & `cheat_sheet` -> OpenAI (`gpt-4o-mini`)
-    * `cbse_paper` & `college_notes` -> Google Gemini (`gemini-2.5-flash`)
+- Default `LLM_PROVIDER_MODE == "hybrid"`:
+    * When a valid `OPENAI_API_KEY` is configured, `school_notes` & `cheat_sheet`
+      route to OpenAI (`gpt-4o-mini`), while `cbse_paper` & `college_notes` route
+      to Google Gemini (`gemini-2.5-flash`).
+    * If `OPENAI_API_KEY` is empty/placeholder OR if OpenAI raises an auth/quota
+      error (`401` / `429` / `insufficient_quota`), the router automatically falls
+      back to `GeminiLLMClient` (`gemini-2.5-flash`).
+- When `LLM_PROVIDER_MODE == "gemini_only"`:
+    * All 4 pipelines route directly to `GeminiLLMClient` (`gemini-2.5-flash`).
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Optional
 
+import openai
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
@@ -26,6 +31,8 @@ from app.services.llm.validators import (
     validate_college_notes,
     validate_school_notes,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class LLMGenerationError(RuntimeError):
@@ -50,20 +57,52 @@ class RouterRequest:
     difficulty: str = "Board-Level"
 
 
+def is_usable_openai_key(api_key: str) -> bool:
+    """Return True only when `api_key` is non-empty and not an example placeholder."""
+    key = (api_key or "").strip()
+    if not key or len(key) < 12:
+        return False
+    lower = key.lower()
+    if key in ("sk-...", "sk-xxxx") or lower.startswith(("your-", "placeholder", "sk-placeholder")):
+        return False
+    return True
+
+
+def _is_openai_fallback_error(exc: Exception) -> bool:
+    """Detect OpenAI auth, billing/quota, or rate-limit errors warranting Gemini fallback."""
+    if isinstance(
+        exc,
+        (
+            openai.AuthenticationError,
+            openai.PermissionDeniedError,
+            openai.RateLimitError,
+            openai.APIConnectionError,
+        ),
+    ):
+        return True
+    if isinstance(exc, openai.APIStatusError) and exc.status_code in (401, 403, 429):
+        return True
+    msg = str(exc).lower()
+    return any(
+        token in msg
+        for token in ("401", "429", "insufficient_quota", "invalid_api_key", "rate limit", "quota")
+    )
+
+
 def select_model(output_kind: OutputKind, settings: Optional[Settings] = None) -> LLMModelName:
     cfg = settings or get_settings()
     if output_kind in (OutputKind.CBSE_PAPER, OutputKind.COLLEGE_NOTES):
         return LLMModelName.GEMINI_2_5_FLASH
 
     if output_kind in (OutputKind.SCHOOL_NOTES, OutputKind.CHEAT_SHEET):
-        use_openai = cfg.llm_provider_mode == "hybrid" and bool(cfg.openai_api_key.strip())
+        use_openai = cfg.llm_provider_mode == "hybrid" and is_usable_openai_key(cfg.openai_api_key)
         return LLMModelName.GPT_4O_MINI if use_openai else LLMModelName.GEMINI_2_5_FLASH
 
     raise ValueError(f"Unsupported output_kind: {output_kind}")
 
 
 class LLMRouter:
-    """Orchestrates Gemini-only or Hybrid generation with validation & 1 repair retry."""
+    """Orchestrates Hybrid / Gemini generation with validation, repair retry, and auto-fallback."""
 
     def __init__(
         self,
@@ -172,6 +211,23 @@ class LLMRouter:
                 if "is required for" in str(exc) or "Unsupported" in str(exc):
                     raise
                 last_errors = [str(exc)]
+            except Exception as exc:
+                if model_used == LLMModelName.GPT_4O_MINI and _is_openai_fallback_error(exc):
+                    logger.warning(
+                        "OpenAI failed (%s); automatically falling back to Gemini 2.5 Flash.",
+                        exc,
+                    )
+                    model_used = LLMModelName.GEMINI_2_5_FLASH
+                    doc, errors = await self._invoke_once(
+                        req,
+                        model_used=model_used,
+                        repair_errors=None,
+                    )
+                    if not errors:
+                        return doc, model_used
+                    last_errors = errors
+                else:
+                    raise
 
         raise LLMGenerationError(
             f"Generation failed validation after repair retry for {req.output_kind.value}.",

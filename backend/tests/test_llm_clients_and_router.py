@@ -364,3 +364,50 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
     )
     assert college_model.value == "gemini-2.5-flash"
     assert college_doc.doc_type == "college_notes"
+
+
+@pytest.mark.asyncio
+async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
+    class _FailingQuotaOpenAIClient:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            raise RuntimeError("Error code: 429 - insufficient_quota")
+
+    failing_oai = OpenAILLMClient(client=_FailingQuotaOpenAIClient(), model="gpt-4o-mini")
+    fake_gem = _FakeGeminiClient([_sample_school_notes_json(), _sample_cheat_sheet_json()])
+    gem_client = GeminiLLMClient(client=fake_gem, model="gemini-2.5-flash", max_output_tokens=16384)
+
+    hybrid_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-proj-validtestkey12345")
+    router = LLMRouter(openai_client=failing_oai, gemini_client=gem_client, settings=hybrid_cfg)
+
+    doc_notes, model_notes = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.SCHOOL_NOTES,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Hinglish",
+            chapters=[{"name": "Light", "content": "Mirror formula"}],
+            combined_text="Mirror formula",
+            available_pdf_diagrams=[],
+        )
+    )
+    assert model_notes.value == "gemini-2.5-flash"
+    assert doc_notes.doc_type == "school_notes"
+
+    doc_sheet, model_sheet = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.CHEAT_SHEET,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Formal English",
+            chapters=[{"name": "Light", "content": "Mirror formula"}],
+            combined_text="Mirror formula",
+            available_pdf_diagrams=[],
+        )
+    )
+    assert model_sheet.value == "gemini-2.5-flash"
+    assert doc_sheet.doc_type == "cheat_sheet"

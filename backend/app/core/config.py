@@ -10,8 +10,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     frontend_origin: str = "http://localhost:3000"
 
-    # Local Development Auth Bypass (MUST stay false in production)
-    dev_bypass_auth: bool = False
+    # Local Development Auth Bypass (set DEV_BYPASS_AUTH=false in production)
+    dev_bypass_auth: bool = True
     dev_bypass_user_id: str = "00000000-0000-0000-0000-000000000001"
     dev_bypass_user_email: str = "dev@topio.local"
 
@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
 
-    # Multi-Model Router ("gemini_only" runs 100% on free Gemini; "hybrid" uses OpenAI when key is set)
-    llm_provider_mode: Literal["gemini_only", "hybrid"] = "gemini_only"
+    # Multi-Model Router ("hybrid" uses OpenAI when valid key is set + auto-falls back to Gemini)
+    llm_provider_mode: Literal["gemini_only", "hybrid"] = "hybrid"
     openai_api_key: str = ""
     gemini_api_key: str = ""
     openai_model: str = "gpt-4o-mini"

@@ -9,7 +9,10 @@ import type {
 import { createClient } from "@/lib/supabase/client";
 
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+  (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(
+    /\/$/,
+    "",
+  );
 
 export interface ExtractedPdfSummary {
   pdf_index: number;
@@ -69,6 +72,7 @@ export interface QuotaResponse {
   remaining: number;
   allow_institute_branding: boolean;
   is_dev_bypass: boolean;
+  backend_online?: boolean;
 }
 
 export interface HistoryItem {
@@ -164,11 +168,26 @@ export async function getBlueprints(classLevel?: number, subject?: string) {
 }
 
 export async function getQuota(): Promise<QuotaResponse> {
-  const authHeaders = await getAuthHeaders();
-  const res = await fetch(`${API_BASE_URL}/v1/me/quota`, {
-    headers: authHeaders,
-  });
-  if (!res.ok) {
+  try {
+    const authHeaders = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/v1/me/quota`, {
+      headers: authHeaders,
+    });
+    if (!res.ok) {
+      return {
+        user_id: "local",
+        tier: "free",
+        daily_limit: 3,
+        used: 0,
+        remaining: 3,
+        allow_institute_branding: true,
+        is_dev_bypass: true,
+        backend_online: false,
+      };
+    }
+    const data = (await res.json()) as QuotaResponse;
+    return { ...data, backend_online: true };
+  } catch {
     return {
       user_id: "local",
       tier: "free",
@@ -177,9 +196,9 @@ export async function getQuota(): Promise<QuotaResponse> {
       remaining: 3,
       allow_institute_branding: true,
       is_dev_bypass: true,
+      backend_online: false,
     };
   }
-  return res.json();
 }
 
 export function resolveExportUrl(pathOrUrl: string | null | undefined): string | null {

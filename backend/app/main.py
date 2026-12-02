@@ -1,10 +1,33 @@
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 
+
+def _ensure_backend_env_file() -> None:
+    backend_root = Path(__file__).resolve().parents[1]
+    env_path = backend_root / ".env"
+    example_path = backend_root / ".env.example"
+    if not env_path.exists() and example_path.exists():
+        shutil.copyfile(example_path, env_path)
+
+
+_ensure_backend_env_file()
 settings = get_settings()
+
+_DEFAULT_DEV_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+]
+_allowed_origins = list(dict.fromkeys([*_DEFAULT_DEV_ORIGINS, settings.frontend_origin]))
 
 app = FastAPI(
     title=settings.app_name,
@@ -14,7 +37,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
