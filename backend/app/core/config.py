@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     environment: str = "development"
     frontend_origin: str = "http://localhost:3000"
 
+    # Local Development Auth Bypass (MUST stay false in production)
+    dev_bypass_auth: bool = False
+    dev_bypass_user_id: str = "00000000-0000-0000-0000-000000000001"
+    dev_bypass_user_email: str = "dev@topio.local"
+
     # Supabase
     supabase_url: str = ""
     supabase_anon_key: str = ""

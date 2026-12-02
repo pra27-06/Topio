@@ -1,0 +1,42 @@
+"""Deterministic SHA-256 request hashing for zero-cost repeat generation caching."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Optional
+
+from app.schemas.common import GenerationMode, OutputKind, OutputLanguage
+
+
+def compute_request_hash(
+    *,
+    input_pdf_hashes: list[str],
+    mode: GenerationMode | str,
+    class_level: Optional[int],
+    subject: str,
+    language: OutputLanguage | str,
+    output_kind: OutputKind | str,
+    blueprint_id: Optional[str] = None,
+    difficulty: Optional[str] = None,
+) -> str:
+    """Compute canonical SHA-256 cache key independent of PDF order or whitespace."""
+    mode_val = mode.value if isinstance(mode, GenerationMode) else str(mode)
+    lang_val = language.value if isinstance(language, OutputLanguage) else str(language)
+    kind_val = output_kind.value if isinstance(output_kind, OutputKind) else str(output_kind)
+
+    # Cheat sheet is ALWAYS Simple English regardless of notes language toggle
+    effective_language = "Simple English" if kind_val == OutputKind.CHEAT_SHEET.value else lang_val
+
+    payload = {
+        "pdf_hashes": sorted(h.strip().lower() for h in input_pdf_hashes),
+        "mode": mode_val,
+        "class_level": class_level,
+        "subject": subject.strip().lower(),
+        "language": effective_language,
+        "output_kind": kind_val,
+        "blueprint_id": (blueprint_id or "").strip() or None,
+        "difficulty": (difficulty or "").strip() or None,
+    }
+    serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()

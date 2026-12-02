@@ -1,9 +1,13 @@
 from fastapi import APIRouter
 
+from app.api.v1.blueprints import router as blueprints_router
+from app.api.v1.generate import router as generate_router
 from app.api.v1.ingest import router as ingest_router
 
 api_router = APIRouter()
 api_router.include_router(ingest_router)
+api_router.include_router(generate_router)
+api_router.include_router(blueprints_router)
 
 
 @api_router.get("/ping")

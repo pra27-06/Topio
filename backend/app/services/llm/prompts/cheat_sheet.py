@@ -56,4 +56,6 @@ def build_cheat_sheet_user_prompt(
     )
 
 
-__all__ = ["CHEAT_SHEET_PROMPT", "build_cheat_sheet_user_prompt"]
+__all__ = ["CHEAT_SHEET_PROMPT", "CHEATSHEET_9_16_PROMPT", "build_cheat_sheet_user_prompt"]
+
+CHEATSHEET_9_16_PROMPT = CHEAT_SHEET_PROMPT

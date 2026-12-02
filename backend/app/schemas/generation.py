@@ -1,0 +1,55 @@
+from typing import Literal, Optional
+from pydantic import Field, model_validator
+
+from app.schemas.common import (
+    BrandingConfig,
+    DiagramAsset,
+    GenerationMode,
+    OutputKind,
+    OutputLanguage,
+    StrictBaseModel,
+)
+from app.schemas.envelope import TopioRenderPayload
+
+
+class ChapterInput(StrictBaseModel):
+    name: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=1)
+
+
+class GenerateRequest(StrictBaseModel):
+    mode: GenerationMode
+    class_level: Optional[int] = Field(default=None, ge=6, le=12)
+    subject: str = Field(..., min_length=2, max_length=100)
+    language: OutputLanguage = OutputLanguage.FORMAL_ENGLISH
+    output_kind: OutputKind
+    blueprint_id: Optional[str] = None
+    total_marks: Literal[40, 80] = 40
+    difficulty: Literal["Easy", "Medium", "Board-Level"] = "Board-Level"
+    input_pdf_hashes: list[str] = Field(..., min_length=1)
+    chapters: list[ChapterInput] = Field(..., min_length=1)
+    combined_text: Optional[str] = None
+    ingestion_diagrams: list[DiagramAsset] = Field(default_factory=list)
+    branding: BrandingConfig = Field(default_factory=BrandingConfig)
+
+    @model_validator(mode="after")
+    def validate_v1_mode_rules(self) -> "GenerateRequest":
+        if self.mode == GenerationMode.COLLEGE_UG:
+            if self.output_kind == OutputKind.CBSE_PAPER:
+                raise ValueError("College test paper generation is excluded from v1 scope.")
+            if self.output_kind == OutputKind.SCHOOL_NOTES:
+                raise ValueError("school_notes requires mode='school_cbse'.")
+        if self.mode == GenerationMode.SCHOOL_CBSE:
+            if self.class_level is None:
+                raise ValueError("class_level (6-12) is required when mode='school_cbse'.")
+            if self.output_kind == OutputKind.COLLEGE_NOTES:
+                raise ValueError("college_notes requires mode='college_ug'.")
+        return self
+
+
+class GenerateResponse(StrictBaseModel):
+    request_hash: str
+    cache_hit: bool
+    quota_remaining: Optional[int] = None
+    daily_limit: Optional[int] = None
+    payload: TopioRenderPayload

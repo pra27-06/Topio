@@ -1,10 +1,13 @@
-"""Deterministic post-validators for LLM structured outputs."""
+"""Deterministic post-validators for all 4 Topio structured output contracts."""
 
 from __future__ import annotations
 
 import math
 
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
+from app.schemas.cheatsheet import CheatSheetDocument
+from app.schemas.college_notes import CollegeNotesDocument
+from app.schemas.notes import SchoolNotesDocument
 from app.services.llm.prompts.cbse_and_college import CBSE_BLUEPRINTS
 
 
@@ -12,10 +15,7 @@ def validate_cbse_paper_blueprint(
     paper: CbseQuestionPaperDocument,
     expected_total_marks: int,
 ) -> list[str]:
-    """Verify CBSE paper counts, section totals, internal choices, and step-marks math.
-
-    Returns a list of human-readable error strings; empty list means 100% valid.
-    """
+    """Verify CBSE paper counts, section totals, internal choices, and step-marks math."""
     errors: list[str] = []
     blueprint_key = f"{expected_total_marks}_marks"
     if blueprint_key not in CBSE_BLUEPRINTS:
@@ -124,4 +124,53 @@ def validate_cbse_paper_blueprint(
     if total_questions != bp["total_questions"]:
         errors.append(f"Total questions={total_questions} != {bp['total_questions']}")
 
+    return errors
+
+
+def validate_school_notes(doc: SchoolNotesDocument) -> list[str]:
+    """Verify mandatory sub-topic questions, 2-3 summary slides, and mixed practice marks."""
+    errors: list[str] = []
+    if not (2 <= len(doc.summary_slides) <= 3):
+        errors.append(f"summary_slides must contain 2-3 slides, got {len(doc.summary_slides)}")
+
+    for topic in doc.topics:
+        for sub in topic.subtopics:
+            if len(sub.subtopic_questions) < 1:
+                errors.append(
+                    f"Subtopic '{sub.subtopic_title}' must include at least 1 subtopic_question"
+                )
+
+    marks_present = {q.marks for q in doc.mixed_practice_questions}
+    if len(marks_present) < 2:
+        errors.append(
+            "mixed_practice_questions must cover multiple mark values across 2, 3, 4, and 5 marks"
+        )
+    return errors
+
+
+def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
+    """Verify syllabus check-sheet presence and PPT slide pacing per topic scope."""
+    errors: list[str] = []
+    if not doc.syllabus_check_sheet:
+        errors.append("syllabus_check_sheet must not be empty")
+
+    for topic in doc.topics:
+        slide_count = len(topic.ppt_slides)
+        if topic.scope_size == "normal" and not (2 <= slide_count <= 4):
+            errors.append(
+                f"College topic '{topic.topic_title}' has scope_size='normal' (~3 slides), got {slide_count}"
+            )
+        if topic.scope_size == "small" and not (1 <= slide_count <= 2):
+            errors.append(
+                f"College topic '{topic.topic_title}' has scope_size='small' (1-2 slides), got {slide_count}"
+            )
+    return errors
+
+
+def validate_cheat_sheet(doc: CheatSheetDocument) -> list[str]:
+    errors: list[str] = []
+    if doc.language != "Simple English":
+        errors.append("CheatSheetDocument.language must be 'Simple English'")
+    if doc.aspect_ratio != "9:16":
+        errors.append("CheatSheetDocument.aspect_ratio must be '9:16'")
     return errors

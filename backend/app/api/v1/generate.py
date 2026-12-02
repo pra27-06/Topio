@@ -1,0 +1,219 @@
+"""Orchestration endpoint: auth -> request_hash -> cache -> quota -> LLM router -> diagram resolver -> store."""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+from typing import Type
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.core.auth import AuthenticatedUser, get_current_user
+from app.core.hashing import compute_request_hash
+from app.schemas.cbse_paper import CbseQuestionPaperDocument
+from app.schemas.cheatsheet import CheatSheetDocument
+from app.schemas.college_notes import CollegeNotesDocument
+from app.schemas.common import (
+    ClassBand,
+    DiagramAsset,
+    GenerationMode,
+    LLMModelName,
+    OutputKind,
+    OutputLanguage,
+)
+from app.schemas.envelope import DocumentUnion, GenerationMeta, TopioRenderPayload
+from app.schemas.generation import GenerateRequest, GenerateResponse
+from app.schemas.notes import SchoolNotesDocument
+from app.services.cache_and_quota.cache_service import CacheService
+from app.services.cache_and_quota.quota_service import QuotaService
+from app.services.llm.router import LLMGenerationError, LLMRouter, RouterRequest
+from app.services.pdf_ingest.diagram_resolver import resolve_diagrams
+
+router = APIRouter(tags=["Generation"])
+
+_WEB_DIAGRAM_ROOT = Path(tempfile.gettempdir()) / "topio_ingest" / "web_diagrams"
+
+_DOCUMENT_MODEL_BY_KIND: dict[OutputKind, Type[DocumentUnion]] = {
+    OutputKind.SCHOOL_NOTES: SchoolNotesDocument,
+    OutputKind.COLLEGE_NOTES: CollegeNotesDocument,
+    OutputKind.CHEAT_SHEET: CheatSheetDocument,
+    OutputKind.CBSE_PAPER: CbseQuestionPaperDocument,
+}
+
+
+def get_cache_service() -> CacheService:
+    return CacheService()
+
+
+def get_quota_service() -> QuotaService:
+    return QuotaService()
+
+
+def get_llm_router() -> LLMRouter:
+    return LLMRouter()
+
+
+def _resolve_class_band(mode: GenerationMode, class_level: int | None) -> ClassBand:
+    if mode == GenerationMode.COLLEGE_UG:
+        return ClassBand.COLLEGE
+    if class_level is not None and class_level <= 8:
+        return ClassBand.CLASSES_6_8
+    return ClassBand.CLASSES_9_12
+
+
+def _extract_document_title(doc: DocumentUnion, fallback: str) -> str:
+    if isinstance(doc, SchoolNotesDocument):
+        return doc.chapter_title
+    if isinstance(doc, CollegeNotesDocument):
+        return doc.module_metadata.unit_title
+    if isinstance(doc, CheatSheetDocument):
+        return doc.title
+    if isinstance(doc, CbseQuestionPaperDocument):
+        return doc.paper_metadata.title
+    return fallback
+
+
+@router.post("/generate", response_model=GenerateResponse, status_code=status.HTTP_200_OK)
+async def generate_study_material(
+    req: GenerateRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    cache_service: CacheService = Depends(get_cache_service),
+    quota_service: QuotaService = Depends(get_quota_service),
+    llm_router: LLMRouter = Depends(get_llm_router),
+) -> GenerateResponse:
+    class_band = _resolve_class_band(req.mode, req.class_level)
+    effective_blueprint = req.blueprint_id or (
+        f"CBSE_STD_{req.total_marks}M" if req.output_kind == OutputKind.CBSE_PAPER else None
+    )
+    effective_language = (
+        OutputLanguage.FORMAL_ENGLISH
+        if req.output_kind == OutputKind.CHEAT_SHEET
+        else req.language
+    )
+
+    request_hash = compute_request_hash(
+        input_pdf_hashes=req.input_pdf_hashes,
+        mode=req.mode,
+        class_level=req.class_level,
+        subject=req.subject,
+        language=req.language,
+        output_kind=req.output_kind,
+        blueprint_id=effective_blueprint,
+        difficulty=req.difficulty if req.output_kind == OutputKind.CBSE_PAPER else None,
+    )
+
+    # 1. Hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
+    cached = cache_service.get_by_hash(request_hash)
+    if cached is not None:
+        cache_service.record_hit(user.user_id, cached.id)
+        doc_cls = _DOCUMENT_MODEL_BY_KIND[req.output_kind]
+        cached_doc = doc_cls.model_validate(cached.structured_json)
+        cached_diagrams = [DiagramAsset.model_validate(d) for d in cached.diagram_manifest]
+        meta = GenerationMeta(
+            mode=req.mode,
+            class_level=req.class_level,
+            class_band=class_band,
+            subject=req.subject,
+            language=effective_language,
+            output_kind=req.output_kind,
+            model_used=LLMModelName(cached.llm_model_used),
+            title=_extract_document_title(cached_doc, req.subject),
+            source_chapters=[ch.name for ch in req.chapters],
+        )
+        return GenerateResponse(
+            request_hash=request_hash,
+            cache_hit=True,
+            payload=TopioRenderPayload(
+                meta=meta,
+                theme=class_band,
+                branding=req.branding,
+                diagrams=cached_diagrams,
+                document=cached_doc,
+            ),
+        )
+
+    # 2. Cache miss -> atomic daily quota consumption before calling any LLM
+    quota = quota_service.consume_credit(user.user_id, is_dev_bypass=user.is_dev_bypass)
+
+    # 3. Route to OpenAI (gpt-4o-mini) or Gemini (gemini-2.5-flash)
+    combined_text = req.combined_text or "\n\n".join(
+        f"=== {ch.name} ===\n{ch.content}" for ch in req.chapters
+    )
+    prompt_diagrams = [
+        {
+            "id": d.diagram_id,
+            "description": d.ocr_caption or f"Figure from page {d.page_number or 1}",
+        }
+        for d in req.ingestion_diagrams
+    ]
+
+    router_req = RouterRequest(
+        output_kind=req.output_kind,
+        class_level=req.class_level,
+        class_band=class_band,
+        subject=req.subject,
+        language=req.language.value,
+        chapters=[{"name": ch.name, "content": ch.content} for ch in req.chapters],
+        combined_text=combined_text,
+        available_pdf_diagrams=prompt_diagrams,
+        total_marks=req.total_marks,
+        difficulty=req.difficulty,
+    )
+
+    try:
+        generated_doc, model_used = await llm_router.generate(router_req)
+    except LLMGenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"message": str(exc), "validation_errors": exc.errors},
+        ) from exc
+
+    # 4. Resolve PDF crops & web_search_query fallbacks into actual PNG assets
+    resolved = await resolve_diagrams(
+        document=generated_doc,
+        ingestion_manifest=req.ingestion_diagrams,
+        web_output_dir=_WEB_DIAGRAM_ROOT / request_hash,
+    )
+
+    # 5. Assemble TopioRenderPayload and cache for Rs. 0 repeat requests
+    meta = GenerationMeta(
+        mode=req.mode,
+        class_level=req.class_level,
+        class_band=class_band,
+        subject=req.subject,
+        language=effective_language,
+        output_kind=req.output_kind,
+        model_used=model_used,
+        title=_extract_document_title(resolved.document, req.subject),
+        source_chapters=[ch.name for ch in req.chapters],
+    )
+    payload = TopioRenderPayload(
+        meta=meta,
+        theme=class_band,
+        branding=req.branding,
+        diagrams=resolved.diagrams,
+        document=resolved.document,
+    )
+
+    cache_service.store_output(
+        request_hash=request_hash,
+        input_pdf_hashes=req.input_pdf_hashes,
+        mode=req.mode.value,
+        class_level=req.class_level,
+        subject=req.subject,
+        language=effective_language.value,
+        output_kind=req.output_kind.value,
+        blueprint_id=req.blueprint_id,
+        llm_model_used=model_used.value,
+        diagram_manifest=[d.model_dump(mode="json") for d in resolved.diagrams],
+        structured_json=resolved.document.model_dump(mode="json"),
+        user_id=None if user.is_dev_bypass else user.user_id,
+    )
+
+    return GenerateResponse(
+        request_hash=request_hash,
+        cache_hit=False,
+        quota_remaining=quota.remaining,
+        daily_limit=quota.daily_limit,
+        payload=payload,
+    )
