@@ -1,0 +1,163 @@
+{% extends "base_print.html" %}
+
+{% block content %}
+<div class="doc-title-block">
+  <span class="doc-badge">CBSE Class {{ doc.class_level }} · {{ doc.subject }} · {{ doc.language.value }}</span>
+  <h1>{{ doc.chapter_title }}</h1>
+</div>
+
+<div class="callout-box">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    {% for obj in doc.learning_objectives %}
+    <li>{{ obj }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+{% for topic in doc.topics %}
+<h2>{{ loop.index }}. {{ topic.topic_title }}</h2>
+<div class="callout-box">
+  <div class="callout-title">Start From Zero — Intuitive Foundation</div>
+  <p>{{ topic.zero_to_hero_intro }}</p>
+</div>
+
+{% for sub in topic.subtopics %}
+<h3>{{ loop.index }}. {{ sub.subtopic_title }}</h3>
+<p>{{ sub.beginner_explanation }}</p>
+
+{% if sub.core_concepts %}
+<ul>
+  {% for concept in sub.core_concepts %}
+  <li>{{ concept }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if sub.exam_keywords %}
+<div style="margin: 6px 0;">
+  <strong>Exam Keywords:</strong>
+  {% for kw in sub.exam_keywords %}
+  <span class="keyword-pill">{{ kw }}</span>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% for callout in sub.callouts %}
+<div class="callout-box">
+  <div class="callout-title">[{{ callout.callout_type | replace("_", " ") | title }}] {{ callout.title }}</div>
+  <p>{{ callout.body }}</p>
+</div>
+{% endfor %}
+
+{% for formula in sub.formulas %}
+<div class="formula-box">
+  <div class="formula-label">{{ formula.label }}</div>
+  <div>{{ formula.latex | ensure_display_math }}</div>
+  {% if formula.variables %}
+  <ul style="font-size: 9pt; margin-top: 4px;">
+    {% for v in formula.variables %}
+    <li>{{ v.symbol_latex | ensure_inline_math }} : {{ v.meaning }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% for d_ref in sub.diagrams %}
+{% set resolved_uri = resolve_diagram_uri(d_ref) %}
+{% if resolved_uri %}
+<div class="diagram-figure">
+  <img src="{{ resolved_uri }}" alt="{{ d_ref.caption }}" />
+  <div class="diagram-caption">{{ d_ref.caption }}</div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% for fc in sub.flowcharts %}
+<div class="diagram-figure">
+  <div style="font-weight: 700; font-size: 9.5pt; margin-bottom: 6px;">{{ fc.title }}</div>
+  {{ fc | render_flowchart_svg | safe }}
+</div>
+{% endfor %}
+
+{% for ex in sub.worked_examples %}
+<div class="callout-box">
+  <div class="callout-title">Solved Example</div>
+  <p><strong>Problem:</strong> {{ ex.problem_statement }}</p>
+  {% if ex.given_data %}
+  <p><strong>Given:</strong> {{ ex.given_data | join(", ") }}</p>
+  {% endif %}
+  <ol>
+    {% for st in ex.solution_steps %}
+    <li>{{ st }}</li>
+    {% endfor %}
+  </ol>
+  <p><strong>Final Answer:</strong> {{ ex.final_answer }}</p>
+</div>
+{% endfor %}
+
+{% for tbl in sub.tables %}
+<table>
+  {% if tbl.caption %}<caption><strong>{{ tbl.caption }}</strong></caption>{% endif %}
+  <thead>
+    <tr>
+      {% for h in tbl.headers %}
+      <th>{{ h }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in tbl.rows %}
+    <tr>
+      {% for cell in row %}
+      <td>{{ cell }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<div class="callout-box">
+  <div class="callout-title">Quick Check Questions (Sub-topic Practice)</div>
+  {% for sq in sub.subtopic_questions %}
+  <p><strong>Q ({{ sq.marks }}M):</strong> {{ sq.question_text }}</p>
+  <p style="color: {{ theme.pdf_muted_text }};"><em>Answer:</em> {{ sq.answer_text }}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endfor %}
+
+<h2>Quick Chapter Summary</h2>
+{% for slide in doc.summary_slides %}
+<div class="callout-box">
+  <div class="callout-title">{{ slide.slide_title }}</div>
+  <ul>
+    {% for pt in slide.bullet_points %}
+    <li>{{ pt }}</li>
+    {% endfor %}
+  </ul>
+  {% if slide.must_remember_formula_latex %}
+  <div>{{ slide.must_remember_formula_latex | ensure_display_math }}</div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<div class="page-break"></div>
+<h2>Mixed Practice Questions (2, 3, 4 &amp; 5 Marks)</h2>
+{% for pq in doc.mixed_practice_questions %}
+<div class="callout-box">
+  <div class="callout-title">Question {{ pq.q_no }} [{{ pq.marks }} Marks]</div>
+  <p>{{ pq.question_text }}</p>
+  <p><strong>Model Answer:</strong> {{ pq.model_answer }}</p>
+  {% if pq.marking_points %}
+  <ul>
+    {% for mp in pq.marking_points %}
+    <li>{{ mp }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

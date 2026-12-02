@@ -47,9 +47,17 @@ class GenerateRequest(StrictBaseModel):
         return self
 
 
+class ExportUrls(StrictBaseModel):
+    pdf_url: Optional[str] = None
+    pptx_url: Optional[str] = None
+    png_url: Optional[str] = None
+
+
 class GenerateResponse(StrictBaseModel):
     request_hash: str
+    job_id: Optional[str] = None
     cache_hit: bool
     quota_remaining: Optional[int] = None
     daily_limit: Optional[int] = None
+    exports: ExportUrls = Field(default_factory=ExportUrls)
     payload: TopioRenderPayload

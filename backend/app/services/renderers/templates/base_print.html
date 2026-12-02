@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  {% if katex_css_uri %}
+  <link rel="stylesheet" href="{{ katex_css_uri }}" />
+  {% endif %}
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 18mm 14mm 18mm 14mm;
+      @bottom-left {
+        content: "{{ footer_left }}";
+        font-family: "Liberation Sans", "Noto Sans", Arial, sans-serif;
+        font-size: 8.5pt;
+        color: #64748B;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "Liberation Sans", "Noto Sans", Arial, sans-serif;
+        font-size: 8.5pt;
+        color: #64748B;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: {{ theme.pdf_bg }};
+      color: {{ theme.pdf_text }};
+      font-family: "Liberation Sans", "Noto Sans", "Segoe UI", Arial, sans-serif;
+      font-size: {{ theme.pdf_font_size_pt }}pt;
+      line-height: 1.5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Faint diagonal coaching institute watermark across every printed page */
+    .institute-watermark {
+      position: fixed;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-32deg);
+      font-size: 46pt;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: rgba(15, 23, 42, 0.055);
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 0;
+      user-select: none;
+    }
+
+    .doc-container {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Institute Header Banner (Print-Safe White Background + Crisp Accent Border) */
+    .institute-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      background: #FFFFFF;
+      border: 1.5px solid {{ theme.pdf_accent }};
+      border-left: 6px solid {{ theme.pdf_accent }};
+      border-radius: 6px;
+    }
+
+    .institute-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .institute-logo {
+      max-height: 46px;
+      max-width: 110px;
+      object-fit: contain;
+    }
+
+    .institute-name {
+      font-size: 13pt;
+      font-weight: 700;
+      color: {{ theme.pdf_accent }};
+      margin: 0;
+    }
+
+    .institute-sub {
+      font-size: 8.5pt;
+      color: {{ theme.pdf_muted_text }};
+      margin: 2px 0 0 0;
+    }
+
+    .doc-title-block {
+      border-bottom: 2px solid {{ theme.pdf_accent }};
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .doc-badge {
+      display: inline-block;
+      font-size: 8pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: {{ theme.pdf_accent }};
+      border: 1px solid {{ theme.pdf_accent }};
+      background: {{ theme.pdf_accent_soft }};
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: {{ (19 * theme.pdf_heading_scale) | round(1) }}pt;
+      margin: 0 0 4px 0;
+      line-height: 1.25;
+      color: {{ theme.pdf_text }};
+    }
+
+    h2 {
+      font-size: {{ (13.5 * theme.pdf_heading_scale) | round(1) }}pt;
+      color: {{ theme.pdf_accent }};
+      border-bottom: 1px solid {{ theme.pdf_border }};
+      padding-bottom: 3px;
+      margin: 16px 0 8px 0;
+      page-break-after: avoid;
+    }
+
+    h3 {
+      font-size: {{ (11.5 * theme.pdf_heading_scale) | round(1) }}pt;
+      color: {{ theme.pdf_text }};
+      margin: 12px 0 6px 0;
+      page-break-after: avoid;
+    }
+
+    p {
+      margin: 0 0 7px 0;
+    }
+
+    ul, ol {
+      margin: 4px 0 8px 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    .callout-box {
+      background: {{ theme.pdf_callout_bg }};
+      border: 1px solid {{ theme.pdf_border }};
+      border-left: 4px solid {{ theme.pdf_accent }};
+      border-radius: 5px;
+      padding: 8px 12px;
+      margin: 8px 0;
+      page-break-inside: avoid;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      font-size: 9.5pt;
+      color: {{ theme.pdf_accent }};
+      margin-bottom: 3px;
+    }
+
+    .formula-box {
+      background: #FFFFFF;
+      border: 1.2px solid {{ theme.pdf_accent }};
+      border-radius: 5px;
+      padding: 8px 12px;
+      margin: 8px 0;
+      page-break-inside: avoid;
+    }
+
+    .formula-label {
+      font-size: 9pt;
+      font-weight: 700;
+      color: {{ theme.pdf_accent }};
+      margin-bottom: 4px;
+    }
+
+    .diagram-figure {
+      border: 1px solid {{ theme.pdf_border }};
+      border-radius: 6px;
+      padding: 8px;
+      margin: 10px 0;
+      text-align: center;
+      background: #FFFFFF;
+      page-break-inside: avoid;
+    }
+
+    .diagram-figure img {
+      max-width: 88%;
+      max-height: 240px;
+      object-fit: contain;
+    }
+
+    .diagram-caption {
+      font-size: 8.5pt;
+      color: {{ theme.pdf_muted_text }};
+      margin-top: 5px;
+      font-style: italic;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 9px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+
+    th, td {
+      border: 1px solid {{ theme.pdf_border }};
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: {{ theme.pdf_accent_soft }};
+      color: {{ theme.pdf_text }};
+      font-weight: 700;
+    }
+
+    .keyword-pill {
+      display: inline-block;
+      border: 1px solid {{ theme.pdf_border }};
+      background: {{ theme.pdf_accent_soft }};
+      color: {{ theme.pdf_text }};
+      font-size: 8.5pt;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 12px;
+      margin: 2px 4px 2px 0;
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    .katex-display {
+      margin: 6px 0 !important;
+      overflow-x: hidden;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% if branding.enabled and branding.watermark_text %}
+  <div class="institute-watermark">{{ branding.watermark_text }}</div>
+  {% endif %}
+
+  <div class="doc-container">
+    {% if branding.enabled and (branding.institute_name or branding.header_text or logo_uri) %}
+    <div class="institute-banner">
+      <div class="institute-banner-left">
+        {% if logo_uri %}
+        <img class="institute-logo" src="{{ logo_uri }}" alt="Institute Logo" />
+        {% endif %}
+        <div>
+          {% if branding.institute_name %}
+          <p class="institute-name">{{ branding.institute_name }}</p>
+          {% endif %}
+          {% if branding.header_text %}
+          <p class="institute-sub">{{ branding.header_text }}</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="institute-sub">{{ meta_right_label }}</div>
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </div>
+
+  {% if katex_js_uri and katex_autorender_uri %}
+  <script src="{{ katex_js_uri }}"></script>
+  <script src="{{ katex_autorender_uri }}"></script>
+  <script>
+    window.__katexReady = false;
+    document.addEventListener("DOMContentLoaded", function () {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          throwOnError: false,
+          strict: false
+        });
+      }
+      window.__katexReady = true;
+    });
+  </script>
+  {% else %}
+  <script>
+    window.__katexReady = true;
+  </script>
+  {% endif %}
+</body>
+</html>

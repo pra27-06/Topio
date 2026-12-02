@@ -10,7 +10,13 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.api.v1.generate import get_cache_service, get_llm_router, get_quota_service
+from app.api.v1.generate import (
+    get_cache_service,
+    get_export_service,
+    get_llm_router,
+    get_quota_service,
+)
+from app.services.renderers.export_service import ExportArtifacts
 from app.core.auth import AuthenticatedUser, get_current_user, verify_hs256_jwt
 from app.core.hashing import compute_request_hash
 from app.main import app
@@ -147,12 +153,20 @@ def test_generate_endpoint_cache_hit_vs_miss_and_blueprints():
         quota_spy = _CountingQuota()
         router_spy = _CountingRouter()
 
+        class _FakeExportService:
+            async def render_exports(self, **kwargs):
+                return ExportArtifacts(
+                    job_id="0123456789abcdef",
+                    pdf_url="/v1/exports/0123456789abcdef/pdf",
+                )
+
         app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
             user_id="u-1", email="a@b.com"
         )
         app.dependency_overrides[get_cache_service] = lambda: hit_cache
         app.dependency_overrides[get_quota_service] = lambda: quota_spy
         app.dependency_overrides[get_llm_router] = lambda: router_spy
+        app.dependency_overrides[get_export_service] = lambda: _FakeExportService()
 
         client = TestClient(app)
         resp_hit = client.post("/v1/generate", json=req_body)

@@ -1,0 +1,191 @@
+{% extends "base_print.html" %}
+
+{% block content %}
+<div class="doc-title-block">
+  <span class="doc-badge">College / B.Tech · {{ doc.module_metadata.subject_domain }} · {{ doc.module_metadata.language_mode }}</span>
+  <h1>{{ doc.module_metadata.unit_title }}</h1>
+  <p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};">
+    Estimated Revision Time: {{ doc.module_metadata.estimated_study_time_minutes }} mins
+  </p>
+</div>
+
+<h2>Syllabus Check-Sheet (Topic Tracker)</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width: 34px;">Done</th>
+      <th>ID</th>
+      <th>Topic</th>
+      <th>Sub-Topic</th>
+      <th>Scope</th>
+      <th>Priority</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in doc.syllabus_check_sheet %}
+    <tr>
+      <td style="text-align: center;">&#9744;</td>
+      <td>{{ item.item_id }}</td>
+      <td>{{ item.topic_name }}</td>
+      <td>{{ item.subtopic_name }}</td>
+      <td>{{ item.scope_size }}</td>
+      <td><strong>{{ item.exam_priority }}</strong></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if doc.module_metadata.formula_cheat_sheet %}
+<h2>Module Formula Quick-Reference</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Formula</th>
+      <th>Expression</th>
+      <th>Variables &amp; Usage</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for f in doc.module_metadata.formula_cheat_sheet %}
+    <tr>
+      <td><strong>{{ f.formula_name }}</strong></td>
+      <td>{{ f.formula_latex | ensure_display_math }}</td>
+      <td>{{ f.variables_legend }}<br /><em>Use:</em> {{ f.when_to_use }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% for topic in doc.topics %}
+<h2>{{ topic.topic_id }}: {{ topic.topic_title }}</h2>
+
+<div class="callout-box">
+  <div class="callout-title">Zero-to-Hero Intuition</div>
+  <p>{{ topic.zero_to_hero_intuition }}</p>
+</div>
+
+<div class="formula-box">
+  <div class="formula-label">Exact Textbook Definition (Exam Scoring)</div>
+  <p style="margin: 0;">{{ topic.textbook_definition }}</p>
+</div>
+
+{% if topic.key_terms_glossary %}
+<h3>Key Terms Explained</h3>
+<ul>
+  {% for g in topic.key_terms_glossary %}
+  <li><strong>{{ g.term }}:</strong> {{ g.simple_meaning }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% for sec in topic.detailed_theory_sections %}
+<h3>{{ sec.heading }}</h3>
+<p>{{ sec.explanation_latex }}</p>
+{% if sec.key_points %}
+<ul>
+  {% for kp in sec.key_points %}
+  <li>{{ kp }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+
+{% if topic.diagram %}
+{% set resolved_uri = resolve_diagram_uri(topic.diagram) %}
+{% if resolved_uri %}
+<div class="diagram-figure">
+  <img src="{{ resolved_uri }}" alt="{{ topic.diagram.caption }}" />
+  <div class="diagram-caption">{{ topic.diagram.caption }}</div>
+</div>
+{% endif %}
+{% endif %}
+
+{% for der in topic.derivations %}
+<div class="formula-box">
+  <div class="formula-label">{{ der.derivation_id }}: {{ der.title }}</div>
+  <p><strong>Goal:</strong> {{ der.goal_statement }}</p>
+  {% if der.assumptions_and_boundary_conditions %}
+  <p><strong>Assumptions:</strong> {{ der.assumptions_and_boundary_conditions | join("; ") }}</p>
+  {% endif %}
+  <div><strong>Starting Equation:</strong> {{ der.starting_equation_latex | ensure_display_math }}</div>
+  {% for st in der.steps %}
+  <div style="margin: 6px 0; padding-left: 8px; border-left: 2px solid {{ theme.pdf_border }};">
+    <p style="margin-bottom: 2px;">
+      <strong>Step {{ st.step_number }} — {{ st.step_heading }}</strong>
+      ({{ st.operation_applied }}{% if st.identity_or_theorem_used %}; using {{ st.identity_or_theorem_used }}{% endif %})
+    </p>
+    <p style="margin-bottom: 2px;">{{ st.explanation }}</p>
+    <div>{{ st.equation_latex | ensure_display_math }}</div>
+  </div>
+  {% endfor %}
+  <div style="margin-top: 6px;"><strong>Final Result:</strong> {{ der.final_result_latex | ensure_display_math }}</div>
+</div>
+{% endfor %}
+
+{% for num in topic.solved_numericals %}
+<div class="callout-box">
+  <div class="callout-title">{{ num.problem_id }} [{{ num.difficulty | replace("_", " ") }}]</div>
+  <p><strong>Problem:</strong> {{ num.problem_statement_latex }}</p>
+  {% if num.given_data %}
+  <p><strong>Given:</strong>
+    {% for gd in num.given_data %}
+    {{ gd.symbol_latex }} = {{ gd.value_with_units }} ({{ gd.description }}){% if not loop.last %}; {% endif %}
+    {% endfor %}
+  </p>
+  {% endif %}
+  <p><strong>To Find:</strong> {{ num.to_find | join(", ") }}</p>
+  {% for st in num.solution_steps %}
+  <p style="margin-bottom: 2px;"><strong>Step {{ st.step_number }} ({{ st.step_heading }}):</strong> {{ st.explanation }}</p>
+  <div>{{ st.calculation_latex | ensure_display_math }}</div>
+  {% endfor %}
+  <p><strong>Final Answer:</strong> {{ num.final_answer_latex }}</p>
+  <p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><em>Sanity Check:</em> {{ num.unit_and_sanity_check }}</p>
+</div>
+{% endfor %}
+
+{% for tbl in topic.comparison_tables %}
+<table>
+  <caption><strong>{{ tbl.table_id }}: {{ tbl.table_title }}</strong></caption>
+  <thead>
+    <tr>
+      {% for h in tbl.column_headers %}
+      <th>{{ h }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in tbl.rows %}
+    <tr>
+      <td><strong>{{ row.parameter }}</strong></td>
+      {% for val in row.values %}
+      <td>{{ val }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><strong>Takeaway:</strong> {{ tbl.key_takeaway }}</p>
+{% endfor %}
+
+<div class="callout-box">
+  <div class="callout-title">Exam Presentation Tip</div>
+  <p style="margin: 0;">{{ topic.exam_writing_tip }}</p>
+</div>
+{% endfor %}
+
+<div class="page-break"></div>
+<h2>Possible University Exam Questions (5–7 Marks)</h2>
+{% for uq in doc.possible_university_exam_questions %}
+<div class="callout-box">
+  <div class="callout-title">Q{{ uq.question_number }} [{{ uq.marks }} Marks · Expected: {{ uq.expected_length_pages }}] — {{ uq.topic_covered }}</div>
+  <p>{{ uq.question_text_latex }}</p>
+  <p style="margin-bottom: 3px;"><strong>Full-Marks Answer Structure:</strong></p>
+  <ul>
+    {% for hint in uq.answer_structure_hints %}
+    <li>{{ hint }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endblock %}

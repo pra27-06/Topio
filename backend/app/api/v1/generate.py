@@ -1,4 +1,4 @@
-"""Orchestration endpoint: auth -> request_hash -> cache -> quota -> LLM router -> diagram resolver -> store."""
+"""Orchestration endpoint: auth -> request_hash -> cache -> quota -> LLM router -> diagram resolver -> render -> store."""
 
 from __future__ import annotations
 
@@ -22,12 +22,13 @@ from app.schemas.common import (
     OutputLanguage,
 )
 from app.schemas.envelope import DocumentUnion, GenerationMeta, TopioRenderPayload
-from app.schemas.generation import GenerateRequest, GenerateResponse
+from app.schemas.generation import ExportUrls, GenerateRequest, GenerateResponse
 from app.schemas.notes import SchoolNotesDocument
 from app.services.cache_and_quota.cache_service import CacheService
 from app.services.cache_and_quota.quota_service import QuotaService
 from app.services.llm.router import LLMGenerationError, LLMRouter, RouterRequest
 from app.services.pdf_ingest.diagram_resolver import resolve_diagrams
+from app.services.renderers.export_service import ExportService
 
 router = APIRouter(tags=["Generation"])
 
@@ -51,6 +52,10 @@ def get_quota_service() -> QuotaService:
 
 def get_llm_router() -> LLMRouter:
     return LLMRouter()
+
+
+def get_export_service() -> ExportService:
+    return ExportService()
 
 
 def _resolve_class_band(mode: GenerationMode, class_level: int | None) -> ClassBand:
@@ -80,6 +85,7 @@ async def generate_study_material(
     cache_service: CacheService = Depends(get_cache_service),
     quota_service: QuotaService = Depends(get_quota_service),
     llm_router: LLMRouter = Depends(get_llm_router),
+    export_service: ExportService = Depends(get_export_service),
 ) -> GenerateResponse:
     class_band = _resolve_class_band(req.mode, req.class_level)
     effective_blueprint = req.blueprint_id or (
@@ -103,6 +109,7 @@ async def generate_study_material(
     )
 
     # 1. Hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
+    #    Re-stamps coaching branding if requested without invoking any LLM!
     cached = cache_service.get_by_hash(request_hash)
     if cached is not None:
         cache_service.record_hit(user.user_id, cached.id)
@@ -120,16 +127,31 @@ async def generate_study_material(
             title=_extract_document_title(cached_doc, req.subject),
             source_chapters=[ch.name for ch in req.chapters],
         )
+        payload = TopioRenderPayload(
+            meta=meta,
+            theme=class_band,
+            branding=req.branding,
+            diagrams=cached_diagrams,
+            document=cached_doc,
+        )
+        artifacts = await export_service.render_exports(
+            request_hash=request_hash,
+            input_pdf_hashes=req.input_pdf_hashes,
+            payload=payload,
+            cached_output_id=cached.id,
+            user_id=None if user.is_dev_bypass else user.user_id,
+            was_cache_hit=True,
+        )
         return GenerateResponse(
             request_hash=request_hash,
+            job_id=artifacts.job_id,
             cache_hit=True,
-            payload=TopioRenderPayload(
-                meta=meta,
-                theme=class_band,
-                branding=req.branding,
-                diagrams=cached_diagrams,
-                document=cached_doc,
+            exports=ExportUrls(
+                pdf_url=artifacts.pdf_url,
+                pptx_url=artifacts.pptx_url,
+                png_url=artifacts.png_url,
             ),
+            payload=payload,
         )
 
     # 2. Cache miss -> atomic daily quota consumption before calling any LLM
@@ -175,7 +197,7 @@ async def generate_study_material(
         web_output_dir=_WEB_DIAGRAM_ROOT / request_hash,
     )
 
-    # 5. Assemble TopioRenderPayload and cache for Rs. 0 repeat requests
+    # 5. Assemble TopioRenderPayload, render PDF/PNG/PPTX, and store in cache
     meta = GenerationMeta(
         mode=req.mode,
         class_level=req.class_level,
@@ -195,7 +217,7 @@ async def generate_study_material(
         document=resolved.document,
     )
 
-    cache_service.store_output(
+    cached_id = cache_service.store_output(
         request_hash=request_hash,
         input_pdf_hashes=req.input_pdf_hashes,
         mode=req.mode.value,
@@ -210,10 +232,25 @@ async def generate_study_material(
         user_id=None if user.is_dev_bypass else user.user_id,
     )
 
+    artifacts = await export_service.render_exports(
+        request_hash=request_hash,
+        input_pdf_hashes=req.input_pdf_hashes,
+        payload=payload,
+        cached_output_id=cached_id,
+        user_id=None if user.is_dev_bypass else user.user_id,
+        was_cache_hit=False,
+    )
+
     return GenerateResponse(
         request_hash=request_hash,
+        job_id=artifacts.job_id,
         cache_hit=False,
         quota_remaining=quota.remaining,
         daily_limit=quota.daily_limit,
+        exports=ExportUrls(
+            pdf_url=artifacts.pdf_url,
+            pptx_url=artifacts.pptx_url,
+            png_url=artifacts.png_url,
+        ),
         payload=payload,
     )
