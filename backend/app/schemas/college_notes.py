@@ -1,75 +1,148 @@
 from typing import Literal, Optional
 from pydantic import Field
 
-from app.schemas.common import (
-    CodeBlock,
-    DiagramReference,
-    FlowchartBlock,
-    NumericalExample,
-    OutputLanguage,
-    StrictBaseModel,
-    TableBlock,
-    ZeroSkipDerivation,
-)
+from app.schemas.common import DiagramReference, StrictBaseModel
+
+
+class FormulaCheatItem(StrictBaseModel):
+    formula_name: str = Field(..., min_length=1)
+    formula_latex: str = Field(..., min_length=1)
+    variables_legend: str = Field(..., min_length=1)
+    when_to_use: str = Field(..., min_length=1)
+
+
+class ModuleMetadata(StrictBaseModel):
+    unit_title: str = Field(..., min_length=2)
+    subject_domain: str = Field(..., min_length=2)
+    language_mode: Literal["Formal English", "Hinglish"]
+    estimated_study_time_minutes: int = Field(..., gt=0)
+    formula_cheat_sheet: list[FormulaCheatItem] = Field(default_factory=list)
 
 
 class SyllabusCheckItem(StrictBaseModel):
-    """Tracks every topic found in uploaded syllabus/chapter PDFs at the start of College Notes."""
-
-    topic_name: str = Field(..., min_length=2, max_length=140)
-    coverage_status: Literal["covered_in_full", "covered_with_derivation", "conceptual_overview"]
-    target_marks_weight: Literal["5_marks", "7_marks", "10_marks"]
-    key_focus: str = Field(..., min_length=4, max_length=180)
-
-
-class NewTermGlossaryItem(StrictBaseModel):
-    term: str = Field(..., min_length=1, max_length=80)
-    simple_meaning: str = Field(..., min_length=4, max_length=220)
+    item_id: str = Field(..., min_length=1)
+    topic_name: str = Field(..., min_length=1)
+    subtopic_name: str = Field(..., min_length=1)
+    scope_size: Literal["normal", "small"]
+    exam_priority: Literal["High", "Medium", "Low"]
+    checked: bool = False
 
 
-class CollegeSubtopic(StrictBaseModel):
-    subtopic_title: str = Field(..., min_length=3, max_length=140)
-    slide_pacing: Literal["standard_3_slides", "compact_1_2_slides"] = Field(
-        ...,
-        description="PPT pacing directive: ~3 slides for normal sub-topics, 1-2 slides for small ones.",
-    )
-    exact_definition: str = Field(..., min_length=10)
-    new_terms_explained: list[NewTermGlossaryItem] = Field(default_factory=list)
-    detailed_explanation: str = Field(
-        ...,
-        min_length=40,
-        description="Zero-fluff explanation calibrated for 5-7 mark university exam answers.",
-    )
-    derivations: list[ZeroSkipDerivation] = Field(default_factory=list)
-    numerical_examples: list[NumericalExample] = Field(default_factory=list)
-    tables: list[TableBlock] = Field(default_factory=list)
-    code_blocks: list[CodeBlock] = Field(default_factory=list)
-    diagrams: list[DiagramReference] = Field(default_factory=list)
-    flowcharts: list[FlowchartBlock] = Field(default_factory=list)
-    university_answer_tip: str = Field(..., min_length=5, max_length=240)
+class KeyTermGlossaryItem(StrictBaseModel):
+    term: str = Field(..., min_length=1)
+    simple_meaning: str = Field(..., min_length=2)
 
 
-class CollegeMajorTopic(StrictBaseModel):
-    topic_title: str = Field(..., min_length=3, max_length=150)
-    estimated_page_depth: Literal["1.5_pages", "2_pages"] = "1.5_pages"
-    subtopics: list[CollegeSubtopic] = Field(..., min_length=1)
+class DetailedTheorySection(StrictBaseModel):
+    heading: str = Field(..., min_length=2)
+    explanation_latex: str = Field(..., min_length=5)
+    key_points: list[str] = Field(default_factory=list)
 
 
-class CollegeExamQuestion(StrictBaseModel):
-    q_no: int = Field(..., ge=1)
-    marks: Literal[5, 7, 10]
-    question_text: str = Field(..., min_length=10)
-    answer_outline_points: list[str] = Field(..., min_length=2)
-    key_formula_or_diagram_note: Optional[str] = None
+class CollegeDerivationStep(StrictBaseModel):
+    step_number: int = Field(..., ge=1)
+    step_heading: str = Field(..., min_length=1)
+    operation_applied: str = Field(..., min_length=1)
+    identity_or_theorem_used: Optional[str] = None
+    explanation: str = Field(..., min_length=2)
+    equation_latex: str = Field(..., min_length=1)
+
+
+class CollegeDerivation(StrictBaseModel):
+    derivation_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=2)
+    goal_statement: str = Field(..., min_length=2)
+    assumptions_and_boundary_conditions: list[str] = Field(default_factory=list)
+    starting_equation_latex: str = Field(..., min_length=1)
+    steps: list[CollegeDerivationStep] = Field(..., min_length=1)
+    final_result_latex: str = Field(..., min_length=1)
+
+
+class GivenDataItem(StrictBaseModel):
+    symbol_latex: str = Field(..., min_length=1)
+    value_with_units: str = Field(..., min_length=1)
+    description: str = Field(..., min_length=1)
+
+
+class NumericalSolutionStep(StrictBaseModel):
+    step_number: int = Field(..., ge=1)
+    step_heading: str = Field(..., min_length=1)
+    explanation: str = Field(..., min_length=2)
+    calculation_latex: str = Field(..., min_length=1)
+    intermediate_result: str = Field(..., min_length=1)
+
+
+class SolvedNumerical(StrictBaseModel):
+    problem_id: str = Field(..., min_length=1)
+    difficulty: Literal["Foundational", "University_Exam", "GATE_Standard"]
+    problem_statement_latex: str = Field(..., min_length=3)
+    given_data: list[GivenDataItem] = Field(default_factory=list)
+    to_find: list[str] = Field(..., min_length=1)
+    formulas_used_latex: list[str] = Field(default_factory=list)
+    solution_steps: list[NumericalSolutionStep] = Field(..., min_length=1)
+    final_answer_latex: str = Field(..., min_length=1)
+    unit_and_sanity_check: str = Field(..., min_length=2)
+
+
+class ComparisonTableRow(StrictBaseModel):
+    parameter: str = Field(..., min_length=1)
+    values: list[str] = Field(..., min_length=1)
+
+
+class ComparisonTable(StrictBaseModel):
+    table_id: str = Field(..., min_length=1)
+    table_title: str = Field(..., min_length=2)
+    column_headers: list[str] = Field(..., min_length=2)
+    rows: list[ComparisonTableRow] = Field(..., min_length=1)
+    key_takeaway: str = Field(..., min_length=2)
+
+
+class CollegePptSlide(StrictBaseModel):
+    slide_number_in_topic: int = Field(..., ge=1)
+    slide_title: str = Field(..., min_length=2)
+    slide_layout: Literal[
+        "CONCEPT_BULLETS",
+        "EQUATION_FOCUS",
+        "DIAGRAM_SPLIT",
+        "TABLE_COMPARISON",
+        "NUMERICAL_SUMMARY",
+    ]
+    bullets: list[str] = Field(default_factory=list)
+    featured_equation_latex: Optional[str] = None
+    diagram: Optional[DiagramReference] = None
+    table_id_ref: Optional[str] = None
+
+
+class CollegeTopic(StrictBaseModel):
+    topic_id: str = Field(..., min_length=1)
+    topic_title: str = Field(..., min_length=2)
+    scope_size: Literal["normal", "small"]
+    zero_to_hero_intuition: str = Field(..., min_length=5)
+    textbook_definition: str = Field(..., min_length=5)
+    key_terms_glossary: list[KeyTermGlossaryItem] = Field(default_factory=list)
+    detailed_theory_sections: list[DetailedTheorySection] = Field(..., min_length=1)
+    diagram: Optional[DiagramReference] = None
+    derivations: list[CollegeDerivation] = Field(default_factory=list)
+    solved_numericals: list[SolvedNumerical] = Field(default_factory=list)
+    comparison_tables: list[ComparisonTable] = Field(default_factory=list)
+    exam_writing_tip: str = Field(..., min_length=3)
+    ppt_slides: list[CollegePptSlide] = Field(..., min_length=1)
+
+
+class UniversityExamQuestion(StrictBaseModel):
+    question_number: int = Field(..., ge=1)
+    marks: int = Field(..., ge=5, le=7)
+    topic_covered: str = Field(..., min_length=2)
+    question_text_latex: str = Field(..., min_length=5)
+    expected_length_pages: str = Field(..., min_length=3)
+    answer_structure_hints: list[str] = Field(..., min_length=1)
 
 
 class CollegeNotesDocument(StrictBaseModel):
-    """Mode B (General UG / B.Tech) Notes & PPT Contract — routed to Gemini 2.5 Flash."""
+    """Mode B (College / B.Tech) Notes & PPT Contract — 100% synced with `COLLEGE_NOTES_RESPONSE_SCHEMA`."""
 
     doc_type: Literal["college_notes"] = "college_notes"
-    subject: str = Field(..., min_length=2, max_length=100)
-    language: OutputLanguage
-    module_title: str = Field(..., min_length=3, max_length=160)
+    module_metadata: ModuleMetadata
     syllabus_check_sheet: list[SyllabusCheckItem] = Field(..., min_length=1)
-    major_topics: list[CollegeMajorTopic] = Field(..., min_length=1)
-    possible_exam_questions: list[CollegeExamQuestion] = Field(..., min_length=3)
+    topics: list[CollegeTopic] = Field(..., min_length=1)
+    possible_university_exam_questions: list[UniversityExamQuestion] = Field(..., min_length=1)

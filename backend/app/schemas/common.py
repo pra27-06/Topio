@@ -21,8 +21,8 @@ class ClassBand(str, Enum):
 
 
 class OutputLanguage(str, Enum):
-    ENGLISH = "english"
-    HINGLISH = "hinglish"
+    FORMAL_ENGLISH = "Formal English"
+    HINGLISH = "Hinglish"
 
 
 class OutputKind(str, Enum):
@@ -45,7 +45,7 @@ class DiagramSourceType(str, Enum):
 class DiagramAsset(StrictBaseModel):
     """Resolved visual asset (either PyMuPDF PDF crop or web_image_fetcher download).
 
-    Stored in the envelope's `diagrams` manifest; never printed as raw IDs in PDF/PPTX.
+    Stored in the envelope's `diagrams` manifest; raw IDs are never printed in PDF/PPTX.
     """
 
     diagram_id: str = Field(..., description="Internal asset handle, e.g. diag_0_1 or web_0_1.")
@@ -53,7 +53,7 @@ class DiagramAsset(StrictBaseModel):
     source_pdf_index: Optional[int] = Field(default=None, ge=0)
     page_number: Optional[int] = Field(default=None, ge=1)
     bbox: Optional[list[float]] = Field(default=None, min_length=4, max_length=4)
-    storage_path: str = Field(..., description="Supabase Storage path to the PNG/JPEG image.")
+    storage_path: str = Field(..., description="Local path or Supabase Storage path to the PNG.")
     width_px: int = Field(..., gt=0)
     height_px: int = Field(..., gt=0)
     ocr_caption: Optional[str] = None
@@ -62,33 +62,30 @@ class DiagramAsset(StrictBaseModel):
 
 
 class DiagramReference(StrictBaseModel):
-    """LLM-emitted diagram pointer.
+    """LLM-emitted diagram pointer synced 100% with `cbse_and_college.py`.
 
-    Rule:
-    - Prefer `source_type='pdf_crop'` with a valid `diagram_id` from uploaded PDFs.
-    - If no matching diagram exists in the uploaded PDFs, set `source_type='web_search'`
-      and provide a clean educational `diagram_search_query` for `web_image_fetcher.py`.
-    - Renderers embed the resolved image bytes and `caption`; `diagram_id` is NEVER printed.
+    Populate EITHER `pdf_diagram_id` (if present in <available_pdf_diagrams>) OR
+    `web_search_query` (resolved by `web_image_fetcher.py`), never both.
     """
 
-    source_type: DiagramSourceType
-    diagram_id: Optional[str] = Field(
+    pdf_diagram_id: Optional[str] = Field(
         default=None,
-        description="Must match an extracted PDF diagram_id (e.g. diag_0_1) when source_type is pdf_crop.",
+        description="Exact diagram ID from <available_pdf_diagrams>, or null.",
     )
-    diagram_search_query: Optional[str] = Field(
+    web_search_query: Optional[str] = Field(
         default=None,
-        description="Clean educational image search query when source_type is web_search.",
+        description="Specific textbook image search query if not in PDF, or null.",
     )
-    caption: str = Field(..., min_length=3, max_length=220)
-    exam_relevance_note: Optional[str] = Field(default=None, max_length=220)
+    caption: str = Field(..., min_length=1, max_length=240)
 
     @model_validator(mode="after")
-    def validate_diagram_source(self) -> "DiagramReference":
-        if self.source_type == DiagramSourceType.PDF_CROP and not self.diagram_id:
-            raise ValueError("diagram_id is required when source_type is 'pdf_crop'.")
-        if self.source_type == DiagramSourceType.WEB_SEARCH and not self.diagram_search_query:
-            raise ValueError("diagram_search_query is required when source_type is 'web_search'.")
+    def validate_exclusive_source(self) -> "DiagramReference":
+        has_pdf = bool(self.pdf_diagram_id)
+        has_web = bool(self.web_search_query)
+        if has_pdf and has_web:
+            raise ValueError("Populate either pdf_diagram_id or web_search_query, never both.")
+        if not has_pdf and not has_web:
+            raise ValueError("One of pdf_diagram_id or web_search_query must be populated.")
         return self
 
 
@@ -107,18 +104,6 @@ class FormulaBlock(StrictBaseModel):
     label: str = Field(..., min_length=2, max_length=120)
     latex: str = Field(..., min_length=1)
     variables: list[FormulaVariable] = Field(default_factory=list)
-
-
-class DerivationStep(StrictBaseModel):
-    step_no: int = Field(..., ge=1)
-    explanation: str = Field(..., min_length=3)
-    equation_latex: Optional[str] = None
-
-
-class ZeroSkipDerivation(StrictBaseModel):
-    title: str = Field(..., min_length=3, max_length=140)
-    steps: list[DerivationStep] = Field(..., min_length=1)
-    final_result_latex: Optional[str] = None
 
 
 class NumericalExample(StrictBaseModel):
@@ -150,12 +135,6 @@ class FlowchartBlock(StrictBaseModel):
     direction: Literal["LR", "TD"] = "TD"
     nodes: list[FlowchartNode] = Field(..., min_length=2, max_length=8)
     edges: list[FlowchartEdge] = Field(..., min_length=1)
-
-
-class CodeBlock(StrictBaseModel):
-    language: str = Field(..., min_length=1, max_length=32)
-    code: str = Field(..., min_length=1)
-    caption: str = Field(..., min_length=2, max_length=140)
 
 
 class BrandingConfig(StrictBaseModel):

@@ -23,7 +23,7 @@ class CheatSheetDocument(StrictBaseModel):
 
     doc_type: Literal["cheat_sheet"] = "cheat_sheet"
     aspect_ratio: Literal["9:16"] = "9:16"
-    language: Literal["english"] = "english"
+    language: Literal["Simple English"] = "Simple English"
     export_formats: list[Literal["pdf", "png"]] = Field(default_factory=lambda: ["pdf", "png"])
     title: str = Field(..., min_length=3, max_length=120)
     subject: str = Field(..., min_length=2, max_length=80)

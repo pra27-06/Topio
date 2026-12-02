@@ -1,11 +1,12 @@
 /**
- * Mirrored TypeScript Schema Contract matching `backend/app/schemas/*`.
+ * Mirrored TypeScript Schema Contract matching `backend/app/schemas/*` and
+ * `backend/app/services/llm/prompts/cbse_and_college.py`.
  * Keep 100% synchronized with `SCHEMA_CONTRACT.md`.
  */
 
 export type GenerationMode = "school_cbse" | "college_ug";
 export type ClassBand = "classes_6_8" | "classes_9_12" | "college";
-export type OutputLanguage = "english" | "hinglish";
+export type OutputLanguage = "Formal English" | "Hinglish";
 export type OutputKind = "school_notes" | "college_notes" | "cheat_sheet" | "cbse_paper";
 export type LLMModelName = "gpt-4o-mini" | "gemini-2.5-flash";
 export type DiagramSourceType = "pdf_crop" | "web_search";
@@ -25,11 +26,9 @@ export interface DiagramAsset {
 }
 
 export interface DiagramReference {
-  source_type: DiagramSourceType;
-  diagram_id: string | null;
-  diagram_search_query: string | null;
+  pdf_diagram_id: string | null;
+  web_search_query: string | null;
   caption: string;
-  exam_relevance_note: string | null;
 }
 
 export interface CalloutBlock {
@@ -47,18 +46,6 @@ export interface FormulaBlock {
   label: string;
   latex: string;
   variables: FormulaVariable[];
-}
-
-export interface DerivationStep {
-  step_no: number;
-  explanation: string;
-  equation_latex: string | null;
-}
-
-export interface ZeroSkipDerivation {
-  title: string;
-  steps: DerivationStep[];
-  final_result_latex: string | null;
 }
 
 export interface NumericalExample {
@@ -92,12 +79,6 @@ export interface FlowchartBlock {
   edges: FlowchartEdge[];
 }
 
-export interface CodeBlock {
-  language: string;
-  code: string;
-  caption: string;
-}
-
 export interface BrandingConfig {
   enabled: boolean;
   institute_name: string | null;
@@ -106,7 +87,7 @@ export interface BrandingConfig {
   logo_storage_path: string | null;
 }
 
-// --- School Mode A Notes ---
+// --- School Mode A Notes (OpenAI gpt-4o-mini) ---
 export interface SubtopicQuestion {
   question_text: string;
   marks: 1 | 2 | 3 | 4 | 5;
@@ -160,59 +141,149 @@ export interface SchoolNotesDocument {
   mixed_practice_questions: MixedPracticeQuestion[];
 }
 
-// --- College Mode B Notes ---
-export interface SyllabusCheckItem {
-  topic_name: string;
-  coverage_status: "covered_in_full" | "covered_with_derivation" | "conceptual_overview";
-  target_marks_weight: "5_marks" | "7_marks" | "10_marks";
-  key_focus: string;
+// --- College Mode B Notes (Gemini 2.5 Flash, synced with cbse_and_college.py) ---
+export interface FormulaCheatItem {
+  formula_name: string;
+  formula_latex: string;
+  variables_legend: string;
+  when_to_use: string;
 }
 
-export interface NewTermGlossaryItem {
+export interface ModuleMetadata {
+  unit_title: string;
+  subject_domain: string;
+  language_mode: OutputLanguage;
+  estimated_study_time_minutes: number;
+  formula_cheat_sheet: FormulaCheatItem[];
+}
+
+export interface SyllabusCheckItem {
+  item_id: string;
+  topic_name: string;
+  subtopic_name: string;
+  scope_size: "normal" | "small";
+  exam_priority: "High" | "Medium" | "Low";
+  checked: boolean;
+}
+
+export interface KeyTermGlossaryItem {
   term: string;
   simple_meaning: string;
 }
 
-export interface CollegeSubtopic {
-  subtopic_title: string;
-  slide_pacing: "standard_3_slides" | "compact_1_2_slides";
-  exact_definition: string;
-  new_terms_explained: NewTermGlossaryItem[];
-  detailed_explanation: string;
-  derivations: ZeroSkipDerivation[];
-  numerical_examples: NumericalExample[];
-  tables: TableBlock[];
-  code_blocks: CodeBlock[];
-  diagrams: DiagramReference[];
-  flowcharts: FlowchartBlock[];
-  university_answer_tip: string;
+export interface DetailedTheorySection {
+  heading: string;
+  explanation_latex: string;
+  key_points: string[];
 }
 
-export interface CollegeMajorTopic {
+export interface CollegeDerivationStep {
+  step_number: number;
+  step_heading: string;
+  operation_applied: string;
+  identity_or_theorem_used: string | null;
+  explanation: string;
+  equation_latex: string;
+}
+
+export interface CollegeDerivation {
+  derivation_id: string;
+  title: string;
+  goal_statement: string;
+  assumptions_and_boundary_conditions: string[];
+  starting_equation_latex: string;
+  steps: CollegeDerivationStep[];
+  final_result_latex: string;
+}
+
+export interface GivenDataItem {
+  symbol_latex: string;
+  value_with_units: string;
+  description: string;
+}
+
+export interface NumericalSolutionStep {
+  step_number: number;
+  step_heading: string;
+  explanation: string;
+  calculation_latex: string;
+  intermediate_result: string;
+}
+
+export interface SolvedNumerical {
+  problem_id: string;
+  difficulty: "Foundational" | "University_Exam" | "GATE_Standard";
+  problem_statement_latex: string;
+  given_data: GivenDataItem[];
+  to_find: string[];
+  formulas_used_latex: string[];
+  solution_steps: NumericalSolutionStep[];
+  final_answer_latex: string;
+  unit_and_sanity_check: string;
+}
+
+export interface ComparisonTableRow {
+  parameter: string;
+  values: string[];
+}
+
+export interface ComparisonTable {
+  table_id: string;
+  table_title: string;
+  column_headers: string[];
+  rows: ComparisonTableRow[];
+  key_takeaway: string;
+}
+
+export interface CollegePptSlide {
+  slide_number_in_topic: number;
+  slide_title: string;
+  slide_layout:
+    | "CONCEPT_BULLETS"
+    | "EQUATION_FOCUS"
+    | "DIAGRAM_SPLIT"
+    | "TABLE_COMPARISON"
+    | "NUMERICAL_SUMMARY";
+  bullets: string[];
+  featured_equation_latex: string | null;
+  diagram: DiagramReference | null;
+  table_id_ref: string | null;
+}
+
+export interface CollegeTopic {
+  topic_id: string;
   topic_title: string;
-  estimated_page_depth: "1.5_pages" | "2_pages";
-  subtopics: CollegeSubtopic[];
+  scope_size: "normal" | "small";
+  zero_to_hero_intuition: string;
+  textbook_definition: string;
+  key_terms_glossary: KeyTermGlossaryItem[];
+  detailed_theory_sections: DetailedTheorySection[];
+  diagram: DiagramReference | null;
+  derivations: CollegeDerivation[];
+  solved_numericals: SolvedNumerical[];
+  comparison_tables: ComparisonTable[];
+  exam_writing_tip: string;
+  ppt_slides: CollegePptSlide[];
 }
 
-export interface CollegeExamQuestion {
-  q_no: number;
-  marks: 5 | 7 | 10;
-  question_text: string;
-  answer_outline_points: string[];
-  key_formula_or_diagram_note: string | null;
+export interface UniversityExamQuestion {
+  question_number: number;
+  marks: number;
+  topic_covered: string;
+  question_text_latex: string;
+  expected_length_pages: string;
+  answer_structure_hints: string[];
 }
 
 export interface CollegeNotesDocument {
   doc_type: "college_notes";
-  subject: string;
-  language: OutputLanguage;
-  module_title: string;
+  module_metadata: ModuleMetadata;
   syllabus_check_sheet: SyllabusCheckItem[];
-  major_topics: CollegeMajorTopic[];
-  possible_exam_questions: CollegeExamQuestion[];
+  topics: CollegeTopic[];
+  possible_university_exam_questions: UniversityExamQuestion[];
 }
 
-// --- 9:16 Simple English Cheat Sheet ---
+// --- 9:16 Simple English Cheat Sheet (OpenAI gpt-4o-mini) ---
 export interface CheatFormulaCard {
   name: string;
   latex: string;
@@ -227,7 +298,7 @@ export interface CheatDefinition {
 export interface CheatSheetDocument {
   doc_type: "cheat_sheet";
   aspect_ratio: "9:16";
-  language: "english";
+  language: "Simple English";
   export_formats: ("pdf" | "png")[];
   title: string;
   subject: string;
@@ -240,60 +311,110 @@ export interface CheatSheetDocument {
   exam_traps_or_mnemonics: string[];
 }
 
-// --- CBSE Blueprint Question Paper (Nested Marking Scheme) ---
+// --- CBSE Blueprint Question Paper (Gemini 2.5 Flash, synced with cbse_and_college.py) ---
+export interface PaperMetadata {
+  title: string;
+  class_level: string;
+  subject: string;
+  total_marks: number;
+  duration_minutes: number;
+  difficulty: "Easy" | "Medium" | "Board-Level";
+  chapters_covered: string[];
+  general_instructions: string[];
+}
+
+export interface CbseOption {
+  label: "(A)" | "(B)" | "(C)" | "(D)";
+  text_latex: string;
+}
+
 export interface MarkingStep {
-  step_point: string;
+  step_number: number;
+  value_point_latex: string;
   marks_awarded: number;
 }
 
 export interface QuestionMarkingScheme {
-  correct_answer: string;
-  step_marks: MarkingStep[];
-  or_choice_answer: string | null;
+  correct_option: "(A)" | "(B)" | "(C)" | "(D)" | null;
+  final_answer_latex: string;
+  steps: MarkingStep[];
+  common_student_mistake: string | null;
 }
 
-export interface CaseSubQuestion {
-  label: string;
-  text: string;
+export interface SubMarkingScheme {
+  final_answer_latex: string;
+  steps: MarkingStep[];
+}
+
+export interface OrAlternative {
+  question_text_latex: string;
+  diagram_description: string | null;
+  marking_scheme: SubMarkingScheme;
+}
+
+export interface CaseOrAlternative {
+  question_text_latex: string;
+  marking_scheme: SubMarkingScheme;
+}
+
+export interface CaseStudySubQuestion {
+  sub_label: string;
   marks: number;
+  question_text_latex: string;
+  marking_scheme: SubMarkingScheme;
+  has_internal_choice: boolean;
+  or_alternative: CaseOrAlternative | null;
 }
 
 export interface CbseQuestion {
-  q_no: number;
-  question_type: "mcq" | "assertion_reason" | "short_answer" | "long_answer" | "case_study";
+  question_number: number;
+  question_type:
+    | "MCQ"
+    | "ASSERTION_REASON"
+    | "VERY_SHORT_ANSWER"
+    | "SHORT_ANSWER"
+    | "LONG_ANSWER"
+    | "CASE_STUDY";
   marks: number;
-  prompt_text: string;
-  diagram: DiagramReference | null;
-  mcq_options: string[] | null;
-  assertion: string | null;
-  reason: string | null;
-  case_passage: string | null;
-  sub_questions: CaseSubQuestion[] | null;
+  bloom_level:
+    | "Remembering"
+    | "Understanding"
+    | "Applying"
+    | "Analyzing"
+    | "Evaluating"
+    | "Creating";
+  is_competency_based: boolean;
+  source_chapter: string;
+  question_text_latex: string;
+  assertion_text_latex: string | null;
+  reason_text_latex: string | null;
+  options: CbseOption[] | null;
+  diagram_description: string | null;
+  marking_scheme: QuestionMarkingScheme | null;
   has_internal_choice: boolean;
-  or_choice_prompt: string | null;
-  marking_scheme: QuestionMarkingScheme;
+  or_alternative: OrAlternative | null;
+  case_study_sub_questions: CaseStudySubQuestion[] | null;
 }
 
 export interface CbseSection {
-  section_code: "A" | "B" | "C" | "D" | "E";
+  section_id: "A" | "B" | "C" | "D" | "E";
   section_title: string;
-  instructions: string;
+  section_instructions: string;
+  section_total_marks: number;
   questions: CbseQuestion[];
 }
 
-export interface PaperHeader {
-  class_level: number;
-  subject: string;
-  max_marks: number;
-  duration_minutes: number;
-  difficulty: "easy" | "moderate" | "board_standard" | "hard";
+export interface BlueprintVerification {
+  computed_total_marks: number;
+  total_questions_count: number;
+  competency_percentage: number;
 }
 
 export interface CbseQuestionPaperDocument {
   doc_type: "cbse_paper";
-  paper_header: PaperHeader;
-  general_instructions: string[];
+  paper_metadata: PaperMetadata;
   sections: CbseSection[];
+  blueprint_verification: BlueprintVerification;
 }
 
 export type DocumentUnion =

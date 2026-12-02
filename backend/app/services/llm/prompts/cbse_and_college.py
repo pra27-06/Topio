@@ -1,0 +1,1153 @@
+"""
+Topio Gemini 2.5 Flash Prompts, Blueprints, and Structured Output Schemas.
+
+Drop-in module for: backend/app/services/llm/prompts/cbse_and_college.py
+Contains:
+1. CBSE_BLUEPRINTS (40-mark & 80-mark official configs)
+2. CBSE_PAPER_PROMPT & CBSE_PAPER_RESPONSE_SCHEMA
+3. COLLEGE_NOTES_PROMPT & COLLEGE_NOTES_RESPONSE_SCHEMA
+4. Helper builders for FastAPI -> google-genai payloads
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+# ==============================================================================
+# 1. REUSABLE CBSE BLUEPRINT CONFIGS (40-MARK & 80-MARK)
+# ==============================================================================
+
+CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
+    "40_marks": {
+        "blueprint_id": "CBSE_STD_40M",
+        "total_marks": 40,
+        "duration_minutes": 90,
+        "total_questions": 19,
+        "competency_target_percentage": 40,
+        "general_instructions": [
+            "This question paper contains 19 questions divided into five sections: A, B, C, D, and E.",
+            "All questions are compulsory. However, internal choices have been provided in selected questions.",
+            "Section A comprises 10 questions of 1 mark each (8 MCQs and 2 Assertion-Reason questions).",
+            "Section B comprises 3 Very Short Answer (VSA) questions of 2 marks each.",
+            "Section C comprises 2 Short Answer (SA) questions of 3 marks each.",
+            "Section D comprises 2 Long Answer (LA) questions of 5 marks each, both with internal choices.",
+            "Section E comprises 2 Case-Study / Source-Based questions of 4 marks each (sub-parts: 1 + 1 + 2 marks).",
+        ],
+        "sections": [
+            {
+                "section_id": "A",
+                "section_title": "Multiple Choice & Assertion-Reason Questions",
+                "question_count": 10,
+                "marks_per_question": 1,
+                "section_total_marks": 10,
+                "question_number_range": [1, 10],
+                "breakdown": {
+                    "MCQ": 8,
+                    "ASSERTION_REASON": 2,
+                },
+                "internal_choices_count": 0,
+            },
+            {
+                "section_id": "B",
+                "section_title": "Very Short Answer Questions",
+                "question_count": 3,
+                "marks_per_question": 2,
+                "section_total_marks": 6,
+                "question_number_range": [11, 13],
+                "breakdown": {
+                    "VERY_SHORT_ANSWER": 3,
+                },
+                "internal_choices_count": 1,
+            },
+            {
+                "section_id": "C",
+                "section_title": "Short Answer Questions",
+                "question_count": 2,
+                "marks_per_question": 3,
+                "section_total_marks": 6,
+                "question_number_range": [14, 15],
+                "breakdown": {
+                    "SHORT_ANSWER": 2,
+                },
+                "internal_choices_count": 1,
+            },
+            {
+                "section_id": "D",
+                "section_title": "Long Answer Questions",
+                "question_count": 2,
+                "marks_per_question": 5,
+                "section_total_marks": 10,
+                "question_number_range": [16, 17],
+                "breakdown": {
+                    "LONG_ANSWER": 2,
+                },
+                "internal_choices_count": 2,
+            },
+            {
+                "section_id": "E",
+                "section_title": "Case-Study / Source-Based Integrated Questions",
+                "question_count": 2,
+                "marks_per_question": 4,
+                "section_total_marks": 8,
+                "question_number_range": [18, 19],
+                "breakdown": {
+                    "CASE_STUDY": 2,
+                },
+                "sub_part_distribution": [1, 1, 2],
+                "internal_choice_in_2_mark_subpart": True,
+            },
+        ],
+    },
+    "80_marks": {
+        "blueprint_id": "CBSE_STD_80M",
+        "total_marks": 80,
+        "duration_minutes": 180,
+        "total_questions": 38,
+        "competency_target_percentage": 50,
+        "general_instructions": [
+            "This question paper contains 38 questions divided into five sections: A, B, C, D, and E.",
+            "All questions are compulsory. However, internal choices are provided in Sections B, C, D, and the 2-mark sub-part of Section E.",
+            "Section A comprises 20 questions of 1 mark each (18 MCQs and 2 Assertion-Reason questions).",
+            "Section B comprises 5 Very Short Answer (VSA) questions of 2 marks each.",
+            "Section C comprises 6 Short Answer (SA) questions of 3 marks each.",
+            "Section D comprises 4 Long Answer (LA) questions of 5 marks each, with internal choices.",
+            "Section E comprises 3 Case-Study / Source-Based questions of 4 marks each (sub-parts: 1 + 1 + 2 marks).",
+        ],
+        "sections": [
+            {
+                "section_id": "A",
+                "section_title": "Multiple Choice & Assertion-Reason Questions",
+                "question_count": 20,
+                "marks_per_question": 1,
+                "section_total_marks": 20,
+                "question_number_range": [1, 20],
+                "breakdown": {
+                    "MCQ": 18,
+                    "ASSERTION_REASON": 2,
+                },
+                "internal_choices_count": 0,
+            },
+            {
+                "section_id": "B",
+                "section_title": "Very Short Answer Questions",
+                "question_count": 5,
+                "marks_per_question": 2,
+                "section_total_marks": 10,
+                "question_number_range": [21, 25],
+                "breakdown": {
+                    "VERY_SHORT_ANSWER": 5,
+                },
+                "internal_choices_count": 2,
+            },
+            {
+                "section_id": "C",
+                "section_title": "Short Answer Questions",
+                "question_count": 6,
+                "marks_per_question": 3,
+                "section_total_marks": 18,
+                "question_number_range": [26, 31],
+                "breakdown": {
+                    "SHORT_ANSWER": 6,
+                },
+                "internal_choices_count": 2,
+            },
+            {
+                "section_id": "D",
+                "section_title": "Long Answer Questions",
+                "question_count": 4,
+                "marks_per_question": 5,
+                "section_total_marks": 20,
+                "question_number_range": [32, 35],
+                "breakdown": {
+                    "LONG_ANSWER": 4,
+                },
+                "internal_choices_count": 4,
+            },
+            {
+                "section_id": "E",
+                "section_title": "Case-Study / Source-Based Integrated Questions",
+                "question_count": 3,
+                "marks_per_question": 4,
+                "section_total_marks": 12,
+                "question_number_range": [36, 38],
+                "breakdown": {
+                    "CASE_STUDY": 3,
+                },
+                "sub_part_distribution": [1, 1, 2],
+                "internal_choice_in_2_mark_subpart": True,
+            },
+        ],
+    },
+}
+
+
+# ==============================================================================
+# 2. PIPELINE 1: CBSE BLUEPRINT QUESTION PAPER GENERATOR
+# ==============================================================================
+
+CBSE_PAPER_PROMPT: str = r"""
+You are Topio's Senior CBSE Assessment Designer and Chief Examiner (Classes 6–12 STEM).
+Your task is to generate an authentic, board-compliant CBSE Question Paper AND a matching Step-by-Step Teacher Marking Scheme strictly grounded in the provided Chapter PDF source text(s) and CBSE Blueprint JSON.
+
+### NON-NEGOTIABLE RULES
+
+1. STRICT SOURCE GROUNDING (ZERO HALLUCINATION):
+  - Every question, formula, theorem, chemical reaction, and conceptual fact MUST come strictly from the provided chapter PDF text(s).
+  - Never introduce out-of-syllabus or higher-grade concepts not present in the source text.
+  - If multiple chapter PDFs are supplied, distribute questions proportionally across all provided chapters and tag every question with its exact `source_chapter`.
+
+2. EXACT BLUEPRINT & ARITHMETIC COMPLIANCE:
+  - Follow the exact question counts, numbering, section IDs (A, B, C, D, E), marks per question, and `internal_choices_count` defined in the input Blueprint JSON.
+  - Verify before finalizing that the sum of marks across all sections equals `total_marks` exactly.
+
+3. OFFICIAL CBSE FORMAT STANDARDS:
+  - **MCQs**: 4 options labeled "(A)", "(B)", "(C)", "(D)". Distractors must be plausible misconceptions—never obvious jokes or "All of the above" filler.
+  - **Assertion-Reason Questions**: Populate `assertion_text_latex` and `reason_text_latex`. Always use these exact four CBSE canonical options:
+    - (A) Both Assertion (A) and Reason (R) are true and Reason (R) is the correct explanation of Assertion (A).
+    - (B) Both Assertion (A) and Reason (R) are true, but Reason (R) is not the correct explanation of Assertion (A).
+    - (C) Assertion (A) is true, but Reason (R) is false.
+    - (D) Assertion (A) is false, but Reason (R) is true.
+  - **Internal Choices ("OR" Questions)**: Whenever `has_internal_choice` is `true`, the `or_alternative` question MUST test the same chapter/unit, carry identical marks, match the difficulty level, and include its own complete step-by-step `marking_scheme`.
+  - **Case-Study Questions (Section E)**: Place a realistic, Indian-context or laboratory scenario passage in `question_text_latex` (80–130 words). Provide exactly 3 sub-questions in `case_study_sub_questions` labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and a complete `or_alternative`).
+
+4. DIFFICULTY CALIBRATION:
+  - `Easy`: Direct NCERT recall, single-step numericals, straightforward definitions (70% Remembering/Understanding, 30% Applying).
+  - `Medium`: Standard school exam mix with multi-step numericals and conceptual comparisons (40% Remembering/Understanding, 40% Applying, 20% Analyzing).
+  - `Board-Level`: Official CBSE Board rigor with >=40–50% competency-based, application, graph/data interpretation, and HOTS questions.
+
+5. TEACHER-READY STEP-BY-STEP MARKING SCHEME:
+  - Break every subjective answer into official CBSE value points (`0.5` or `1.0` mark increments).
+  - The sum of `marks_awarded` across `steps` MUST equal the question's `marks` exactly.
+  - For numericals, verify every arithmetic calculation internally so the final answer and units are 100% mathematically accurate.
+
+6. CLEAN LATEX & JSON ESCAPING:
+  - Wrap inline math/chemistry/units in `$ ... $` (e.g., `$v = u + at$`, `$\text{H}_2\text{SO}_4$`, `$9.8\text{ m/s}^2$`) and standalone display equations in `$$ ... $$`.
+  - Escape all LaTeX backslashes properly for valid JSON strings (`\\frac`, `\\sqrt`, `\\theta`, `\\rightarrow`, `\\text{}`).
+  - Do NOT emit raw HTML tags or Markdown code fences inside JSON string values.
+
+Output strictly valid JSON conforming to the provided response schema.
+""".strip()
+
+
+CBSE_PAPER_RESPONSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": [
+        "paper_metadata",
+        "sections",
+        "blueprint_verification",
+    ],
+    "properties": {
+        "paper_metadata": {
+            "type": "object",
+            "required": [
+                "title",
+                "class_level",
+                "subject",
+                "total_marks",
+                "duration_minutes",
+                "difficulty",
+                "chapters_covered",
+                "general_instructions",
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "Exam title, e.g., CBSE Class 10 Science Practice Paper",
+                },
+                "class_level": {
+                    "type": "string",
+                    "description": "Class 6 to Class 12",
+                },
+                "subject": {"type": "string"},
+                "total_marks": {"type": "integer"},
+                "duration_minutes": {"type": "integer"},
+                "difficulty": {
+                    "type": "string",
+                    "enum": ["Easy", "Medium", "Board-Level"],
+                },
+                "chapters_covered": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                },
+                "general_instructions": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                },
+            },
+        },
+        "sections": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "section_id",
+                    "section_title",
+                    "section_instructions",
+                    "section_total_marks",
+                    "questions",
+                ],
+                "properties": {
+                    "section_id": {
+                        "type": "string",
+                        "enum": ["A", "B", "C", "D", "E"],
+                    },
+                    "section_title": {"type": "string"},
+                    "section_instructions": {"type": "string"},
+                    "section_total_marks": {"type": "integer"},
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "question_number",
+                                "question_type",
+                                "marks",
+                                "bloom_level",
+                                "is_competency_based",
+                                "source_chapter",
+                                "question_text_latex",
+                                "has_internal_choice",
+                            ],
+                            "properties": {
+                                "question_number": {"type": "integer"},
+                                "question_type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "MCQ",
+                                        "ASSERTION_REASON",
+                                        "VERY_SHORT_ANSWER",
+                                        "SHORT_ANSWER",
+                                        "LONG_ANSWER",
+                                        "CASE_STUDY",
+                                    ],
+                                },
+                                "marks": {"type": "number"},
+                                "bloom_level": {
+                                    "type": "string",
+                                    "enum": [
+                                        "Remembering",
+                                        "Understanding",
+                                        "Applying",
+                                        "Analyzing",
+                                        "Evaluating",
+                                        "Creating",
+                                    ],
+                                },
+                                "is_competency_based": {"type": "boolean"},
+                                "source_chapter": {"type": "string"},
+                                "question_text_latex": {
+                                    "type": "string",
+                                    "description": "Main question stem in LaTeX, or the Case-Study passage for Section E.",
+                                },
+                                "assertion_text_latex": {
+                                    "type": "string",
+                                    "nullable": True,
+                                    "description": "Populated only for ASSERTION_REASON questions.",
+                                },
+                                "reason_text_latex": {
+                                    "type": "string",
+                                    "nullable": True,
+                                    "description": "Populated only for ASSERTION_REASON questions.",
+                                },
+                                "options": {
+                                    "type": "array",
+                                    "nullable": True,
+                                    "description": "Populated only for MCQ and ASSERTION_REASON questions.",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["label", "text_latex"],
+                                        "properties": {
+                                            "label": {
+                                                "type": "string",
+                                                "enum": ["(A)", "(B)", "(C)", "(D)"],
+                                            },
+                                            "text_latex": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "diagram_description": {
+                                    "type": "string",
+                                    "nullable": True,
+                                    "description": "Concise diagram specification if a visual figure is required; null otherwise.",
+                                },
+                                "marking_scheme": {
+                                    "type": "object",
+                                    "nullable": True,
+                                    "description": "Populated for Sections A–D. Set to null for CASE_STUDY.",
+                                    "required": ["final_answer_latex", "steps"],
+                                    "properties": {
+                                        "correct_option": {
+                                            "type": "string",
+                                            "nullable": True,
+                                            "enum": ["(A)", "(B)", "(C)", "(D)"],
+                                        },
+                                        "final_answer_latex": {"type": "string"},
+                                        "steps": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "step_number",
+                                                    "value_point_latex",
+                                                    "marks_awarded",
+                                                ],
+                                                "properties": {
+                                                    "step_number": {"type": "integer"},
+                                                    "value_point_latex": {"type": "string"},
+                                                    "marks_awarded": {"type": "number"},
+                                                },
+                                            },
+                                        },
+                                        "common_student_mistake": {
+                                            "type": "string",
+                                            "nullable": True,
+                                        },
+                                    },
+                                },
+                                "has_internal_choice": {"type": "boolean"},
+                                "or_alternative": {
+                                    "type": "object",
+                                    "nullable": True,
+                                    "description": "Populated when has_internal_choice is true (Sections B, C, D).",
+                                    "required": ["question_text_latex", "marking_scheme"],
+                                    "properties": {
+                                        "question_text_latex": {"type": "string"},
+                                        "diagram_description": {
+                                            "type": "string",
+                                            "nullable": True,
+                                        },
+                                        "marking_scheme": {
+                                            "type": "object",
+                                            "required": ["final_answer_latex", "steps"],
+                                            "properties": {
+                                                "final_answer_latex": {"type": "string"},
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "step_number",
+                                                            "value_point_latex",
+                                                            "marks_awarded",
+                                                        ],
+                                                        "properties": {
+                                                            "step_number": {"type": "integer"},
+                                                            "value_point_latex": {"type": "string"},
+                                                            "marks_awarded": {"type": "number"},
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                                "case_study_sub_questions": {
+                                    "type": "array",
+                                    "nullable": True,
+                                    "description": "Populated only for CASE_STUDY questions (Section E).",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "sub_label",
+                                            "marks",
+                                            "question_text_latex",
+                                            "marking_scheme",
+                                            "has_internal_choice",
+                                        ],
+                                        "properties": {
+                                            "sub_label": {
+                                                "type": "string",
+                                                "description": "(i), (ii), or (iii)",
+                                            },
+                                            "marks": {"type": "number"},
+                                            "question_text_latex": {"type": "string"},
+                                            "marking_scheme": {
+                                                "type": "object",
+                                                "required": ["final_answer_latex", "steps"],
+                                                "properties": {
+                                                    "final_answer_latex": {"type": "string"},
+                                                    "steps": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "step_number",
+                                                                "value_point_latex",
+                                                                "marks_awarded",
+                                                            ],
+                                                            "properties": {
+                                                                "step_number": {"type": "integer"},
+                                                                "value_point_latex": {"type": "string"},
+                                                                "marks_awarded": {"type": "number"},
+                                                            },
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                            "has_internal_choice": {"type": "boolean"},
+                                            "or_alternative": {
+                                                "type": "object",
+                                                "nullable": True,
+                                                "required": [
+                                                    "question_text_latex",
+                                                    "marking_scheme",
+                                                ],
+                                                "properties": {
+                                                    "question_text_latex": {"type": "string"},
+                                                    "marking_scheme": {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "final_answer_latex",
+                                                            "steps",
+                                                        ],
+                                                        "properties": {
+                                                            "final_answer_latex": {"type": "string"},
+                                                            "steps": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "required": [
+                                                                        "step_number",
+                                                                        "value_point_latex",
+                                                                        "marks_awarded",
+                                                                    ],
+                                                                    "properties": {
+                                                                        "step_number": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "value_point_latex": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "marks_awarded": {
+                                                                            "type": "number"
+                                                                        },
+                                                                    },
+                                                                },
+                                                            },
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        "blueprint_verification": {
+            "type": "object",
+            "required": [
+                "computed_total_marks",
+                "total_questions_count",
+                "competency_percentage",
+            ],
+            "properties": {
+                "computed_total_marks": {"type": "number"},
+                "total_questions_count": {"type": "integer"},
+                "competency_percentage": {"type": "number"},
+            },
+        },
+    },
+}
+
+
+# ==============================================================================
+# 3. PIPELINE 2: COLLEGE / B.TECH EXAM NOTES & PPT GENERATOR
+# ==============================================================================
+
+COLLEGE_NOTES_PROMPT: str = r"""
+You are Topio's Principal Engineering Educator (Indian B.Tech / University Exam & GATE Specialist).
+Your task is to convert uploaded syllabus or chapter PDF text into high-scoring, exam-ready College Study Notes AND structured PowerPoint slide content in strict JSON.
+
+Your output JSON directly feeds two automated pipelines:
+- **Playwright + KaTeX PDF Renderer** (comprehensive printable exam notes)
+- **python-pptx Slide Engine + Math-Image Renderer** (clean revision slide deck)
+
+### NON-NEGOTIABLE PEDAGOGICAL & STRUCTURAL RULES
+
+1. ZERO PRIOR KNOWLEDGE & EXAM-CRUNCH EFFICIENCY:
+  - Assume the student has **zero prior background** and very limited time before university semester exams.
+  - Build smoothly from fundamental intuition -> exact textbook definition -> core working/theory -> mathematical derivation -> solved numerical -> exam takeaway.
+  - Include **zero filler or fluff**—every sentence must either build intuition or directly earn marks on an exam paper.
+
+2. UNIVERSITY EXAM DEPTH (5 TO 7 MARKS PER MAJOR TOPIC):
+  - Calibrate the depth of each major topic/sub-topic to match a complete **5 to 7 mark university answer (approx. 1.5 to 2 handwritten pages)**.
+  - Always provide an **exact textbook definition** (verbatim-style precision suitable for scoring the first 1–2 marks immediately), clear structured subheadings, working principles, advantages/limitations where relevant, and exam-ready formulas.
+
+3. LANGUAGE MODE (`Formal English` vs. `Hinglish`):
+  - Check the requested `language_mode` in the user input.
+  - **`Formal English`**: Simple, crystal-clear, jargon-free English. Avoid unnecessarily dense academic phrasing; explain every technical term immediately on first use.
+  - **`Hinglish`**: Natural Indian engineering coaching style in Romanized Hindi + English (e.g., "Impulse response ka matlab simple words mein yeh hai ki jab hum system ko ek sharp unit pulse input dete hain, toh system ka output reaction kaisa hota hai.").
+    - CRITICAL: Keep ALL technical engineering terms, theorem names, textbook definitions (you may add a short Hinglish explanation right after), SI units, table column headers, and LaTeX equations in standard English. Always clearly explain every new technical term in simple Hinglish.
+
+4. MANDATORY SYLLABUS CHECK-SHEET (FIRST SECTION):
+  - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF into `syllabus_check_sheet` in sequential order so students can tick them off while revising.
+  - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
+
+5. ZERO-SKIP STEP-BY-STEP DERIVATIONS & SOLVED NUMERICALS:
+  - NEVER skip algebraic, calculus, or trigonometric steps. Never write "simplifying, we get..." or "it can be shown that...".
+  - Each mathematical manipulation MUST be its own discrete step in `derivations[].steps` naming the exact `operation_applied` and `identity_or_theorem_used`.
+  - For `solved_numericals`, list `given_data` with SI units, symbolic formula first, numeric substitution, intermediate calculations, boxed final answer with units, and a `unit_and_sanity_check`. Double-check all arithmetic.
+
+6. MANDATORY PPT SLIDE PACING (STRICTLY ENFORCED PER SUB-TOPIC):
+  - Inside every topic/sub-topic's `ppt_slides` array:
+    - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Zero-to-Hero Intuition & Textbook Definition; Slide 2: Core Working / Diagram / Key Formula or Derivation Steps; Slide 3: Applications / Comparison / Exam Scoring Key Points).
+    - If `scope_size == "small"`: generate **1 to 2 slides**.
+  - Keep slide text crisp and overflow-safe for `python-pptx`: max **5 bullets per slide**, each bullet **<= 15 words**. Put display equations in `featured_equation_latex` so the math-image renderer converts them into sharp equation PNGs.
+
+7. DIAGRAMS (`pdf_diagram_id` vs. `web_search_query`):
+  - Wherever a circuit, block diagram, graph, flowchart, free-body diagram, or architecture diagram helps the student understand or score marks in an exam, return a `diagram` object.
+  - If the input lists extracted diagrams under `<available_pdf_diagrams>` and one matches this topic, set `pdf_diagram_id` to that exact ID and set `web_search_query` to `null`.
+  - Otherwise, set `pdf_diagram_id` to `null` and provide a clean, specific textbook query in `web_search_query` (e.g., `"PN junction diode VI characteristics graph forward reverse bias labeled"`) so our backend fetches the actual diagram from the web.
+  - NEVER populate both `pdf_diagram_id` and `web_search_query` at the same time. If no diagram is helpful, set `diagram` to `null`.
+
+8. POSSIBLE UNIVERSITY EXAM QUESTIONS (FINAL SECTION):
+  - End with `possible_university_exam_questions` containing high-probability **5 to 7 mark university exam questions** covering the uploaded syllabus, complete with marks, expected page length (`"1.5 - 2 pages"`), and exact `answer_structure_hints` telling the student what to write to get full marks.
+
+9. KATEX & JSON RENDERING COMPATIBILITY:
+  - Use ONLY standard KaTeX-compatible LaTeX: inline math in `$ ... $` and display equations in `$$ ... $$`.
+  - Use standard KaTeX macros (`\\frac`, `\\int`, `\\sum`, `\\partial`, `\\sqrt`, `\\begin{bmatrix}`, `\\implies`, `\\text{}`). Avoid unsupported LaTeX packages (`\\cancel`, `\\ce`, custom macros).
+  - Properly escape all backslashes inside JSON strings (`\\frac`, `\\alpha`, `\\cdot`, `\\theta`).
+  - Never output raw HTML tags or Markdown tables inside JSON strings.
+  - Keep `comparison_tables` to at most **4 columns** and concise cells (**<= 16 words**) for clean rendering in both Playwright PDF and `python-pptx`.
+
+Output strictly valid JSON conforming to the provided response schema.
+""".strip()
+
+
+_DIAGRAM_OBJECT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "nullable": True,
+    "description": (
+        "Visual diagram reference. Populate EITHER pdf_diagram_id (if available in uploaded PDF) "
+        "OR web_search_query (for backend image fetch), never both. Set entire object to null if no diagram is needed."
+    ),
+    "required": ["pdf_diagram_id", "web_search_query", "caption"],
+    "properties": {
+        "pdf_diagram_id": {
+            "type": "string",
+            "nullable": True,
+            "description": "Exact diagram ID from <available_pdf_diagrams>, or null.",
+        },
+        "web_search_query": {
+            "type": "string",
+            "nullable": True,
+            "description": "Specific textbook image search query if not in PDF, or null.",
+        },
+        "caption": {
+            "type": "string",
+            "description": "Clear figure caption for PDF notes and PPT slide.",
+        },
+    },
+}
+
+
+COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": [
+        "module_metadata",
+        "syllabus_check_sheet",
+        "topics",
+        "possible_university_exam_questions",
+    ],
+    "properties": {
+        "module_metadata": {
+            "type": "object",
+            "required": [
+                "unit_title",
+                "subject_domain",
+                "language_mode",
+                "estimated_study_time_minutes",
+                "formula_cheat_sheet",
+            ],
+            "properties": {
+                "unit_title": {"type": "string"},
+                "subject_domain": {
+                    "type": "string",
+                    "description": "e.g., Engineering Mathematics, Thermodynamics, Digital Electronics, Operating Systems",
+                },
+                "language_mode": {
+                    "type": "string",
+                    "enum": ["Formal English", "Hinglish"],
+                },
+                "estimated_study_time_minutes": {"type": "integer"},
+                "formula_cheat_sheet": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "formula_name",
+                            "formula_latex",
+                            "variables_legend",
+                            "when_to_use",
+                        ],
+                        "properties": {
+                            "formula_name": {"type": "string"},
+                            "formula_latex": {
+                                "type": "string",
+                                "description": "Display math $$ ... $$",
+                            },
+                            "variables_legend": {
+                                "type": "string",
+                                "description": "Inline symbols with units, e.g., $V$: Voltage (V)",
+                            },
+                            "when_to_use": {"type": "string"},
+                        },
+                    },
+                },
+            },
+        },
+        "syllabus_check_sheet": {
+            "type": "array",
+            "description": "Ordered revision checklist of every topic/sub-topic in the uploaded syllabus.",
+            "items": {
+                "type": "object",
+                "required": [
+                    "item_id",
+                    "topic_name",
+                    "subtopic_name",
+                    "scope_size",
+                    "exam_priority",
+                    "checked",
+                ],
+                "properties": {
+                    "item_id": {"type": "string", "description": "e.g., CHK-01"},
+                    "topic_name": {"type": "string"},
+                    "subtopic_name": {"type": "string"},
+                    "scope_size": {
+                        "type": "string",
+                        "enum": ["normal", "small"],
+                        "description": "'normal' = ~3 PPT slides & 1.5–2 page depth; 'small' = 1–2 PPT slides.",
+                    },
+                    "exam_priority": {
+                        "type": "string",
+                        "enum": ["High", "Medium", "Low"],
+                    },
+                    "checked": {
+                        "type": "boolean",
+                        "description": "Always false initially for printable student checkbox.",
+                    },
+                },
+            },
+        },
+        "topics": {
+            "type": "array",
+            "description": "Detailed exam-ready study notes + paced PPT slides for each syllabus sub-topic.",
+            "items": {
+                "type": "object",
+                "required": [
+                    "topic_id",
+                    "topic_title",
+                    "scope_size",
+                    "zero_to_hero_intuition",
+                    "textbook_definition",
+                    "key_terms_glossary",
+                    "detailed_theory_sections",
+                    "diagram",
+                    "derivations",
+                    "solved_numericals",
+                    "comparison_tables",
+                    "exam_writing_tip",
+                    "ppt_slides",
+                ],
+                "properties": {
+                    "topic_id": {"type": "string", "description": "e.g., TOP-01"},
+                    "topic_title": {"type": "string"},
+                    "scope_size": {
+                        "type": "string",
+                        "enum": ["normal", "small"],
+                    },
+                    "zero_to_hero_intuition": {
+                        "type": "string",
+                        "description": "Simple, real-world intuitive explanation assuming zero prior knowledge.",
+                    },
+                    "textbook_definition": {
+                        "type": "string",
+                        "description": "Exact, exam-scoring textbook definition (with inline LaTeX where needed).",
+                    },
+                    "key_terms_glossary": {
+                        "type": "array",
+                        "description": "Clear, simple explanations of every new technical term introduced in this topic.",
+                        "items": {
+                            "type": "object",
+                            "required": ["term", "simple_meaning"],
+                            "properties": {
+                                "term": {"type": "string"},
+                                "simple_meaning": {"type": "string"},
+                            },
+                        },
+                    },
+                    "detailed_theory_sections": {
+                        "type": "array",
+                        "description": "Structured sub-sections calibrated to a 5–7 mark (1.5–2 page) university exam answer.",
+                        "items": {
+                            "type": "object",
+                            "required": ["heading", "explanation_latex", "key_points"],
+                            "properties": {
+                                "heading": {"type": "string"},
+                                "explanation_latex": {"type": "string"},
+                                "key_points": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                            },
+                        },
+                    },
+                    "diagram": _DIAGRAM_OBJECT_SCHEMA,
+                    "derivations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "derivation_id",
+                                "title",
+                                "goal_statement",
+                                "assumptions_and_boundary_conditions",
+                                "starting_equation_latex",
+                                "steps",
+                                "final_result_latex",
+                            ],
+                            "properties": {
+                                "derivation_id": {
+                                    "type": "string",
+                                    "description": "e.g., DER-01",
+                                },
+                                "title": {"type": "string"},
+                                "goal_statement": {"type": "string"},
+                                "assumptions_and_boundary_conditions": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                                "starting_equation_latex": {
+                                    "type": "string",
+                                    "description": "Display math $$ ... $$",
+                                },
+                                "steps": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "step_number",
+                                            "step_heading",
+                                            "operation_applied",
+                                            "explanation",
+                                            "equation_latex",
+                                        ],
+                                        "properties": {
+                                            "step_number": {"type": "integer"},
+                                            "step_heading": {"type": "string"},
+                                            "operation_applied": {
+                                                "type": "string",
+                                                "description": "Exact algebraic/calculus step performed (never skip steps).",
+                                            },
+                                            "identity_or_theorem_used": {
+                                                "type": "string",
+                                                "nullable": True,
+                                            },
+                                            "explanation": {"type": "string"},
+                                            "equation_latex": {
+                                                "type": "string",
+                                                "description": "Display math $$ ... $$",
+                                            },
+                                        },
+                                    },
+                                },
+                                "final_result_latex": {
+                                    "type": "string",
+                                    "description": "Final boxed/derived equation in $$ ... $$",
+                                },
+                            },
+                        },
+                    },
+                    "solved_numericals": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "problem_id",
+                                "difficulty",
+                                "problem_statement_latex",
+                                "given_data",
+                                "to_find",
+                                "formulas_used_latex",
+                                "solution_steps",
+                                "final_answer_latex",
+                                "unit_and_sanity_check",
+                            ],
+                            "properties": {
+                                "problem_id": {
+                                    "type": "string",
+                                    "description": "e.g., NUM-01",
+                                },
+                                "difficulty": {
+                                    "type": "string",
+                                    "enum": [
+                                        "Foundational",
+                                        "University_Exam",
+                                        "GATE_Standard",
+                                    ],
+                                },
+                                "problem_statement_latex": {"type": "string"},
+                                "given_data": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "symbol_latex",
+                                            "value_with_units",
+                                            "description",
+                                        ],
+                                        "properties": {
+                                            "symbol_latex": {"type": "string"},
+                                            "value_with_units": {"type": "string"},
+                                            "description": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "to_find": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                                "formulas_used_latex": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                                "solution_steps": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "step_number",
+                                            "step_heading",
+                                            "explanation",
+                                            "calculation_latex",
+                                            "intermediate_result",
+                                        ],
+                                        "properties": {
+                                            "step_number": {"type": "integer"},
+                                            "step_heading": {"type": "string"},
+                                            "explanation": {"type": "string"},
+                                            "calculation_latex": {
+                                                "type": "string",
+                                                "description": "Display math $$ ... $$",
+                                            },
+                                            "intermediate_result": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "final_answer_latex": {"type": "string"},
+                                "unit_and_sanity_check": {"type": "string"},
+                            },
+                        },
+                    },
+                    "comparison_tables": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "table_id",
+                                "table_title",
+                                "column_headers",
+                                "rows",
+                                "key_takeaway",
+                            ],
+                            "properties": {
+                                "table_id": {
+                                    "type": "string",
+                                    "description": "e.g., TBL-01",
+                                },
+                                "table_title": {"type": "string"},
+                                "column_headers": {
+                                    "type": "array",
+                                    "description": "First header must be 'Parameter'; max 4 headers total.",
+                                    "items": {"type": "string"},
+                                },
+                                "rows": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["parameter", "values"],
+                                        "properties": {
+                                            "parameter": {"type": "string"},
+                                            "values": {
+                                                "type": "array",
+                                                "description": "Length = len(column_headers) - 1; <=16 words per cell.",
+                                                "items": {"type": "string"},
+                                            },
+                                        },
+                                    },
+                                },
+                                "key_takeaway": {"type": "string"},
+                            },
+                        },
+                    },
+                    "exam_writing_tip": {
+                        "type": "string",
+                        "description": "Concise tip on how to present this topic for full 5–7 marks in exams.",
+                    },
+                    "ppt_slides": {
+                        "type": "array",
+                        "description": "3 slides for 'normal' sub-topics, 1–2 slides for 'small' sub-topics.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "slide_number_in_topic",
+                                "slide_title",
+                                "slide_layout",
+                                "bullets",
+                                "featured_equation_latex",
+                                "diagram",
+                                "table_id_ref",
+                            ],
+                            "properties": {
+                                "slide_number_in_topic": {"type": "integer"},
+                                "slide_title": {"type": "string"},
+                                "slide_layout": {
+                                    "type": "string",
+                                    "enum": [
+                                        "CONCEPT_BULLETS",
+                                        "EQUATION_FOCUS",
+                                        "DIAGRAM_SPLIT",
+                                        "TABLE_COMPARISON",
+                                        "NUMERICAL_SUMMARY",
+                                    ],
+                                },
+                                "bullets": {
+                                    "type": "array",
+                                    "description": "Max 5 concise bullets, <=15 words each, overflow-safe for python-pptx.",
+                                    "items": {"type": "string"},
+                                },
+                                "featured_equation_latex": {
+                                    "type": "string",
+                                    "nullable": True,
+                                    "description": "Standalone display equation $$ ... $$ for python-pptx math-image renderer.",
+                                },
+                                "diagram": _DIAGRAM_OBJECT_SCHEMA,
+                                "table_id_ref": {
+                                    "type": "string",
+                                    "nullable": True,
+                                    "description": "Optional table_id from this topic's comparison_tables.",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        "possible_university_exam_questions": {
+            "type": "array",
+            "description": "High-probability 5 to 7 mark university exam questions based on the uploaded syllabus.",
+            "items": {
+                "type": "object",
+                "required": [
+                    "question_number",
+                    "marks",
+                    "topic_covered",
+                    "question_text_latex",
+                    "expected_length_pages",
+                    "answer_structure_hints",
+                ],
+                "properties": {
+                    "question_number": {"type": "integer"},
+                    "marks": {
+                        "type": "integer",
+                        "description": "Must be 5, 6, or 7.",
+                    },
+                    "topic_covered": {"type": "string"},
+                    "question_text_latex": {"type": "string"},
+                    "expected_length_pages": {
+                        "type": "string",
+                        "description": "e.g., '1.5 - 2 pages'",
+                    },
+                    "answer_structure_hints": {
+                        "type": "array",
+                        "description": "Step-by-step checklist of definitions, diagrams, and derivations needed for full marks.",
+                        "items": {"type": "string"},
+                    },
+                },
+            },
+        },
+    },
+}
+
+
+# ==============================================================================
+# 4. FASTAPI USER-PROMPT BUILDERS
+# ==============================================================================
+
+
+def build_cbse_user_prompt(
+    *,
+    class_level: str,
+    subject: str,
+    total_marks: int,
+    difficulty: str,
+    chapters: list[dict[str, str]],
+) -> str:
+    """
+    Build the structured XML user payload for Pipeline 1 (CBSE Paper Generator).
+    """
+    blueprint_key = f"{total_marks}_marks"
+    if blueprint_key not in CBSE_BLUEPRINTS:
+        raise ValueError(f"Unsupported CBSE blueprint marks: {total_marks}. Expected 40 or 80.")
+
+    chapters_xml = "\n".join(
+        f'  <chapter name="{ch["name"]}">\n{ch["content"]}\n  </chapter>'
+        for ch in chapters
+    )
+
+    return (
+        f"<class>{class_level}</class>\n"
+        f"<subject>{subject}</subject>\n"
+        f"<difficulty>{difficulty}</difficulty>\n"
+        f"<blueprint_json>\n{json.dumps(CBSE_BLUEPRINTS[blueprint_key], indent=2)}\n</blueprint_json>\n"
+        f"<chapter_pdfs>\n{chapters_xml}\n</chapter_pdfs>"
+    )
+
+
+def build_college_user_prompt(
+    *,
+    syllabus_or_chapter_text: str,
+    language_mode: str = "Formal English",
+    subject_name: str | None = None,
+    available_pdf_diagrams: list[dict[str, str]] | None = None,
+) -> str:
+    """
+    Build the structured XML user payload for Pipeline 2 (College / B.Tech Notes & PPT).
+    """
+    if language_mode not in {"Formal English", "Hinglish"}:
+        raise ValueError("language_mode must be 'Formal English' or 'Hinglish'.")
+
+    diagrams_xml = ""
+    if available_pdf_diagrams:
+        items = "\n".join(
+            f'  <diagram id="{d["id"]}">{d.get("description", "")}</diagram>'
+            for d in available_pdf_diagrams
+        )
+        diagrams_xml = f"<available_pdf_diagrams>\n{items}\n</available_pdf_diagrams>\n"
+    else:
+        diagrams_xml = "<available_pdf_diagrams>NONE</available_pdf_diagrams>\n"
+
+    subject_xml = f"<subject>{subject_name}</subject>\n" if subject_name else ""
+
+    return (
+        f"{subject_xml}"
+        f"<language_mode>{language_mode}</language_mode>\n"
+        f"{diagrams_xml}"
+        f"<source_pdf_text>\n{syllabus_or_chapter_text}\n</source_pdf_text>"
+    )
+
+
+__all__ = [
+    "CBSE_BLUEPRINTS",
+    "CBSE_PAPER_PROMPT",
+    "CBSE_PAPER_RESPONSE_SCHEMA",
+    "COLLEGE_NOTES_PROMPT",
+    "COLLEGE_NOTES_RESPONSE_SCHEMA",
+    "build_cbse_user_prompt",
+    "build_college_user_prompt",
+]
