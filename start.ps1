@@ -25,6 +25,14 @@ if (-not (Test-Path $FrontendEnv)) {
     Write-Host "[Topio] Created frontend/.env.local" -ForegroundColor Cyan
 }
 
+# 3. Clear stale production .next cache before running dev server (prevents missing error components)
+$NextDir = Join-Path $FrontendDir ".next"
+$NextBuildId = Join-Path $NextDir "BUILD_ID"
+if (Test-Path $NextBuildId) {
+    Remove-Item -Path $NextDir -Recurse -Force
+    Write-Host "[Topio] Cleared production frontend/.next cache before starting dev server" -ForegroundColor Cyan
+}
+
 Write-Host "[Topio] Starting FastAPI Backend (http://localhost:8000) & Next.js Frontend (http://localhost:3000)..." -ForegroundColor Green
 
 $BackendProc = Start-Process -FilePath "python" `
