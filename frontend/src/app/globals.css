@@ -1,1 +1,49 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background:
+      radial-gradient(at 10% 10%, #ede9fe 0px, transparent 50%),
+      radial-gradient(at 90% 15%, #e0f2fe 0px, transparent 48%),
+      radial-gradient(at 80% 85%, #fce7f3 0px, transparent 45%),
+      #fafaff;
+    background-attachment: fixed;
+    color: #0f172a;
+  }
+
+  code,
+  pre {
+    font-family: var(--font-mono);
+  }
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 30px rgba(139, 92, 246, 0.06);
+  border-radius: 1rem;
+}
+
+.glass-nav {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.05);
+}
+
+.katex-display {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}

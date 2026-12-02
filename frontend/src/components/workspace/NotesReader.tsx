@@ -1,0 +1,614 @@
+"use client";
+
+import {
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Lightbulb,
+  Square,
+} from "lucide-react";
+import { useState } from "react";
+
+import { MathText } from "@/components/workspace/MathText";
+import { resolveDiagramImageUrl } from "@/lib/api-client";
+import type {
+  CollegeNotesDocument,
+  DiagramAsset,
+  DiagramReference,
+  SchoolNotesDocument,
+} from "@/lib/schemas";
+
+function resolveDiagramUrl(
+  ref: DiagramReference | null | undefined,
+  diagrams: DiagramAsset[],
+  combinedHash?: string | null,
+  requestHash?: string | null,
+): string | null {
+  if (!ref) return null;
+  const match = diagrams.find(
+    (d) =>
+      (ref.pdf_diagram_id && d.diagram_id === ref.pdf_diagram_id) ||
+      (ref.web_search_query &&
+        d.search_query &&
+        d.search_query.trim().toLowerCase() === ref.web_search_query.trim().toLowerCase()),
+  );
+  if (!match) return null;
+  return resolveDiagramImageUrl(match.diagram_id, combinedHash, requestHash);
+}
+
+function ToggleAnswer({
+  label,
+  answer,
+  points,
+}: {
+  label: string;
+  answer: string;
+  points?: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1 rounded-lg bg-violet-100/80 px-2.5 py-1 text-[11px] font-bold text-violet-800 hover:bg-violet-200/80"
+      >
+        {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        {open ? `Hide ${label}` : `Show ${label}`}
+      </button>
+      {open && (
+        <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-slate-800">
+          <MathText text={answer} />
+          {points && points.length > 0 && (
+            <ul className="mt-1.5 list-disc pl-4 text-[11px] text-emerald-900">
+              {points.map((pt, i) => (
+                <li key={i}>
+                  <MathText text={pt} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function NotesReader({
+  doc,
+  diagrams,
+  combinedHash,
+  requestHash,
+}: {
+  doc: SchoolNotesDocument | CollegeNotesDocument;
+  diagrams: DiagramAsset[];
+  combinedHash?: string | null;
+  requestHash?: string | null;
+}) {
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+
+  if (doc.doc_type === "school_notes") {
+    return (
+      <div className="space-y-5">
+        <div className="border-b border-slate-200/80 pb-4">
+          <span className="inline-block rounded-full bg-violet-100 px-3 py-0.5 text-[11px] font-bold text-violet-800">
+            CBSE Class {doc.class_level} · {doc.subject} · {doc.language}
+          </span>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
+            {doc.chapter_title}
+          </h1>
+          <div className="mt-3 rounded-xl bg-violet-50/70 p-3">
+            <div className="mb-1 text-xs font-bold text-violet-900">Learning Objectives</div>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+              {doc.learning_objectives.map((obj, idx) => (
+                <li key={idx}>
+                  <MathText text={obj} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {doc.topics.map((topic, tIdx) => (
+          <section key={tIdx} className="space-y-4">
+            <h2 className="text-lg font-extrabold text-violet-900">
+              {tIdx + 1}. {topic.topic_title}
+            </h2>
+            <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-3.5 text-xs text-slate-800">
+              <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-900">
+                <Lightbulb className="h-4 w-4 text-sky-600" />
+                Zero-to-Hero Foundation
+              </div>
+              <MathText text={topic.zero_to_hero_intro} />
+            </div>
+
+            {topic.subtopics.map((sub, sIdx) => (
+              <div
+                key={sIdx}
+                className="space-y-3 rounded-2xl border border-white/90 bg-white/80 p-4 shadow-xs"
+              >
+                <h3 className="text-base font-bold text-slate-900">
+                  {tIdx + 1}.{sIdx + 1} {sub.subtopic_title}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-700">
+                  <MathText text={sub.beginner_explanation} />
+                </p>
+
+                {sub.core_concepts.length > 0 && (
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3">
+                    <div className="mb-1 text-xs font-bold text-violet-900">
+                      Exam-Ready Key Points
+                    </div>
+                    <ul className="list-disc space-y-1 pl-5 text-xs text-slate-800">
+                      {sub.core_concepts.map((c, ci) => (
+                        <li key={ci}>
+                          <MathText text={c} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {sub.exam_keywords.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-500">
+                      Must-Write Keywords:
+                    </span>
+                    {sub.exam_keywords.map((kw, ki) => (
+                      <span
+                        key={ki}
+                        className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-800"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {sub.formulas.map((f, fi) => (
+                  <div
+                    key={fi}
+                    className="rounded-xl border border-amber-200 bg-[#FEF3C7]/75 p-3"
+                  >
+                    <div className="text-xs font-bold text-amber-900">{f.label}</div>
+                    <div className="my-1 text-slate-900">
+                      <MathText text={f.latex} display />
+                    </div>
+                    {f.variables.length > 0 && (
+                      <div className="flex flex-wrap gap-3 text-[11px] text-amber-950">
+                        {f.variables.map((v, vi) => (
+                          <span key={vi}>
+                            <MathText text={v.symbol_latex} />: {v.meaning}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {sub.diagrams.map((dRef, di) => {
+                  const src = resolveDiagramUrl(dRef, diagrams, combinedHash, requestHash);
+                  if (!src) return null;
+                  return (
+                    <figure
+                      key={di}
+                      className="rounded-xl border border-sky-200 bg-white p-3 text-center"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt={dRef.caption}
+                        className="mx-auto max-h-60 rounded-lg object-contain"
+                      />
+                      <figcaption className="mt-1.5 text-xs italic text-slate-500">
+                        {dRef.caption}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+
+                {sub.worked_examples.map((ex, ei) => (
+                  <div
+                    key={ei}
+                    className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-xs"
+                  >
+                    <div className="font-bold text-slate-900">
+                      Worked Example: <MathText text={ex.problem_statement} />
+                    </div>
+                    <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-slate-700">
+                      {ex.solution_steps.map((st, si) => (
+                        <li key={si}>
+                          <MathText text={st} />
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="mt-1.5 font-bold text-emerald-700">
+                      Answer: <MathText text={ex.final_answer} />
+                    </div>
+                  </div>
+                ))}
+
+                {sub.tables.map((tbl, ti) => (
+                  <div key={ti} className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="bg-violet-100/80 text-violet-950">
+                          {tbl.headers.map((h, hi) => (
+                            <th key={hi} className="border border-slate-200 px-3 py-1.5 font-bold">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tbl.rows.map((row, ri) => (
+                          <tr key={ri} className="bg-white/90">
+                            {row.map((cell, ci) => (
+                              <td key={ci} className="border border-slate-200 px-3 py-1.5">
+                                <MathText text={cell} />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+
+                <div className="rounded-xl border border-violet-200 bg-white p-3">
+                  <div className="text-xs font-bold text-violet-900">
+                    Sub-topic Quick Check
+                  </div>
+                  {sub.subtopic_questions.map((sq, qi) => (
+                    <div key={qi} className="mt-1.5 text-xs text-slate-800">
+                      <span className="mr-1.5 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+                        {sq.marks}M
+                      </span>
+                      <MathText text={sq.question_text} />
+                      <ToggleAnswer label="Answer" answer={sq.answer_text} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+        ))}
+
+        {/* 2-3 Summary Slides */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-extrabold text-slate-900">Chapter Summary Recap</h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            {doc.summary_slides.map((s, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs"
+              >
+                <div className="font-bold text-amber-950">{s.slide_title}</div>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-800">
+                  {s.bullet_points.map((b, bi) => (
+                    <li key={bi}>
+                      <MathText text={b} />
+                    </li>
+                  ))}
+                </ul>
+                {s.must_remember_formula_latex && (
+                  <div className="mt-2 rounded-lg bg-white/80 px-2 py-1">
+                    <MathText text={s.must_remember_formula_latex} display />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Mixed Practice Questions (2, 3, 4, 5 Marks) */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Mixed Practice Questions (2, 3, 4 &amp; 5 Marks)
+          </h2>
+          {doc.mixed_practice_questions.map((pq) => (
+            <div
+              key={pq.q_no}
+              className="rounded-xl border border-slate-200 bg-white/90 p-3.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-semibold text-slate-900">
+                  <strong>Q{pq.q_no}.</strong> <MathText text={pq.question_text} />
+                </div>
+                <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
+                  {pq.marks} Marks
+                </span>
+              </div>
+              <ToggleAnswer
+                label="Model Answer"
+                answer={pq.model_answer}
+                points={pq.marking_points}
+              />
+            </div>
+          ))}
+        </section>
+      </div>
+    );
+  }
+
+  // --- College Notes Document ---
+  return (
+    <div className="space-y-5">
+      <div className="border-b border-slate-200/80 pb-4">
+        <span className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-[11px] font-bold text-sky-800">
+          College / B.Tech · {doc.module_metadata.subject_domain} ·{" "}
+          {doc.module_metadata.language_mode}
+        </span>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
+          {doc.module_metadata.unit_title}
+        </h1>
+        <p className="mt-1 text-xs font-medium text-slate-500">
+          Estimated revision time: {doc.module_metadata.estimated_study_time_minutes} mins
+        </p>
+      </div>
+
+      {/* Interactive Syllabus Check-Sheet */}
+      <section className="rounded-2xl border border-sky-200 bg-sky-50/75 p-4">
+        <h2 className="mb-2 text-sm font-extrabold text-sky-950">
+          Syllabus Check-Sheet (Click to Mark Revised)
+        </h2>
+        <div className="space-y-1.5">
+          {doc.syllabus_check_sheet.map((item) => {
+            const checked = Boolean(checkedItems[item.item_id]);
+            return (
+              <button
+                key={item.item_id}
+                type="button"
+                onClick={() =>
+                  setCheckedItems((prev) => ({
+                    ...prev,
+                    [item.item_id]: !prev[item.item_id],
+                  }))
+                }
+                className="flex w-full items-center justify-between rounded-xl border border-white/90 bg-white/85 px-3 py-2 text-left text-xs transition hover:bg-white"
+              >
+                <div className="flex items-center gap-2.5">
+                  {checked ? (
+                    <CheckSquare className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                  )}
+                  <span className={checked ? "line-through text-slate-400" : "font-semibold text-slate-800"}>
+                    {item.topic_name} — {item.subtopic_name}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                    {item.scope_size}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      item.exam_priority === "High"
+                        ? "bg-rose-100 text-rose-800"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {item.exam_priority}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {doc.module_metadata.formula_cheat_sheet.length > 0 && (
+        <section className="grid gap-2.5 md:grid-cols-2">
+          {doc.module_metadata.formula_cheat_sheet.map((f, fi) => (
+            <div
+              key={fi}
+              className="rounded-xl border border-amber-200 bg-[#FEF3C7]/75 p-3 text-xs"
+            >
+              <div className="font-bold text-amber-950">{f.formula_name}</div>
+              <MathText text={f.formula_latex} display />
+              <div className="text-[11px] text-slate-700">
+                <MathText text={f.variables_legend} />
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {doc.topics.map((topic) => {
+        const diagUrl = resolveDiagramUrl(topic.diagram, diagrams, combinedHash, requestHash);
+        return (
+          <section
+            key={topic.topic_id}
+            className="space-y-3 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                {topic.topic_id}: {topic.topic_title}
+              </h2>
+              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800">
+                5–7 Mark Depth
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-3 text-xs text-slate-800">
+              <div className="mb-1 font-bold text-sky-950">Zero-to-Hero Intuition</div>
+              <MathText text={topic.zero_to_hero_intuition} />
+            </div>
+
+            <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-xs text-slate-900">
+              <div className="mb-1 font-bold text-violet-950">Exact Textbook Definition</div>
+              <MathText text={topic.textbook_definition} />
+            </div>
+
+            {topic.key_terms_glossary.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {topic.key_terms_glossary.map((g, gi) => (
+                  <div
+                    key={gi}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px]"
+                  >
+                    <strong className="text-slate-900">{g.term}:</strong>{" "}
+                    <span className="text-slate-700">{g.simple_meaning}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {topic.detailed_theory_sections.map((sec, si) => (
+              <div key={si} className="space-y-1.5">
+                <h3 className="text-sm font-bold text-slate-900">{sec.heading}</h3>
+                <p className="text-xs leading-relaxed text-slate-700">
+                  <MathText text={sec.explanation_latex} />
+                </p>
+                {sec.key_points.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+                    {sec.key_points.map((kp, ki) => (
+                      <li key={ki}>
+                        <MathText text={kp} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+
+            {diagUrl && topic.diagram && (
+              <figure className="rounded-xl border border-sky-200 bg-white p-3 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={diagUrl}
+                  alt={topic.diagram.caption}
+                  className="mx-auto max-h-60 rounded-lg object-contain"
+                />
+                <figcaption className="mt-1.5 text-xs italic text-slate-500">
+                  {topic.diagram.caption}
+                </figcaption>
+              </figure>
+            )}
+
+            {topic.derivations.map((der) => (
+              <div
+                key={der.derivation_id}
+                className="space-y-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/55 p-3.5 text-xs"
+              >
+                <div className="font-bold text-amber-950">
+                  {der.derivation_id}: {der.title}
+                </div>
+                <p className="text-slate-700">
+                  <strong>Goal:</strong> <MathText text={der.goal_statement} />
+                </p>
+                <div className="rounded-lg bg-white/80 px-3 py-1.5">
+                  <MathText text={der.starting_equation_latex} display />
+                </div>
+                {der.steps.map((st) => (
+                  <div
+                    key={st.step_number}
+                    className="border-l-2 border-amber-400 pl-3 text-slate-800"
+                  >
+                    <div className="font-semibold">
+                      Step {st.step_number}: {st.step_heading} ({st.operation_applied})
+                    </div>
+                    <p className="text-slate-600">
+                      <MathText text={st.explanation} />
+                    </p>
+                    <MathText text={st.equation_latex} display />
+                  </div>
+                ))}
+                <div className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-bold">
+                  Final Result: <MathText text={der.final_result_latex} display />
+                </div>
+              </div>
+            ))}
+
+            {topic.solved_numericals.map((num) => (
+              <div
+                key={num.problem_id}
+                className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 text-xs"
+              >
+                <div className="font-bold text-slate-900">
+                  {num.problem_id}: <MathText text={num.problem_statement_latex} />
+                </div>
+                {num.solution_steps.map((st) => (
+                  <div key={st.step_number}>
+                    <span className="font-semibold">
+                      Step {st.step_number} ({st.step_heading}):
+                    </span>{" "}
+                    <MathText text={st.explanation} />
+                    <MathText text={st.calculation_latex} display />
+                  </div>
+                ))}
+                <div className="font-bold text-emerald-700">
+                  Final Answer: <MathText text={num.final_answer_latex} />
+                </div>
+              </div>
+            ))}
+
+            {topic.comparison_tables.map((tbl) => (
+              <div key={tbl.table_id} className="overflow-x-auto">
+                <div className="mb-1 text-xs font-bold text-slate-800">{tbl.table_title}</div>
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="bg-sky-100 text-sky-950">
+                      {tbl.column_headers.map((h, hi) => (
+                        <th key={hi} className="border border-slate-200 px-3 py-1.5 font-bold">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tbl.rows.map((r, ri) => (
+                      <tr key={ri} className="bg-white">
+                        <td className="border border-slate-200 px-3 py-1.5 font-semibold">
+                          <MathText text={r.parameter} />
+                        </td>
+                        {r.values.map((v, vi) => (
+                          <td key={vi} className="border border-slate-200 px-3 py-1.5">
+                            <MathText text={v} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+            <div className="rounded-xl bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950">
+              <strong>Exam Presentation Tip:</strong> <MathText text={topic.exam_writing_tip} />
+            </div>
+          </section>
+        );
+      })}
+
+      {/* Possible University Exam Questions */}
+      <section className="space-y-2.5">
+        <h2 className="text-lg font-extrabold text-slate-900">
+          Possible University Exam Questions (5–7 Marks)
+        </h2>
+        {doc.possible_university_exam_questions.map((uq) => (
+          <div
+            key={uq.question_number}
+            className="rounded-xl border border-sky-200 bg-white/90 p-3.5 text-xs"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-semibold text-slate-900">
+                <strong>Q{uq.question_number}.</strong> <MathText text={uq.question_text_latex} />
+              </div>
+              <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                {uq.marks}M · {uq.expected_length_pages}
+              </span>
+            </div>
+            <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-slate-600">
+              {uq.answer_structure_hints.map((h, hi) => (
+                <li key={hi}>
+                  <MathText text={h} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import re
+import tempfile
+from pathlib import Path
+from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import FileResponse, RedirectResponse
 
 from app.core.supabase_client import get_supabase_admin
@@ -13,6 +16,8 @@ from app.services.renderers.export_service import get_export_dir
 router = APIRouter(prefix="/exports", tags=["Exports"])
 
 _JOB_ID_RE = re.compile(r"^[a-f0-9]{12,64}$")
+_SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{2,80}$")
+_INGEST_WORK_ROOT = Path(tempfile.gettempdir()) / "topio_ingest"
 
 
 def _validate_job_id(job_id: str) -> None:
@@ -83,3 +88,31 @@ def download_png(job_id: str):
     if redirect:
         return redirect
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PNG export not found.")
+
+
+@router.get("/diagram/{diagram_id}")
+def serve_resolved_diagram(
+    diagram_id: str,
+    combined_hash: Optional[str] = Query(default=None),
+    request_hash: Optional[str] = Query(default=None),
+):
+    """Serve a cropped PDF or web-fetched diagram PNG for the in-app NotesReader."""
+    if not _SAFE_ID_RE.match(diagram_id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid diagram_id.")
+
+    candidates: list[Path] = []
+    if combined_hash and _SAFE_ID_RE.match(combined_hash):
+        candidates.append(_INGEST_WORK_ROOT / combined_hash / "diagrams" / f"{diagram_id}.png")
+    if request_hash and _SAFE_ID_RE.match(request_hash):
+        candidates.append(_INGEST_WORK_ROOT / "web_diagrams" / request_hash / f"{diagram_id}.png")
+
+    for path in candidates:
+        if path.exists():
+            return FileResponse(path=path, media_type="image/png")
+
+    # Fallback search inside known ingest/web directories when query hashes are omitted
+    for match in _INGEST_WORK_ROOT.rglob(f"{diagram_id}.png"):
+        if match.is_file():
+            return FileResponse(path=match, media_type="image/png")
+
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diagram image not found.")

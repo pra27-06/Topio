@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Topio — Exam-Ready Notes, Cheat Sheets & CBSE Papers",
+  title: "Topio — Exam-Ready Notes, 9:16 Cheat Sheets & CBSE Papers",
   description:
     "AI-powered EdTech SaaS for Indian students and coaching institutes. Upload textbook or syllabus PDFs and get print-ready study material on Try #1.",
 };
@@ -14,9 +14,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-white text-slate-900 antialiased">
-        {children}
-      </body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        />
+      </head>
+      <body className="min-h-screen text-slate-900 antialiased">{children}</body>
     </html>
   );
 }

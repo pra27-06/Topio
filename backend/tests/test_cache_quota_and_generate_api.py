@@ -193,5 +193,10 @@ def test_generate_endpoint_cache_hit_vs_miss_and_blueprints():
         assert bp_resp.status_code == 200
         marks = {b["total_marks"] for b in bp_resp.json()["standard_blueprints"]}
         assert marks == {40, 80}
+
+        # 4. Account quota endpoint
+        quota_resp = client.get("/v1/me/quota")
+        assert quota_resp.status_code == 200
+        assert quota_resp.json()["daily_limit"] == 3
     finally:
         app.dependency_overrides.clear()
