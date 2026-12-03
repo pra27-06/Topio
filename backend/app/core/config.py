@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     gemini_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_max_output_tokens: int = 16384
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_max_output_tokens: int = 32768
 
     # Diagram Fallback Search
     serper_api_key: str = ""

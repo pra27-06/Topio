@@ -90,14 +90,23 @@ def _is_openai_fallback_error(exc: Exception) -> bool:
     )
 
 
+def _gemini_enum_for_settings(cfg: Settings) -> LLMModelName:
+    raw = (cfg.gemini_model or "").strip()
+    try:
+        return LLMModelName(raw)
+    except ValueError:
+        return LLMModelName.GEMINI_3_5_FLASH_LITE
+
+
 def select_model(output_kind: OutputKind, settings: Optional[Settings] = None) -> LLMModelName:
     cfg = settings or get_settings()
+    gemini_model = _gemini_enum_for_settings(cfg)
     if output_kind in (OutputKind.CBSE_PAPER, OutputKind.COLLEGE_NOTES):
-        return LLMModelName.GEMINI_2_5_FLASH
+        return gemini_model
 
     if output_kind in (OutputKind.SCHOOL_NOTES, OutputKind.CHEAT_SHEET):
         use_openai = cfg.llm_provider_mode == "hybrid" and is_usable_openai_key(cfg.openai_api_key)
-        return LLMModelName.GPT_4O_MINI if use_openai else LLMModelName.GEMINI_2_5_FLASH
+        return LLMModelName.GPT_4O_MINI if use_openai else gemini_model
 
     raise ValueError(f"Unsupported output_kind: {output_kind}")
 
@@ -236,10 +245,10 @@ class LLMRouter:
             except Exception as exc:
                 if model_used == LLMModelName.GPT_4O_MINI and _is_openai_fallback_error(exc):
                     logger.warning(
-                        "OpenAI failed (%s); automatically falling back to Gemini 2.5 Flash.",
+                        "OpenAI failed (%s); automatically falling back to Gemini.",
                         exc,
                     )
-                    model_used = LLMModelName.GEMINI_2_5_FLASH
+                    model_used = _gemini_enum_for_settings(self._settings)
                     doc, errors = await self._invoke_once(
                         req,
                         model_used=model_used,

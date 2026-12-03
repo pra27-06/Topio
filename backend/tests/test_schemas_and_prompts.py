@@ -368,19 +368,19 @@ def test_all_json_schemas_compile_and_router_matches():
     # Default Settings(llm_provider_mode="hybrid", openai_api_key="") falls back to Gemini
     gemini_default_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="")
     for kind in OutputKind:
-        assert select_model(kind, gemini_default_cfg).value == "gemini-2.5-flash"
+        assert select_model(kind, gemini_default_cfg).value == "gemini-3.5-flash-lite"
 
     # Placeholder OpenAI key ("sk-...") also falls back to Gemini
     placeholder_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-...")
-    assert select_model(OutputKind.SCHOOL_NOTES, placeholder_cfg).value == "gemini-2.5-flash"
-    assert select_model(OutputKind.CHEAT_SHEET, placeholder_cfg).value == "gemini-2.5-flash"
+    assert select_model(OutputKind.SCHOOL_NOTES, placeholder_cfg).value == "gemini-3.5-flash-lite"
+    assert select_model(OutputKind.CHEAT_SHEET, placeholder_cfg).value == "gemini-3.5-flash-lite"
 
     # Hybrid mode with usable OpenAI key routes school_notes & cheat_sheet to gpt-4o-mini
     hybrid_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-proj-validtestkey12345")
     assert select_model(OutputKind.SCHOOL_NOTES, hybrid_cfg).value == "gpt-4o-mini"
     assert select_model(OutputKind.CHEAT_SHEET, hybrid_cfg).value == "gpt-4o-mini"
-    assert select_model(OutputKind.CBSE_PAPER, hybrid_cfg).value == "gemini-2.5-flash"
-    assert select_model(OutputKind.COLLEGE_NOTES, hybrid_cfg).value == "gemini-2.5-flash"
+    assert select_model(OutputKind.CBSE_PAPER, hybrid_cfg).value == "gemini-3.5-flash-lite"
+    assert select_model(OutputKind.COLLEGE_NOTES, hybrid_cfg).value == "gemini-3.5-flash-lite"
 
 
 def test_cbse_schema_sync_and_blueprint_validator():

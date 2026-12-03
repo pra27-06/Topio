@@ -67,9 +67,20 @@ if ($ImportExitCode -ne 0) {
     exit 1
 }
 
-# 5. Launch FastAPI Backend in a -NoExit PowerShell window so errors stay visible
+# 5. Stop any stale processes listening on ports 8000 or 3000 before launching
+foreach ($port in @(8000, 3000)) {
+    $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    foreach ($c in $conns) {
+        if ($c.OwningProcess -gt 0) {
+            Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue
+            Write-Host "[Topio] Stopped stale process (PID $($c.OwningProcess)) on port $port" -ForegroundColor Yellow
+        }
+    }
+}
+
+# 6. Launch FastAPI Backend in a -NoExit PowerShell window so errors stay visible
 $ShellExe = if (Get-Command "pwsh" -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
-$BackendCmd = "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+$BackendCmd = "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
 Write-Host "[Topio] Starting FastAPI Backend (http://127.0.0.1:8000)..." -ForegroundColor Green
 $BackendProc = Start-Process -FilePath $ShellExe `

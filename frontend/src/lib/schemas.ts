@@ -8,7 +8,11 @@ export type GenerationMode = "school_cbse" | "college_ug";
 export type ClassBand = "classes_6_8" | "classes_9_12" | "college";
 export type OutputLanguage = "Formal English" | "Hinglish";
 export type OutputKind = "school_notes" | "college_notes" | "cheat_sheet" | "cbse_paper";
-export type LLMModelName = "gpt-4o-mini" | "gemini-2.5-flash";
+export type LLMModelName =
+  | "gpt-4o-mini"
+  | "gemini-2.5-flash"
+  | "gemini-3.5-flash-lite"
+  | "gemini-flash-latest";
 export type DiagramSourceType = "pdf_crop" | "web_search";
 
 export interface DiagramAsset {

@@ -189,6 +189,11 @@ async def generate_study_material(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail={"message": str(exc), "validation_errors": exc.errors},
         ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"LLM provider error: {type(exc).__name__}: {exc}",
+        ) from exc
 
     # 4. Resolve PDF crops & web_search_query fallbacks into actual PNG assets
     resolved = await resolve_diagrams(

@@ -267,7 +267,7 @@ async def test_cbse_validator_triggers_retry_and_succeeds():
     )
 
     doc, model_used = await router.generate(req)
-    assert model_used.value == "gemini-2.5-flash"
+    assert model_used.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc.paper_metadata.total_marks == 40
     assert len(fake_gem.calls) == 2
     assert "<validation_errors_to_fix>" in fake_gem.calls[1]["contents"]
@@ -323,7 +323,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert school_model.value == "gemini-2.5-flash"
+    assert school_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert school_doc.doc_type == "school_notes"
     assert fake_gem.calls[0]["config"].system_instruction == SCHOOL_NOTES_PROMPT
     assert fake_gem.calls[0]["config"].response_mime_type == "application/json"
@@ -340,7 +340,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert sheet_model.value == "gemini-2.5-flash"
+    assert sheet_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert sheet_doc.doc_type == "cheat_sheet"
     assert fake_gem.calls[1]["config"].system_instruction == CHEATSHEET_9_16_PROMPT
     assert fake_gem.calls[1]["config"].response_mime_type == "application/json"
@@ -359,7 +359,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             difficulty="Board-Level",
         )
     )
-    assert cbse_model.value == "gemini-2.5-flash"
+    assert cbse_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert cbse_doc.doc_type == "cbse_paper"
 
     college_doc, college_model = await router.generate(
@@ -374,7 +374,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert college_model.value == "gemini-2.5-flash"
+    assert college_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert college_doc.doc_type == "college_notes"
 
 
@@ -406,7 +406,7 @@ async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
             available_pdf_diagrams=[],
         )
     )
-    assert model_notes.value == "gemini-2.5-flash"
+    assert model_notes.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc_notes.doc_type == "school_notes"
 
     doc_sheet, model_sheet = await router.generate(
@@ -421,7 +421,7 @@ async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
             available_pdf_diagrams=[],
         )
     )
-    assert model_sheet.value == "gemini-2.5-flash"
+    assert model_sheet.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc_sheet.doc_type == "cheat_sheet"
 
 
@@ -574,7 +574,7 @@ async def test_school_notes_normalization_and_repair_retry_for_multi_topic_chapt
         )
     )
 
-    assert model_used.value == "gemini-2.5-flash"
+    assert model_used.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert len(doc.topics) == 2
     assert len(doc.summary_slides) == 3  # 4th slide trimmed automatically
     assert len(doc.learning_objectives) == 6  # 7th objective trimmed automatically

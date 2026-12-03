@@ -35,34 +35,99 @@ from app.services.llm.prompts.school_notes import (
 
 _MIN_GEMINI_OUTPUT_TOKENS = 32768
 _THINKING_BUDGET_TOKENS = 1024
+_FALLBACK_GEMINI_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-3.5-flash",
+)
+_ALLOWED_GEMINI_SCHEMA_KEYS = {
+    "type",
+    "description",
+    "enum",
+    "nullable",
+    "items",
+    "properties",
+    "required",
+}
 
 
-def _sanitize_gemini_schema_node(node: Any) -> Any:
-    """Recursively convert non-string JSON Schema enums into Gemini-compatible string enums."""
+def _resolve_and_clean_schema(node: Any, defs: dict[str, Any]) -> Any:
+    """Recursively inline $ref, simplify anyOf nullables, stringify enums, and keep Gemini REST keys."""
     if isinstance(node, list):
-        return [_sanitize_gemini_schema_node(item) for item in node]
+        return [_resolve_and_clean_schema(item, defs) for item in node]
     if not isinstance(node, dict):
         return node
 
-    out = {k: _sanitize_gemini_schema_node(v) for k, v in node.items()}
+    # Resolve $ref inline
+    if "$ref" in node:
+        ref_path = str(node["$ref"])
+        ref_name = ref_path.rsplit("/", 1)[-1]
+        target = copy.deepcopy(defs.get(ref_name, {}))
+        # Preserve sibling description if present
+        if "description" in node and "description" not in target:
+            target["description"] = node["description"]
+        return _resolve_and_clean_schema(target, defs)
 
-    if "enum" in out and isinstance(out["enum"], list):
-        raw_enum = out["enum"]
+    # Collapse Pydantic Optional[T] -> anyOf: [T, {"type": "null"}]
+    if "anyOf" in node and isinstance(node["anyOf"], list):
+        branches = node["anyOf"]
+        non_null = [b for b in branches if not (isinstance(b, dict) and b.get("type") == "null")]
+        has_null = len(non_null) < len(branches)
+        if non_null:
+            chosen = _resolve_and_clean_schema(copy.deepcopy(non_null[0]), defs)
+            if isinstance(chosen, dict):
+                if has_null:
+                    chosen["nullable"] = True
+                if "description" in node and "description" not in chosen:
+                    chosen["description"] = node["description"]
+            return chosen
+
+    out: dict[str, Any] = {}
+
+    if "const" in node:
+        val = str(node["const"])
+        out["type"] = "string"
+        out["enum"] = [val]
+    elif "enum" in node and isinstance(node["enum"], list):
+        raw_enum = node["enum"]
+        str_values = [str(v) for v in raw_enum]
+        out["type"] = "string"
+        out["enum"] = str_values
         if any(not isinstance(v, str) for v in raw_enum):
-            str_values = [str(v) for v in raw_enum]
-            out["enum"] = str_values
-            out["type"] = "string"
             allowed_note = f"Allowed values: {', '.join(str_values)}."
-            existing_desc = str(out.get("description") or "").strip()
+            existing_desc = str(node.get("description") or "").strip()
             out["description"] = f"{existing_desc} {allowed_note}".strip()
+    elif "type" in node:
+        out["type"] = node["type"]
 
-    return out
+    if "description" in node and "description" not in out:
+        out["description"] = str(node["description"])
+
+    if "nullable" in node:
+        out["nullable"] = bool(node["nullable"])
+
+    if "properties" in node and isinstance(node["properties"], dict):
+        out["properties"] = {
+            k: _resolve_and_clean_schema(v, defs) for k, v in node["properties"].items()
+        }
+
+    if "required" in node and isinstance(node["required"], list):
+        # Keep only required keys that exist in properties
+        props = out.get("properties", {})
+        out["required"] = [r for r in node["required"] if not props or r in props]
+
+    if "items" in node:
+        out["items"] = _resolve_and_clean_schema(node["items"], defs)
+
+    return {k: v for k, v in out.items() if k in _ALLOWED_GEMINI_SCHEMA_KEYS}
 
 
 def _to_gemini_response_schema(model_cls: type[BaseModel]) -> dict[str, Any]:
-    """Generate a JSON Schema from a Pydantic model safe for google.genai.types.Schema."""
+    """Generate a Gemini REST API-safe JSON Schema (no $defs, $ref, additionalProperties, or int enums)."""
     raw_schema = copy.deepcopy(model_cls.model_json_schema())
-    return _sanitize_gemini_schema_node(raw_schema)
+    defs = raw_schema.get("$defs", {})
+    return _resolve_and_clean_schema(raw_schema, defs)
 
 
 def _append_repair_feedback(user_prompt: str, repair_errors: list[str] | None, header: str) -> str:
@@ -119,6 +184,41 @@ class GeminiLLMClient:
                 raise RuntimeError("GEMINI_API_KEY is not configured.")
             self._client = genai.Client(api_key=settings.gemini_api_key)
 
+    async def _call_gemini(
+        self,
+        *,
+        contents: str,
+        config: types.GenerateContentConfig,
+    ) -> str:
+        candidates = list(dict.fromkeys([self._model, *_FALLBACK_GEMINI_MODELS]))
+        last_exc: Exception | None = None
+
+        for candidate_model in candidates:
+            try:
+                response = await self._client.aio.models.generate_content(
+                    model=candidate_model,
+                    contents=contents,
+                    config=config,
+                )
+                text = getattr(response, "text", None)
+                if text:
+                    self.last_model_used = candidate_model
+                    return text
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                is_transient_or_retired = any(
+                    tok in msg
+                    for tok in ("404", "not_found", "503", "unavailable", "no longer available", "overloaded")
+                )
+                if not is_transient_or_retired:
+                    raise
+                continue
+
+        if last_exc is not None:
+            raise last_exc
+        raise ValueError("Gemini returned an empty response.")
+
     async def generate_school_notes(
         self,
         *,
@@ -142,8 +242,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
+        text = await self._call_gemini(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=SCHOOL_NOTES_PROMPT,
@@ -152,9 +251,6 @@ class GeminiLLMClient:
                 response_schema=_to_gemini_response_schema(SchoolNotesDocument),
             ),
         )
-        text = getattr(response, "text", None)
-        if not text:
-            raise ValueError("Gemini returned an empty response for SchoolNotesDocument.")
         return normalize_and_validate(text, SchoolNotesDocument)
 
     async def generate_cheat_sheet(
@@ -178,8 +274,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
+        text = await self._call_gemini(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=CHEATSHEET_9_16_PROMPT,
@@ -188,9 +283,6 @@ class GeminiLLMClient:
                 response_schema=_to_gemini_response_schema(CheatSheetDocument),
             ),
         )
-        text = getattr(response, "text", None)
-        if not text:
-            raise ValueError("Gemini returned an empty response for CheatSheetDocument.")
         return normalize_and_validate(text, CheatSheetDocument)
 
     async def generate_cbse_paper(
@@ -216,8 +308,7 @@ class GeminiLLMClient:
             "Your previous output failed CBSE blueprint/arithmetic validation. Fix ALL of these:",
         )
 
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
+        text = await self._call_gemini(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=CBSE_PAPER_PROMPT,
@@ -226,9 +317,6 @@ class GeminiLLMClient:
                 response_schema=CBSE_PAPER_RESPONSE_SCHEMA,
             ),
         )
-        text = getattr(response, "text", None)
-        if not text:
-            raise ValueError("Gemini returned an empty response for CbseQuestionPaperDocument.")
         return normalize_and_validate(text, CbseQuestionPaperDocument)
 
     async def generate_college_notes(
@@ -252,8 +340,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
+        text = await self._call_gemini(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=COLLEGE_NOTES_PROMPT,
@@ -262,7 +349,4 @@ class GeminiLLMClient:
                 response_schema=COLLEGE_NOTES_RESPONSE_SCHEMA,
             ),
         )
-        text = getattr(response, "text", None)
-        if not text:
-            raise ValueError("Gemini returned an empty response for CollegeNotesDocument.")
         return normalize_and_validate(text, CollegeNotesDocument)

@@ -1,8 +1,10 @@
-"""PyMuPDF (`fitz`) native diagram extraction: raster images + clustered vector figures."""
+"""PyMuPDF native diagram extraction: extracts educational figures while filtering mascots/icons."""
 
 from __future__ import annotations
 
+import hashlib
 import re
+from collections import Counter
 from pathlib import Path
 
 import fitz
@@ -11,13 +13,18 @@ from app.schemas.common import DiagramAsset, DiagramSourceType
 from app.schemas.ingestion import PromptDiagramItem
 
 _CAPTION_RE = re.compile(r"^(fig(?:ure)?\.?\s*\d*[\.\d]*|diagram|graph|chart|schematic)\b", re.I)
+_MASCOT_RE = re.compile(r"\b(boojho|paheli)\b", re.I)
 
-_MIN_RASTER_DIM_PT = 45.0
-_MIN_VECTOR_W_PT = 65.0
-_MIN_VECTOR_H_PT = 50.0
-_MAX_PAGE_COVERAGE = 0.82
-_VECTOR_CLUSTER_GAP_PT = 18.0
+_MIN_RASTER_W_PT = 95.0
+_MIN_RASTER_H_PT = 75.0
+_MIN_VECTOR_W_PT = 110.0
+_MIN_VECTOR_H_PT = 80.0
+_MIN_UNCAPTIONED_AREA_PT2 = 18000.0
+_MAX_PAGE_COVERAGE = 0.80
+_MAX_ASPECT_RATIO = 5.5
+_VECTOR_CLUSTER_GAP_PT = 16.0
 _CROP_PADDING_PT = 8.0
+_MAX_DIAGRAMS_PER_PDF = 20
 _RENDER_MATRIX = fitz.Matrix(2.5, 2.5)
 
 
@@ -47,7 +54,66 @@ def _containment_ratio(inner: fitz.Rect, outer: fitz.Rect) -> float:
     return _rect_area(inter) / area if area > 0 else 0.0
 
 
-def _collect_raster_rects(page: fitz.Page) -> list[fitz.Rect]:
+def _is_valid_aspect(r: fitz.Rect) -> bool:
+    if r.width <= 0 or r.height <= 0:
+        return False
+    ratio = r.width / r.height
+    return (1.0 / _MAX_ASPECT_RATIO) <= ratio <= _MAX_ASPECT_RATIO
+
+
+def _in_margin_strip(r: fitz.Rect, page_rect: fitz.Rect) -> bool:
+    # Ignore header/footer banners or narrow side-margin badges unless explicitly captioned
+    if r.y1 < page_rect.height * 0.09 or r.y0 > page_rect.height * 0.91:
+        return True
+    if r.x1 < page_rect.width * 0.16 or r.x0 > page_rect.width * 0.84:
+        return True
+    return False
+
+
+def _has_nearby_mascot_text(page: fitz.Page, bbox: fitz.Rect) -> bool:
+    """Detect NCERT Boojho/Paheli cartoon character callouts near an image."""
+    search_rect = fitz.Rect(bbox.x0 - 110, bbox.y0 - 45, bbox.x1 + 110, bbox.y1 + 65) & page.rect
+    for block in page.get_text("blocks"):
+        if len(block) < 5:
+            continue
+        b_rect = fitz.Rect(block[0], block[1], block[2], block[3])
+        if search_rect.intersects(b_rect):
+            if _MASCOT_RE.search(str(block[4])):
+                return True
+    return False
+
+
+def _count_repeated_raster_hashes(doc: fitz.Document) -> tuple[Counter[int], Counter[str]]:
+    """Count occurrences of image xrefs and raw image hashes across pages to filter mascots/logos."""
+    xref_pages: dict[int, set[int]] = {}
+    hash_pages: dict[str, set[int]] = {}
+
+    for page_idx in range(doc.page_count):
+        page = doc.load_page(page_idx)
+        for img_info in page.get_images(full=True):
+            xref = int(img_info[0])
+            xref_pages.setdefault(xref, set()).add(page_idx)
+            try:
+                img_dict = doc.extract_image(xref)
+                raw = img_dict.get("image")
+                if raw:
+                    digest = hashlib.sha256(raw).hexdigest()
+                    hash_pages.setdefault(digest, set()).add(page_idx)
+            except Exception:
+                pass
+
+    return (
+        Counter({k: len(v) for k, v in xref_pages.items()}),
+        Counter({k: len(v) for k, v in hash_pages.items()}),
+    )
+
+
+def _collect_raster_rects(
+    doc: fitz.Document,
+    page: fitz.Page,
+    xref_counts: Counter[int],
+    hash_counts: Counter[str],
+) -> list[fitz.Rect]:
     page_area = _rect_area(page.rect)
     rects: list[fitz.Rect] = []
     seen_xrefs: set[int] = set()
@@ -57,11 +123,26 @@ def _collect_raster_rects(page: fitz.Page) -> list[fitz.Rect]:
         if xref in seen_xrefs:
             continue
         seen_xrefs.add(xref)
+
+        # Skip repeated mascots/logos/icons appearing on 2+ pages
+        if xref_counts.get(xref, 0) >= 2:
+            continue
+        try:
+            raw = doc.extract_image(xref).get("image")
+            if raw:
+                digest = hashlib.sha256(raw).hexdigest()
+                if hash_counts.get(digest, 0) >= 2:
+                    continue
+        except Exception:
+            pass
+
         for rect in page.get_image_rects(xref):
             r = rect & page.rect
             if r.is_empty:
                 continue
-            if r.width < _MIN_RASTER_DIM_PT or r.height < _MIN_RASTER_DIM_PT:
+            if r.width < _MIN_RASTER_W_PT or r.height < _MIN_RASTER_H_PT:
+                continue
+            if not _is_valid_aspect(r):
                 continue
             if page_area > 0 and (_rect_area(r) / page_area) > _MAX_PAGE_COVERAGE:
                 continue
@@ -81,13 +162,13 @@ def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
         r = fitz.Rect(r) & page_rect
         if r.is_empty:
             continue
-        # Ignore full-page frames and thin rules/underlines
-        if page_area > 0 and (_rect_area(r) / page_area) > 0.70:
+        if page_area > 0 and (_rect_area(r) / page_area) > 0.65:
             continue
         if r.width < 4.0 and r.height < 4.0:
             continue
-        if (r.width > page_rect.width * 0.85 and r.height < 6.0) or (
-            r.height > page_rect.height * 0.85 and r.width < 6.0
+        # Ignore horizontal/vertical rules, underlines, and page borders
+        if (r.width > page_rect.width * 0.70 and r.height < 8.0) or (
+            r.height > page_rect.height * 0.70 and r.width < 8.0
         ):
             continue
         raw_rects.append(r)
@@ -95,7 +176,6 @@ def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
     if not raw_rects:
         return []
 
-    # Iteratively merge nearby vector primitives into cohesive figure bounding boxes
     clusters = list(raw_rects)
     changed = True
     while changed:
@@ -117,6 +197,8 @@ def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
     for r in clusters:
         if r.width < _MIN_VECTOR_W_PT or r.height < _MIN_VECTOR_H_PT:
             continue
+        if not _is_valid_aspect(r):
+            continue
         if page_area > 0 and (_rect_area(r) / page_area) > _MAX_PAGE_COVERAGE:
             continue
         valid.append(r)
@@ -137,9 +219,10 @@ def _deduplicate_rects(raster_rects: list[fitz.Rect], vector_rects: list[fitz.Re
     return combined
 
 
-def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> str | None:
-    """Look for a nearby figure caption directly below or above the diagram bbox."""
+def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> tuple[str | None, bool]:
+    """Look for a nearby figure caption; returns (caption_text, has_explicit_fig_label)."""
     best_caption: str | None = None
+    best_has_label = False
     best_score = float("inf")
 
     for block in page.get_text("blocks"):
@@ -149,8 +232,9 @@ def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> str | None:
         if not text or len(text) > 220:
             continue
         clean = " ".join(text.split())
-        # Must horizontally align at least partially with the figure
-        if bx1 < bbox.x0 - 40 or bx0 > bbox.x1 + 40:
+        if _MASCOT_RE.search(clean):
+            continue
+        if bx1 < bbox.x0 - 45 or bx0 > bbox.x1 + 45:
             continue
 
         below_dist = by0 - bbox.y1
@@ -159,18 +243,19 @@ def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> str | None:
         if 0 <= below_dist <= 55:
             dist = below_dist
         elif 0 <= above_dist <= 40:
-            dist = above_dist + 10.0  # Prefer captions directly below
+            dist = above_dist + 10.0
 
         if dist is None:
             continue
 
         is_fig_label = bool(_CAPTION_RE.match(clean))
-        score = dist - (35.0 if is_fig_label else 0.0)
+        score = dist - (45.0 if is_fig_label else 0.0)
         if score < best_score:
             best_score = score
             best_caption = clean
+            best_has_label = is_fig_label
 
-    return best_caption
+    return best_caption, best_has_label
 
 
 def crop_diagrams_from_pdf(
@@ -179,58 +264,88 @@ def crop_diagrams_from_pdf(
     output_dir: Path,
     storage_prefix: str = "extracted-diagrams",
 ) -> list[DiagramAsset]:
-    """Extract high-DPI PNG crops of raster & vector diagrams from a PDF."""
+    """Extract high-DPI PNG crops of genuine educational diagrams (skipping mascots & icons)."""
     output_dir.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    assets: list[DiagramAsset] = []
-    fig_counter = 0
+    candidates: list[tuple[int, int, fitz.Rect, str | None, bool]] = []
 
     try:
+        xref_counts, hash_counts = _count_repeated_raster_hashes(doc)
+
         for page_idx in range(doc.page_count):
             page = doc.load_page(page_idx)
-            raster_rects = _collect_raster_rects(page)
+            raster_rects = _collect_raster_rects(doc, page, xref_counts, hash_counts)
             vector_rects = _collect_vector_clusters(page)
             figure_rects = _deduplicate_rects(raster_rects, vector_rects)
 
             for rect in figure_rects:
-                clip = fitz.Rect(
-                    rect.x0 - _CROP_PADDING_PT,
-                    rect.y0 - _CROP_PADDING_PT,
-                    rect.x1 + _CROP_PADDING_PT,
-                    rect.y1 + _CROP_PADDING_PT,
-                ) & page.rect
-                if clip.is_empty:
+                if _has_nearby_mascot_text(page, rect):
                     continue
 
-                pix = page.get_pixmap(matrix=_RENDER_MATRIX, clip=clip, alpha=False)
-                if pix.width < 80 or pix.height < 80:
-                    continue
+                caption, has_explicit_label = _find_nearby_caption(page, rect)
+                if not has_explicit_label:
+                    if _in_margin_strip(rect, page.rect):
+                        continue
+                    if _rect_area(rect) < _MIN_UNCAPTIONED_AREA_PT2:
+                        continue
 
-                diagram_id = f"diag_{pdf_index}_{fig_counter}"
-                fig_counter += 1
-                filename = f"{diagram_id}.png"
-                local_path = output_dir / filename
-                pix.save(str(local_path))
+                priority = 2 if has_explicit_label else 1
+                candidates.append((priority, page_idx, rect, caption, has_explicit_label))
 
-                caption = _find_nearby_caption(page, rect)
-                assets.append(
-                    DiagramAsset(
-                        diagram_id=diagram_id,
-                        source_type=DiagramSourceType.PDF_CROP,
-                        source_pdf_index=pdf_index,
-                        page_number=page_idx + 1,
-                        bbox=[
-                            round(clip.x0, 2),
-                            round(clip.y0, 2),
-                            round(clip.x1, 2),
-                            round(clip.y1, 2),
-                        ],
-                        storage_path=f"{storage_prefix}/{filename}",
-                        width_px=pix.width,
-                        height_px=pix.height,
-                        ocr_caption=caption,
-                    )
+        # Keep top educational diagrams (explicitly captioned figures first, then largest area)
+        if len(candidates) > _MAX_DIAGRAMS_PER_PDF:
+            candidates.sort(key=lambda c: (-c[0], -_rect_area(c[2])))
+            candidates = candidates[:_MAX_DIAGRAMS_PER_PDF]
+            candidates.sort(key=lambda c: (c[1], round(c[2].y0, 1), round(c[2].x0, 1)))
+
+        assets: list[DiagramAsset] = []
+        seen_crop_hashes: set[str] = set()
+        fig_counter = 0
+
+        for _prio, page_idx, rect, caption, _has_label in candidates:
+            page = doc.load_page(page_idx)
+            clip = fitz.Rect(
+                rect.x0 - _CROP_PADDING_PT,
+                rect.y0 - _CROP_PADDING_PT,
+                rect.x1 + _CROP_PADDING_PT,
+                rect.y1 + _CROP_PADDING_PT,
+            ) & page.rect
+            if clip.is_empty:
+                continue
+
+            pix = page.get_pixmap(matrix=_RENDER_MATRIX, clip=clip, alpha=False)
+            if pix.width < 160 or pix.height < 120:
+                continue
+
+            png_bytes = pix.tobytes("png")
+            crop_hash = hashlib.sha256(png_bytes).hexdigest()
+            if crop_hash in seen_crop_hashes:
+                continue
+            seen_crop_hashes.add(crop_hash)
+
+            diagram_id = f"diag_{pdf_index}_{fig_counter}"
+            fig_counter += 1
+            filename = f"{diagram_id}.png"
+            (output_dir / filename).write_bytes(png_bytes)
+
+            assets.append(
+                DiagramAsset(
+                    diagram_id=diagram_id,
+                    source_type=DiagramSourceType.PDF_CROP,
+                    source_pdf_index=pdf_index,
+                    page_number=page_idx + 1,
+                    bbox=[
+                        round(clip.x0, 2),
+                        round(clip.y0, 2),
+                        round(clip.x1, 2),
+                        round(clip.y1, 2),
+                    ],
+                    storage_path=f"{storage_prefix}/{filename}",
+                    width_px=pix.width,
+                    height_px=pix.height,
+                    ocr_caption=caption,
                 )
+            )
         return assets
     finally:
         doc.close()
@@ -258,7 +373,7 @@ def crop_diagrams_from_pdfs(
             id=asset.diagram_id,
             description=(
                 asset.ocr_caption
-                or f"Figure extracted from PDF { (asset.source_pdf_index or 0) + 1 }, page {asset.page_number}"
+                or f"Figure extracted from PDF {(asset.source_pdf_index or 0) + 1}, page {asset.page_number}"
             ),
         )
         for asset in all_assets
