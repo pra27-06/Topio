@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any, Optional
 
 from google import genai
 from google.genai import types
+from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
@@ -33,6 +35,34 @@ from app.services.llm.prompts.school_notes import (
 
 _MIN_GEMINI_OUTPUT_TOKENS = 32768
 _THINKING_BUDGET_TOKENS = 1024
+
+
+def _sanitize_gemini_schema_node(node: Any) -> Any:
+    """Recursively convert non-string JSON Schema enums into Gemini-compatible string enums."""
+    if isinstance(node, list):
+        return [_sanitize_gemini_schema_node(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    out = {k: _sanitize_gemini_schema_node(v) for k, v in node.items()}
+
+    if "enum" in out and isinstance(out["enum"], list):
+        raw_enum = out["enum"]
+        if any(not isinstance(v, str) for v in raw_enum):
+            str_values = [str(v) for v in raw_enum]
+            out["enum"] = str_values
+            out["type"] = "string"
+            allowed_note = f"Allowed values: {', '.join(str_values)}."
+            existing_desc = str(out.get("description") or "").strip()
+            out["description"] = f"{existing_desc} {allowed_note}".strip()
+
+    return out
+
+
+def _to_gemini_response_schema(model_cls: type[BaseModel]) -> dict[str, Any]:
+    """Generate a JSON Schema from a Pydantic model safe for google.genai.types.Schema."""
+    raw_schema = copy.deepcopy(model_cls.model_json_schema())
+    return _sanitize_gemini_schema_node(raw_schema)
 
 
 def _append_repair_feedback(user_prompt: str, repair_errors: list[str] | None, header: str) -> str:
@@ -119,7 +149,7 @@ class GeminiLLMClient:
                 system_instruction=SCHOOL_NOTES_PROMPT,
                 temperature=0.25,
                 max_output_tokens=self._max_output_tokens,
-                response_schema=SchoolNotesDocument,
+                response_schema=_to_gemini_response_schema(SchoolNotesDocument),
             ),
         )
         text = getattr(response, "text", None)
@@ -155,7 +185,7 @@ class GeminiLLMClient:
                 system_instruction=CHEATSHEET_9_16_PROMPT,
                 temperature=0.2,
                 max_output_tokens=self._max_output_tokens,
-                response_schema=CheatSheetDocument,
+                response_schema=_to_gemini_response_schema(CheatSheetDocument),
             ),
         )
         text = getattr(response, "text", None)

@@ -5,10 +5,20 @@ from types import SimpleNamespace
 
 import pytest
 
+from google import genai
+from google.genai import types
+from google.genai._transformers import t_schema
+
 from app.core.config import Settings
+from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.common import ClassBand, OutputKind
-from app.services.llm.gemini_client import GeminiLLMClient
+from app.schemas.notes import SchoolNotesDocument
+from app.services.llm.gemini_client import GeminiLLMClient, _to_gemini_response_schema
 from app.services.llm.openai_client import OpenAILLMClient
+from app.services.llm.prompts.cbse_and_college import (
+    CBSE_PAPER_RESPONSE_SCHEMA,
+    COLLEGE_NOTES_RESPONSE_SCHEMA,
+)
 from app.services.llm.prompts.cheat_sheet import CHEATSHEET_9_16_PROMPT
 from app.services.llm.prompts.school_notes import SCHOOL_NOTES_PROMPT
 from app.services.llm.router import LLMGenerationError, LLMRouter, RouterRequest
@@ -576,3 +586,55 @@ async def test_school_notes_normalization_and_repair_retry_for_multi_topic_chapt
     assert fake_gem.calls[0]["config"].max_output_tokens >= 32768
     assert "<validation_errors_to_fix>" in fake_gem.calls[1]["contents"]
     assert "summary_slides" in fake_gem.calls[1]["contents"]
+
+
+def _assert_no_non_string_enums(node) -> None:
+    if isinstance(node, list):
+        for item in node:
+            _assert_no_non_string_enums(item)
+    elif isinstance(node, dict):
+        if "enum" in node and isinstance(node["enum"], list):
+            for val in node["enum"]:
+                assert isinstance(val, str), f"Non-string enum entry found: {val!r}"
+        for val in node.values():
+            _assert_no_non_string_enums(val)
+
+
+def test_real_google_genai_generate_content_config_for_all_four_pipelines():
+    dummy_client = genai.Client(api_key="test-key")
+    schemas = {
+        "school_notes": _to_gemini_response_schema(SchoolNotesDocument),
+        "cheat_sheet": _to_gemini_response_schema(CheatSheetDocument),
+        "cbse_paper": CBSE_PAPER_RESPONSE_SCHEMA,
+        "college_notes": COLLEGE_NOTES_RESPONSE_SCHEMA,
+    }
+
+    for name, schema_dict in schemas.items():
+        _assert_no_non_string_enums(schema_dict)
+        cfg = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=schema_dict,
+            max_output_tokens=32768,
+            thinking_config=types.ThinkingConfig(thinking_budget=1024),
+        )
+        compiled_schema = t_schema(dummy_client._api_client, cfg.response_schema)
+        assert isinstance(compiled_schema, types.Schema), f"{name} failed types.Schema"
+
+
+@pytest.mark.asyncio
+async def test_gemini_stringified_marks_coerce_back_to_int():
+    payload = json.loads(_sample_school_notes_json())
+    payload["topics"][0]["subtopics"][0]["subtopic_questions"][0]["marks"] = "1"
+    for idx, val in enumerate(["2", "3", "4", "5"]):
+        payload["mixed_practice_questions"][idx]["marks"] = val
+
+    fake_gem = _FakeGeminiClient([json.dumps(payload)])
+    client = GeminiLLMClient(client=fake_gem, model="gemini-2.5-flash")
+    doc = await client.generate_school_notes(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Mirror formula",
+    )
+    assert doc.topics[0].subtopics[0].subtopic_questions[0].marks == 1
+    assert [q.marks for q in doc.mixed_practice_questions] == [2, 3, 4, 5]
