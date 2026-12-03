@@ -611,7 +611,9 @@ def test_rich_demo_style_pptx_and_equation_sanitizer(tmp_path: Path):
     )
     assert "Your Chapter Checklist" in all_text
     assert "How to Score Full Marks in Exams" in all_text
+    assert "All Key Equations & Reaction Bank" in all_text
     assert "Common Mistakes That Lose Marks" in all_text
+    assert "Quick Quiz — Can You Answer in 30 Seconds?" in all_text
     assert "Answer:" in all_text
     # Hinglish conversational story must NOT pollute the Simple English exam PPT
     assert "Ghar mein haldi aur litmus" not in all_text

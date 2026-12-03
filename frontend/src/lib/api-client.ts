@@ -54,7 +54,7 @@ export interface GenerateRequestPayload {
   language: OutputLanguage;
   output_kind: OutputKind;
   blueprint_id?: string | null;
-  total_marks?: 40 | 80;
+  total_marks?: number;
   difficulty?: "Easy" | "Medium" | "Board-Level";
   input_pdf_hashes: string[];
   chapters: { name: string; content: string }[];

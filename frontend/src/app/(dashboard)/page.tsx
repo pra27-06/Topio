@@ -44,7 +44,7 @@ export default function WorkspacePage() {
   const [syllabusText, setSyllabusText] = useState<string>("");
   const [classLevel, setClassLevel] = useState<number>(10);
   const [subject, setSubject] = useState<string>("Science");
-  const [totalMarks, setTotalMarks] = useState<40 | 80>(40);
+  const [totalMarks, setTotalMarks] = useState<number>(40);
   const [difficulty, setDifficulty] = useState<"Easy" | "Medium" | "Board-Level">("Board-Level");
 
   const [generating, setGenerating] = useState(false);

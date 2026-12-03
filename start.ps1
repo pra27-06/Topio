@@ -80,7 +80,7 @@ foreach ($port in @(8000, 3000)) {
 
 # 6. Launch FastAPI Backend in a -NoExit PowerShell window so errors stay visible
 $ShellExe = if (Get-Command "pwsh" -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
-$BackendCmd = "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+$BackendCmd = "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app"
 
 Write-Host "[Topio] Starting FastAPI Backend (http://127.0.0.1:8000)..." -ForegroundColor Green
 $BackendProc = Start-Process -FilePath $ShellExe `

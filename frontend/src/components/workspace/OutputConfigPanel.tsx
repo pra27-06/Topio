@@ -18,8 +18,8 @@ interface OutputConfigPanelProps {
   setClassLevel: (c: number) => void;
   subject: string;
   setSubject: (s: string) => void;
-  totalMarks: 40 | 80;
-  setTotalMarks: (m: 40 | 80) => void;
+  totalMarks: number;
+  setTotalMarks: (m: number) => void;
   difficulty: "Easy" | "Medium" | "Board-Level";
   setDifficulty: (d: "Easy" | "Medium" | "Board-Level") => void;
   canGenerate: boolean;
@@ -160,15 +160,15 @@ export function OutputConfigPanel({
                 mode === "college_ug" ? "text-sky-900" : "text-violet-900"
               }`}
             >
-              {mode === "college_ug" ? "Test Paper Total Marks" : "CBSE Blueprint Marks"}
+              {mode === "college_ug" ? "Test Paper Total Marks" : "Test / CBSE Paper Marks"}
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {([40, 80] as const).map((m) => (
+            <div className="grid grid-cols-4 gap-1">
+              {([10, 20, 40, 80] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setTotalMarks(m)}
-                  className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                  className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
                     totalMarks === m
                       ? mode === "college_ug"
                         ? "bg-sky-600 text-white"
@@ -176,9 +176,26 @@ export function OutputConfigPanel({
                       : "bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
-                  {mode === "college_ug" ? `${m} Marks (${m === 40 ? "Mid" : "End"})` : `${m} Marks`}
+                  {m}M
                 </button>
               ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <label className="text-[11px] font-semibold text-slate-600">Custom Marks:</label>
+              <input
+                type="number"
+                min={5}
+                max={100}
+                value={totalMarks}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val)) {
+                    setTotalMarks(Math.min(100, Math.max(5, val)));
+                  }
+                }}
+                className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-900 outline-none focus:border-violet-400"
+              />
+              <span className="text-[10px] font-medium text-slate-500">5–100 marks</span>
             </div>
           </div>
 

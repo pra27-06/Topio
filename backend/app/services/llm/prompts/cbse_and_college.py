@@ -1083,6 +1083,142 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
 # ==============================================================================
 
 
+def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
+    """Build an exact-sum CBSE / coaching test blueprint for any total_marks (5 to 100)."""
+    m = int(total_marks)
+    if not (5 <= m <= 100):
+        raise ValueError(f"Unsupported total_marks={m}. Must be between 5 and 100.")
+
+    n_case = 2 if m >= 60 else (1 if m >= 25 else 0)
+    n_la = 3 if m >= 75 else (2 if m >= 45 else (1 if m >= 20 else 0))
+    rem1 = m - 4 * n_case - 5 * n_la
+
+    if m >= 15:
+        n_sa = min(6, max(2, (rem1 - 4) // 5))
+    elif m >= 10:
+        n_sa = 1
+    else:
+        n_sa = 1 if rem1 >= 5 and rem1 % 2 == 1 else 0
+
+    rem2 = rem1 - 3 * n_sa
+    target_a = min(rem2 - 2, max(2, round(m * 0.25))) if rem2 >= 4 else rem2
+    n_vsa = max(0, (rem2 - target_a) // 2)
+    n_mcq = rem2 - 2 * n_vsa
+
+    sections: list[dict[str, Any]] = []
+    q_cursor = 1
+    instructions: list[str] = []
+
+    if n_mcq > 0:
+        n_ar = 2 if n_mcq >= 8 else (1 if n_mcq >= 5 else 0)
+        n_pure_mcq = n_mcq - n_ar
+        sections.append(
+            {
+                "section_id": "A",
+                "section_title": "Objective Questions (MCQs & Assertion-Reason)" if n_ar else "Multiple Choice Questions",
+                "question_count": n_mcq,
+                "marks_per_question": 1,
+                "section_total_marks": n_mcq,
+                "question_number_range": [q_cursor, q_cursor + n_mcq - 1],
+                "breakdown": {"MCQ": n_pure_mcq, **({"ASSERTION_REASON": n_ar} if n_ar else {})},
+                "internal_choices_count": 0,
+            }
+        )
+        instructions.append(f"Section A comprises {n_mcq} objective question(s) of 1 mark each.")
+        q_cursor += n_mcq
+
+    if n_vsa > 0:
+        vsa_choice = 1 if n_vsa >= 3 else 0
+        sections.append(
+            {
+                "section_id": "B",
+                "section_title": "Very Short Answer Questions",
+                "question_count": n_vsa,
+                "marks_per_question": 2,
+                "section_total_marks": n_vsa * 2,
+                "question_number_range": [q_cursor, q_cursor + n_vsa - 1],
+                "breakdown": {"VERY_SHORT_ANSWER": n_vsa},
+                "internal_choices_count": vsa_choice,
+            }
+        )
+        instructions.append(f"Section B comprises {n_vsa} Very Short Answer question(s) of 2 marks each.")
+        q_cursor += n_vsa
+
+    if n_sa > 0:
+        sa_choice = 1 if n_sa >= 2 else 0
+        sections.append(
+            {
+                "section_id": "C",
+                "section_title": "Short Answer Questions",
+                "question_count": n_sa,
+                "marks_per_question": 3,
+                "section_total_marks": n_sa * 3,
+                "question_number_range": [q_cursor, q_cursor + n_sa - 1],
+                "breakdown": {"SHORT_ANSWER": n_sa},
+                "internal_choices_count": sa_choice,
+            }
+        )
+        instructions.append(f"Section C comprises {n_sa} Short Answer question(s) of 3 marks each.")
+        q_cursor += n_sa
+
+    if n_la > 0:
+        sections.append(
+            {
+                "section_id": "D",
+                "section_title": "Long Answer Questions",
+                "question_count": n_la,
+                "marks_per_question": 5,
+                "section_total_marks": n_la * 5,
+                "question_number_range": [q_cursor, q_cursor + n_la - 1],
+                "breakdown": {"LONG_ANSWER": n_la},
+                "internal_choices_count": n_la,
+            }
+        )
+        instructions.append(f"Section D comprises {n_la} Long Answer question(s) of 5 marks each with internal choice.")
+        q_cursor += n_la
+
+    if n_case > 0:
+        sections.append(
+            {
+                "section_id": "E",
+                "section_title": "Case-Study / Source-Based Integrated Questions",
+                "question_count": n_case,
+                "marks_per_question": 4,
+                "section_total_marks": n_case * 4,
+                "question_number_range": [q_cursor, q_cursor + n_case - 1],
+                "breakdown": {"CASE_STUDY": n_case},
+                "sub_part_distribution": [1, 1, 2],
+                "internal_choice_in_2_mark_subpart": True,
+            }
+        )
+        instructions.append(f"Section E comprises {n_case} Case-Study question(s) of 4 marks each (1 + 1 + 2 marks).")
+        q_cursor += n_case
+
+    total_q = sum(s["question_count"] for s in sections)
+    duration_mins = max(15, round((m * 2.25) / 5) * 5)
+    return {
+        "blueprint_id": f"CUSTOM_{m}M",
+        "total_marks": m,
+        "duration_minutes": duration_mins,
+        "total_questions": total_q,
+        "competency_target_percentage": 40,
+        "general_instructions": [
+            f"This question paper contains {total_q} questions carrying a total of {m} marks.",
+            "All questions are compulsory. Attempt any internal choices as indicated.",
+            *instructions,
+        ],
+        "sections": sections,
+    }
+
+
+def get_paper_blueprint(total_marks: int) -> dict[str, Any]:
+    """Return official 40/80 CBSE blueprint or a dynamic exact blueprint for custom marks (5-100)."""
+    key = f"{total_marks}_marks"
+    if key in CBSE_BLUEPRINTS:
+        return CBSE_BLUEPRINTS[key]
+    return build_dynamic_paper_blueprint(total_marks)
+
+
 def build_cbse_user_prompt(
     *,
     class_level: str,
@@ -1092,22 +1228,17 @@ def build_cbse_user_prompt(
     chapters: list[dict[str, str]],
 ) -> str:
     """
-    Build the structured XML user payload for Pipeline 1 (CBSE Paper Generator).
+    Build the structured XML user payload for Pipeline 1 (CBSE / Custom Marks Paper Generator).
     """
-    blueprint_key = f"{total_marks}_marks"
-    if blueprint_key not in CBSE_BLUEPRINTS:
-        raise ValueError(f"Unsupported CBSE blueprint marks: {total_marks}. Expected 40 or 80.")
-
     chapters_xml = "\n".join(
         f'  <chapter name="{ch["name"]}">\n{ch["content"]}\n  </chapter>'
         for ch in chapters
     )
-
     return (
         f"<class>{class_level}</class>\n"
         f"<subject>{subject}</subject>\n"
         f"<difficulty>{difficulty}</difficulty>\n"
-        f"<blueprint_json>\n{json.dumps(CBSE_BLUEPRINTS[blueprint_key], indent=2)}\n</blueprint_json>\n"
+        f"<blueprint_json>\n{json.dumps(get_paper_blueprint(total_marks), indent=2)}\n</blueprint_json>\n"
         f"<chapter_pdfs>\n{chapters_xml}\n</chapter_pdfs>"
     )
 

@@ -764,9 +764,13 @@ def _render_school_deck(
             font_pt=17,
         )
 
+    # Main exam-writable Simple English points (NO Hinglish story, NO crammed Check Q on rich decks)
     used_diag_ids: set[str] = set()
     common_warnings: list[str] = []
     synthesized_rows: list[list[str]] = []
+    collected_formulas: list[tuple[str, str, str]] = []
+    subtopic_qas: list[tuple[str, str, str]] = []
+    rapid_quiz_items: list[tuple[str, str, str]] = []
 
     for topic in doc.topics:
         for sub in topic.subtopics:
@@ -775,13 +779,12 @@ def _render_school_deck(
             _add_header_bar(
                 slide,
                 sub.slide_hint_title or sub.subtopic_title,
-                f"{topic.topic_title} · Exam Points",
+                f"{topic.topic_title} · Simple English Exam Points",
                 theme,
                 slide_num=slide_num if is_rich_chapter else None,
             )
             slide_num += 1
 
-            # Collect resolved diagrams for this subtopic
             sub_diags: list[tuple[Path, str]] = []
             for dref in sub.diagrams:
                 dpath, did = _resolve_diagram_file(dref, payload.diagrams, diagram_file_map)
@@ -789,21 +792,27 @@ def _render_school_deck(
                     used_diag_ids.add(did)
                     sub_diags.append((dpath, dref.caption))
 
-            # Main exam-writable Simple English points (NO truncated Hinglish story!)
             bullets: list[str] = list(sub.core_concepts[:5])
             for c in sub.callouts:
                 if c.callout_type == "warning":
                     common_warnings.append(f"{sub.subtopic_title}: {c.body}")
                 elif c.callout_type == "definition" and len(bullets) < 6:
-                    bullets.insert(0, f"Definition — {c.title}: {c.body}")
+                    bullets.insert(0, f"{c.title}: {c.body}")
                 elif c.callout_type == "exam_tip" and len(bullets) < 6:
                     bullets.append(f"Exam Tip: {c.body}")
 
-            if sub.subtopic_questions and len(bullets) < 6:
+            # On single-subtopic minimal decks keep inline Check Q to match exact 5-slide pacing;
+            # on full rich chapters put Q&As on dedicated Practice Slides so Concept slides stay clean & big-font.
+            if not is_rich_chapter and sub.subtopic_questions and len(bullets) < 6:
                 q0 = sub.subtopic_questions[0]
                 bullets.append(
                     f"Q ({q0.marks}M): {q0.question_text}  Ans: {q0.answer_text}"
                 )
+            else:
+                for sq in sub.subtopic_questions:
+                    subtopic_qas.append((f"{sub.subtopic_title} [{sq.marks}M]", sq.question_text, sq.answer_text))
+                    if sq.marks <= 2 and len(rapid_quiz_items) < 4:
+                        rapid_quiz_items.append((f"Q{len(rapid_quiz_items) + 1}", sq.question_text, sq.answer_text))
 
             if not bullets:
                 bullets = [sub.beginner_explanation]
@@ -820,7 +829,7 @@ def _render_school_deck(
                 top=1.35,
                 width=bullet_w,
                 height=bullet_h,
-                font_pt=16 if is_rich_chapter else theme.pptx_body_font_pt,
+                font_pt=17 if is_rich_chapter else theme.pptx_body_font_pt,
             )
 
             if sub_diags:
@@ -849,15 +858,45 @@ def _render_school_deck(
                     width=12.22 if not sub_diags else 7.25,
                     height=1.28,
                 )
+                for fb in sub.formulas:
+                    var_txt = "; ".join(f"{v.symbol_latex}: {v.meaning}" for v in fb.variables[:3])
+                    collected_formulas.append((fb.label, fb.latex, var_txt or sub.subtopic_title))
 
-            # Collect summary row for fallback Quick Reference Table
             formula_txt = latex_to_readable_text(sub.formulas[0].latex) if sub.formulas else (
                 sub.exam_keywords[0] if sub.exam_keywords else "-"
             )
             key_pt = latex_to_readable_text(sub.core_concepts[0]) if sub.core_concepts else "-"
             synthesized_rows.append([sub.subtopic_title, key_pt[:95], formula_txt[:55]])
 
-            # Render ALL tables in this subtopic cleanly
+            # Worked Numerical / Activity Example Slides (rich chapters)
+            if is_rich_chapter and sub.worked_examples:
+                for we in sub.worked_examples[:2]:
+                    we_slide = prs.slides.add_slide(prs.slide_layouts[6])
+                    _apply_slide_background(we_slide, theme)
+                    _add_header_bar(
+                        we_slide,
+                        f"Solved Example: {sub.subtopic_title}",
+                        "Step-by-Step Board Exam Solution",
+                        theme,
+                        slide_num=slide_num,
+                    )
+                    slide_num += 1
+                    we_bullets = [f"Problem: {we.problem_statement}"]
+                    if we.given_data:
+                        we_bullets.append(f"Given: {', '.join(we.given_data)}")
+                    we_bullets.extend(we.solution_steps[:4])
+                    we_bullets.append(f"Final Answer: {we.final_answer}")
+                    _add_bullets_card(
+                        we_slide,
+                        we_bullets,
+                        theme,
+                        left=0.55,
+                        top=1.35,
+                        width=12.22,
+                        height=5.65,
+                        font_pt=16,
+                    )
+
             for tbl in sub.tables:
                 t_slide = prs.slides.add_slide(prs.slide_layouts[6])
                 _apply_slide_background(t_slide, theme)
@@ -871,7 +910,6 @@ def _render_school_deck(
                 slide_num += 1
                 _add_native_table(t_slide, tbl.headers, tbl.rows, theme)
 
-            # Any 2nd/3rd diagrams on this subtopic get dedicated diagram showcase slides
             for extra_d_path, extra_d_cap in sub_diags[1:]:
                 d_slide = prs.slides.add_slide(prs.slide_layouts[6])
                 _apply_slide_background(d_slide, theme)
@@ -896,7 +934,34 @@ def _render_school_deck(
                 )
 
     if is_rich_chapter:
-        # Unused resolved diagrams across the chapter
+        # Reaction / Formula Bank Slides matching Demo PPT (4 reactions/equations per slide)
+        if collected_formulas:
+            for chunk_start in range(0, len(collected_formulas), 4):
+                f_chunk = collected_formulas[chunk_start : chunk_start + 4]
+                f_slide = prs.slides.add_slide(prs.slide_layouts[6])
+                _apply_slide_background(f_slide, theme)
+                _add_header_bar(
+                    f_slide,
+                    "All Key Equations & Reaction Bank",
+                    "Learn Every Balanced Reaction & Formula cleanly",
+                    theme,
+                    slide_num=slide_num,
+                )
+                slide_num += 1
+                row_h = 1.32
+                for idx_f, (flbl, flatex, fnote) in enumerate(f_chunk):
+                    _add_equation_card(
+                        f_slide,
+                        label=f"{flbl} — {fnote}",
+                        latex=flatex,
+                        eq_dir=eq_dir,
+                        theme=theme,
+                        left=0.55,
+                        top=1.35 + idx_f * (row_h + 0.14),
+                        width=12.22,
+                        height=row_h,
+                    )
+
         slide_num = _render_unused_diagrams_slides(
             prs,
             payload=payload,
@@ -906,7 +971,6 @@ def _render_school_deck(
             start_slide_num=slide_num,
         )
 
-        # Ensure every rich chapter deck includes a clean comparison/summary table if none existed
         has_any_table = any(sub.tables for t in doc.topics for sub in t.subtopics)
         if not has_any_table and synthesized_rows:
             ref_slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -924,6 +988,18 @@ def _render_school_deck(
                 ["Topic", "Exam-Ready Core Point", "Key Formula / Keyword"],
                 synthesized_rows[:7],
                 theme,
+            )
+
+        # Quick Concept-Check Q&A Practice Slides
+        if subtopic_qas:
+            slide_num = _add_qa_slides(
+                prs,
+                qa_pairs=subtopic_qas[:6],
+                header_title="Concept Check Practice (With Exam Answers)",
+                header_badge="NCERT + Board Practice · Try Answering Before Reading the Answer",
+                theme=theme,
+                start_slide_num=slide_num,
+                per_slide=3,
             )
 
     # Mandatory 2-3 Summary / Final Revision Map Slides
@@ -989,7 +1065,7 @@ def _render_school_deck(
         (f"Q{pq.q_no} [{pq.marks}M]", pq.question_text, pq.model_answer)
         for pq in doc.mixed_practice_questions[:9]
     ]
-    _add_qa_slides(
+    slide_num = _add_qa_slides(
         prs,
         qa_pairs=qa_pairs,
         header_title="Mixed Practice Questions (With Exam Answers)",
@@ -999,6 +1075,19 @@ def _render_school_deck(
         per_slide=3,
         force_single_slide=not is_rich_chapter,
     )
+
+    # Quick 30-Second Rapid Recall Quiz (matching Demo PPT Slide 45!)
+    if is_rich_chapter and rapid_quiz_items:
+        _add_qa_slides(
+            prs,
+            qa_pairs=rapid_quiz_items[:4],
+            header_title="Quick Quiz — Can You Answer in 30 Seconds?",
+            header_badge="Rapid Recall · Exam Warm-Up",
+            theme=theme,
+            start_slide_num=slide_num,
+            per_slide=4,
+            force_single_slide=True,
+        )
 
 
 def _render_college_deck(

@@ -8,20 +8,19 @@ from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
 from app.schemas.notes import SchoolNotesDocument
-from app.services.llm.prompts.cbse_and_college import CBSE_BLUEPRINTS
+from app.services.llm.prompts.cbse_and_college import get_paper_blueprint
 
 
 def validate_cbse_paper_blueprint(
     paper: CbseQuestionPaperDocument,
     expected_total_marks: int,
 ) -> list[str]:
-    """Verify CBSE paper counts, section totals, internal choices, and step-marks math."""
+    """Verify CBSE / coaching paper counts, section totals, internal choices, and step-marks math."""
     errors: list[str] = []
-    blueprint_key = f"{expected_total_marks}_marks"
-    if blueprint_key not in CBSE_BLUEPRINTS:
-        return [f"Unsupported blueprint marks: {expected_total_marks}"]
-
-    bp = CBSE_BLUEPRINTS[blueprint_key]
+    try:
+        bp = get_paper_blueprint(expected_total_marks)
+    except ValueError as exc:
+        return [str(exc)]
     if paper.paper_metadata.total_marks != bp["total_marks"]:
         errors.append(
             f"paper_metadata.total_marks={paper.paper_metadata.total_marks} != {bp['total_marks']}"

@@ -457,3 +457,14 @@ def test_all_four_prompt_builders():
         source_text="Snell's law",
     )
     assert "<language>Simple English</language>" in p4
+
+
+def test_custom_marks_blueprints_five_to_hundred():
+    from app.services.llm.prompts.cbse_and_college import get_paper_blueprint
+
+    for m in (5, 10, 15, 20, 25, 30, 40, 50, 70, 80, 100):
+        bp = get_paper_blueprint(m)
+        assert bp["total_marks"] == m
+        assert sum(s["section_total_marks"] for s in bp["sections"]) == m
+        assert sum(s["question_count"] * s["marks_per_question"] for s in bp["sections"]) == m
+        assert all(s["question_count"] >= 1 for s in bp["sections"])

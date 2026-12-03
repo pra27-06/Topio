@@ -24,7 +24,7 @@ class GenerateRequest(StrictBaseModel):
     language: OutputLanguage = OutputLanguage.FORMAL_ENGLISH
     output_kind: OutputKind
     blueprint_id: Optional[str] = None
-    total_marks: Literal[40, 80] = 40
+    total_marks: int = Field(default=40, ge=5, le=100)
     difficulty: Literal["Easy", "Medium", "Board-Level"] = "Board-Level"
     input_pdf_hashes: list[str] = Field(..., min_length=1)
     chapters: list[ChapterInput] = Field(..., min_length=1)
