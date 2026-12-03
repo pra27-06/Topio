@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import logging
 from typing import Any, Optional
 
 from google import genai
@@ -33,13 +35,30 @@ from app.services.llm.prompts.school_notes import (
     build_school_notes_user_prompt,
 )
 
+logger = logging.getLogger(__name__)
+
 _MIN_GEMINI_OUTPUT_TOKENS = 32768
 _THINKING_BUDGET_TOKENS = 1024
 _FALLBACK_GEMINI_MODELS = (
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
     "gemini-flash-latest",
     "gemini-3.5-flash",
+)
+_RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
+_TRANSIENT_ERROR_MARKERS = (
+    "503",
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "429",
+    "resource_exhausted",
+    "rate limit",
+    "timed out",
+    "timeout",
 )
 _ALLOWED_GEMINI_SCHEMA_KEYS = {
     "type",
@@ -162,14 +181,23 @@ def _build_generation_config(
     return types.GenerateContentConfig(**kwargs)
 
 
+def _without_thinking_config(config: types.GenerateContentConfig) -> types.GenerateContentConfig:
+    """Return a copy of `config` without `thinking_config` for fallback models that reject it."""
+    if getattr(config, "thinking_config", None) is None:
+        return config
+    return config.model_copy(update={"thinking_config": None})
+
+
 class GeminiLLMClient:
-    """Async Gemini 2.5 Flash client supporting all 4 Topio v1 pipelines."""
+    """Async Gemini Structured Outputs client supporting all 4 Topio v1 pipelines."""
 
     def __init__(
         self,
         client: Optional[genai.Client] = None,
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
+        retry_backoff_seconds: float = 1.0,
+        request_timeout_seconds: float = 90.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -177,12 +205,51 @@ class GeminiLLMClient:
             max_output_tokens or settings.gemini_max_output_tokens,
             _MIN_GEMINI_OUTPUT_TOKENS,
         )
+        self._retry_backoff_seconds = max(0.0, float(retry_backoff_seconds))
+        self._request_timeout_seconds = max(1.0, float(request_timeout_seconds))
+        self.last_model_used: str = self._model
         if client is not None:
             self._client = client
         else:
             if not settings.gemini_api_key:
                 raise RuntimeError("GEMINI_API_KEY is not configured.")
             self._client = genai.Client(api_key=settings.gemini_api_key)
+
+    async def _invoke_model(
+        self,
+        *,
+        candidate_model: str,
+        contents: str,
+        config: types.GenerateContentConfig,
+    ) -> str:
+        try:
+            response = await asyncio.wait_for(
+                self._client.aio.models.generate_content(
+                    model=candidate_model,
+                    contents=contents,
+                    config=config,
+                ),
+                timeout=self._request_timeout_seconds,
+            )
+        except Exception as exc:
+            msg = str(exc).lower()
+            if "400" in msg and "thinking" in msg and getattr(config, "thinking_config", None) is not None:
+                response = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(
+                        model=candidate_model,
+                        contents=contents,
+                        config=_without_thinking_config(config),
+                    ),
+                    timeout=self._request_timeout_seconds,
+                )
+            else:
+                raise
+
+        text = getattr(response, "text", None)
+        if not text:
+            raise ValueError(f"Gemini model '{candidate_model}' returned an empty response.")
+        self.last_model_used = candidate_model
+        return text
 
     async def _call_gemini(
         self,
@@ -191,29 +258,55 @@ class GeminiLLMClient:
         config: types.GenerateContentConfig,
     ) -> str:
         candidates = list(dict.fromkeys([self._model, *_FALLBACK_GEMINI_MODELS]))
+        transient_candidates: list[str] = []
         last_exc: Exception | None = None
 
         for candidate_model in candidates:
             try:
-                response = await self._client.aio.models.generate_content(
-                    model=candidate_model,
+                return await self._invoke_model(
+                    candidate_model=candidate_model,
                     contents=contents,
                     config=config,
                 )
-                text = getattr(response, "text", None)
-                if text:
-                    self.last_model_used = candidate_model
-                    return text
             except Exception as exc:
                 last_exc = exc
                 msg = str(exc).lower()
-                is_transient_or_retired = any(
-                    tok in msg
-                    for tok in ("404", "not_found", "503", "unavailable", "no longer available", "overloaded")
+                is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
+                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or any(
+                    tok in msg for tok in _TRANSIENT_ERROR_MARKERS
                 )
-                if not is_transient_or_retired:
-                    raise
-                continue
+                if is_retired:
+                    logger.info("Skipping unavailable/retired Gemini model '%s': %s", candidate_model, exc)
+                    continue
+                if is_transient:
+                    logger.warning(
+                        "Transient Gemini error on '%s', trying next fallback: %s",
+                        candidate_model,
+                        exc,
+                    )
+                    transient_candidates.append(candidate_model)
+                    continue
+                raise
+
+        # One short backoff retry pass on the top transient candidates when all models spiked at once.
+        if transient_candidates:
+            if self._retry_backoff_seconds > 0:
+                await asyncio.sleep(self._retry_backoff_seconds)
+            for candidate_model in transient_candidates[:3]:
+                try:
+                    return await self._invoke_model(
+                        candidate_model=candidate_model,
+                        contents=contents,
+                        config=config,
+                    )
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or any(
+                        tok in msg for tok in _TRANSIENT_ERROR_MARKERS
+                    )
+                    if not is_transient:
+                        raise
 
         if last_exc is not None:
             raise last_exc

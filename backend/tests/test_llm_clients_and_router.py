@@ -176,15 +176,17 @@ class _FakeOpenAIClient:
 
 
 class _FakeGeminiClient:
-    def __init__(self, payloads: list[str]) -> None:
+    def __init__(self, payloads: list[str | Exception]) -> None:
         self._payloads = list(payloads)
         self.calls: list[dict] = []
         self.aio = SimpleNamespace(models=SimpleNamespace(generate_content=self._generate))
 
     async def _generate(self, **kwargs):
         self.calls.append(kwargs)
-        text = self._payloads.pop(0)
-        return SimpleNamespace(text=text)
+        item = self._payloads.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return SimpleNamespace(text=item)
 
 
 @pytest.mark.asyncio
@@ -638,3 +640,105 @@ async def test_gemini_stringified_marks_coerce_back_to_int():
     )
     assert doc.topics[0].subtopics[0].subtopic_questions[0].marks == 1
     assert [q.marks for q in doc.mixed_practice_questions] == [2, 3, 4, 5]
+
+
+@pytest.mark.asyncio
+async def test_gemini_fallback_skips_503_404_429_and_succeeds():
+    fake_gem = _FakeGeminiClient(
+        [
+            RuntimeError("503 UNAVAILABLE: high demand"),
+            RuntimeError("404 NOT_FOUND: no longer available"),
+            RuntimeError("429 RESOURCE_EXHAUSTED: rate limit"),
+            _sample_school_notes_json(),
+        ]
+    )
+    client = GeminiLLMClient(
+        client=fake_gem,
+        model="gemini-3.5-flash-lite",
+        retry_backoff_seconds=0.0,
+    )
+    doc = await client.generate_school_notes(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Mirror formula",
+    )
+    assert doc.doc_type == "school_notes"
+    assert [call["model"] for call in fake_gem.calls] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3-flash-preview",
+    ]
+    assert client.last_model_used == "gemini-3-flash-preview"
+
+
+@pytest.mark.asyncio
+async def test_gemini_strips_thinking_config_on_400_and_retries_same_model():
+    fake_gem = _FakeGeminiClient(
+        [
+            RuntimeError("400 INVALID_ARGUMENT: thinking_config is not supported on this model"),
+            _sample_school_notes_json(),
+        ]
+    )
+    client = GeminiLLMClient(
+        client=fake_gem,
+        model="gemini-3.5-flash-lite",
+        retry_backoff_seconds=0.0,
+    )
+    doc = await client.generate_school_notes(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Mirror formula",
+    )
+    assert doc.doc_type == "school_notes"
+    assert len(fake_gem.calls) == 2
+    assert fake_gem.calls[0]["model"] == "gemini-3.5-flash-lite"
+    assert fake_gem.calls[1]["model"] == "gemini-3.5-flash-lite"
+    assert fake_gem.calls[1]["config"].thinking_config is None
+
+
+def test_generate_endpoint_returns_clean_503_on_upstream_demand_spike():
+    from fastapi.testclient import TestClient
+    from app.api.v1.generate import get_cache_service, get_llm_router, get_quota_service
+    from app.main import app
+    from app.services.cache_and_quota.quota_service import QuotaStatus
+
+    class _NoCache:
+        def get_by_hash(self, request_hash: str):
+            return None
+
+    class _AllowQuota:
+        def consume_credit(self, user_id: str, *, is_dev_bypass: bool = False):
+            return QuotaStatus(allowed=True, remaining=2, daily_limit=3)
+
+    class _OverloadedRouter:
+        async def generate(self, req):
+            raise RuntimeError("ServerError: 503 UNAVAILABLE. high demand")
+
+    app.dependency_overrides[get_cache_service] = lambda: _NoCache()
+    app.dependency_overrides[get_quota_service] = lambda: _AllowQuota()
+    app.dependency_overrides[get_llm_router] = lambda: _OverloadedRouter()
+    try:
+        with TestClient(app) as client:
+            resp = client.post(
+                "/v1/generate",
+                json={
+                    "mode": "school_cbse",
+                    "output_kind": "school_notes",
+                    "class_level": 10,
+                    "subject": "Science",
+                    "language": "Hinglish",
+                    "input_pdf_hashes": ["hash_life_processes"],
+                    "chapters": [{"name": "Life Processes", "content": "Nutrition in plants and animals"}],
+                    "ingestion_diagrams": [],
+                },
+            )
+        assert resp.status_code == 503, resp.text
+        assert "503 UNAVAILABLE" in resp.json()["detail"]
+        assert "automatic fallback models" in resp.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_cache_service, None)
+        app.dependency_overrides.pop(get_quota_service, None)
+        app.dependency_overrides.pop(get_llm_router, None)

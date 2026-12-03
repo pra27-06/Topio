@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 from typing import Type
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.hashing import compute_request_hash
@@ -185,11 +188,30 @@ async def generate_study_material(
     try:
         generated_doc, model_used = await llm_router.generate(router_req)
     except LLMGenerationError as exc:
+        logger.warning("LLM validation error for %s: %s", req.output_kind.value, exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail={"message": str(exc), "validation_errors": exc.errors},
         ) from exc
     except Exception as exc:
+        logger.exception("LLM provider failure during %s generation", req.output_kind.value)
+        msg_lower = str(exc).lower()
+        if any(tok in msg_lower for tok in ("503", "unavailable", "overloaded", "high demand")):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Gemini models are temporarily experiencing high demand (503 UNAVAILABLE) "
+                    "even after trying automatic fallback models. Please wait a few seconds and click Generate again."
+                ),
+            ) from exc
+        if any(tok in msg_lower for tok in ("429", "resource_exhausted", "rate limit", "quota")):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    "AI provider rate/quota limit reached (429). Please wait ~30 seconds and retry, "
+                    "or add an OPENAI_API_KEY in backend/.env."
+                ),
+            ) from exc
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"LLM provider error: {type(exc).__name__}: {exc}",
