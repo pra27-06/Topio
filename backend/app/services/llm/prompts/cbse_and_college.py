@@ -595,11 +595,12 @@ Your output JSON directly feeds two automated pipelines:
   - Each mathematical manipulation MUST be its own discrete step in `derivations[].steps` naming the exact `operation_applied` and `identity_or_theorem_used`.
   - For `solved_numericals`, list `given_data` with SI units, symbolic formula first, numeric substitution, intermediate calculations, boxed final answer with units, and a `unit_and_sanity_check`. Double-check all arithmetic.
 
-6. MANDATORY PPT SLIDE PACING (STRICTLY ENFORCED PER SUB-TOPIC):
+6. MANDATORY PPT SLIDE PACING & EXAM-READY SIMPLE ENGLISH:
   - Inside every topic/sub-topic's `ppt_slides` array:
-    - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Zero-to-Hero Intuition & Textbook Definition; Slide 2: Core Working / Diagram / Key Formula or Derivation Steps; Slide 3: Applications / Comparison / Exam Scoring Key Points).
+    - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Core Definition & Exam Takeaways; Slide 2: Mechanism / Key Equations & Diagram; Slide 3: Applications / Comparison Table / Common Mistakes).
     - If `scope_size == "small"`: generate **1 to 2 slides**.
-  - Keep slide text crisp and overflow-safe for `python-pptx`: max **5 bullets per slide**, each bullet **<= 15 words**. Put display equations in `featured_equation_latex` so the math-image renderer converts them into sharp equation PNGs.
+  - Even if `language_mode == "Hinglish"`, ALWAYS write `ppt_slides[].bullets` in **Simple English complete exam-ready sentences** (max **5 bullets per slide**, crisp, direct points that students can remember easily and write directly in university exams). Avoid Hinglish stories inside `ppt_slides[].bullets` (keep Hinglish intuition in `zero_to_hero_intuition`).
+  - Include `comparison_tables` and `diagram` objects wherever concepts compare methods, architectures, or circuits so the PPTX includes rich tables and diagrams. Put display equations in `featured_equation_latex`.
 
 7. DIAGRAMS (`pdf_diagram_id` vs. `web_search_query`):
   - Wherever a circuit, block diagram, graph, flowchart, free-body diagram, or architecture diagram helps the student understand or score marks in an exam, return a `diagram` object.

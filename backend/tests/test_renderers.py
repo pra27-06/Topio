@@ -417,6 +417,210 @@ def test_pptx_renderer_school_and_college_pacing_and_exports_route(tmp_path: Pat
     assert any(shape.has_table for shape in prs_college.slides[1].shapes)
 
 
+def test_rich_demo_style_pptx_and_equation_sanitizer(tmp_path: Path):
+    from app.services.renderers.equation_renderer import latex_to_readable_text, render_equation_png
+
+    # 1. Verify escaped control tabs & xrightarrow never leak broken macros or [A] glyphs
+    raw_broken = "Carbon\text{ }dioxide + Water \\xrightarrow[Chlorophyll]{Sunlight} Glucose + $O_2$"
+    clean = latex_to_readable_text(raw_broken)
+    assert "ext{" not in clean
+    assert "\\mathrm" not in clean
+    assert "O₂" in clean
+    eq_png = render_equation_png(
+        r"6\text{CO}_2 + 12\text{H}_2\text{O} \xrightarrow{\text{Sunlight}} \text{C}_6\text{H}_{12}\text{O}_6 + 6\text{O}_2",
+        tmp_path / "eq",
+    )
+    assert eq_png is not None and eq_png.exists()
+
+    # 2. Rich multi-topic Hinglish notes -> Simple English exam-ready PPTX with checklist, tables & all diagrams
+    d1 = _create_dummy_png(tmp_path / "d1.png", color=(22, 163, 74))
+    d2 = _create_dummy_png(tmp_path / "d2.png", color=(37, 99, 235))
+    d3 = _create_dummy_png(tmp_path / "d3.png", color=(217, 119, 6))
+    assets = [
+        DiagramAsset(
+            diagram_id=f"diag_0_{i}",
+            source_type=DiagramSourceType.PDF_CROP,
+            source_pdf_index=0,
+            page_number=i + 1,
+            bbox=[0.0, 0.0, 100.0, 100.0],
+            storage_path=str(p),
+            width_px=320,
+            height_px=200,
+            ocr_caption=f"Figure {i + 1}",
+        )
+        for i, p in enumerate([d1, d2, d3])
+    ]
+    rich_doc = SchoolNotesDocument.model_validate(
+        {
+            "doc_type": "school_notes",
+            "class_level": 10,
+            "subject": "Science",
+            "language": "Hinglish",
+            "chapter_title": "Acids, Bases and Salts",
+            "learning_objectives": [
+                "Distinguish acids and bases using indicators cleanly.",
+                "Write balanced neutralization and salt preparation reactions.",
+            ],
+            "topics": [
+                {
+                    "topic_title": "Indicators & Neutralisation",
+                    "zero_to_hero_intro": "Nimbu khatta hota hai kyunki usmein acid hota hai aur soap basic hota hai.",
+                    "subtopics": [
+                        {
+                            "subtopic_title": "Acid-Base Indicators",
+                            "slide_hint_title": "Indicators: Acid vs Base",
+                            "beginner_explanation": "Ghar mein haldi aur litmus se hum asani se acid aur base check kar sakte hain.",
+                            "core_concepts": [
+                                "Acids turn blue litmus paper red and release H+ ions in water.",
+                                "Bases turn red litmus paper blue and release OH- ions in water.",
+                            ],
+                            "exam_keywords": ["Litmus", "Phenolphthalein"],
+                            "callouts": [
+                                {
+                                    "callout_type": "warning",
+                                    "title": "Common Mistake",
+                                    "body": "Do not state that dry HCl gas changes dry blue litmus paper.",
+                                }
+                            ],
+                            "formulas": [
+                                {
+                                    "label": "Neutralisation",
+                                    "latex": r"\text{NaOH} + \text{HCl} \rightarrow \text{NaCl} + \text{H}_2\text{O}",
+                                    "variables": [],
+                                }
+                            ],
+                            "worked_examples": [],
+                            "tables": [
+                                {
+                                    "caption": "Colour Changes of Indicators",
+                                    "headers": ["Indicator", "In Acid", "In Base"],
+                                    "rows": [
+                                        ["Litmus", "Red", "Blue"],
+                                        ["Phenolphthalein", "Colourless", "Pink"],
+                                    ],
+                                }
+                            ],
+                            "diagrams": [
+                                {"pdf_diagram_id": "diag_0_0", "web_search_query": None, "caption": "Hydrogen pop test"},
+                                {"pdf_diagram_id": "diag_0_1", "web_search_query": None, "caption": "Lime water CO2 test"},
+                            ],
+                            "flowcharts": [],
+                            "subtopic_questions": [
+                                {
+                                    "question_text": "What colour does phenolphthalein show in basic solution?",
+                                    "marks": 1,
+                                    "answer_text": "Phenolphthalein turns pink in a basic solution.",
+                                }
+                            ],
+                        },
+                        {
+                            "subtopic_title": "pH Scale & Everyday Life",
+                            "slide_hint_title": "The pH Scale (0 to 14)",
+                            "beginner_explanation": "pH ek scale hai jo batata hai solution kitna acidic ya basic hai.",
+                            "core_concepts": [
+                                "Acidic solutions have pH below 7; neutral is 7; basic is above 7.",
+                                "Tooth decay starts when mouth pH falls below 5.5.",
+                            ],
+                            "exam_keywords": ["pH < 7", "Acid rain"],
+                            "callouts": [],
+                            "formulas": [],
+                            "worked_examples": [],
+                            "tables": [],
+                            "diagrams": [],
+                            "flowcharts": [],
+                            "subtopic_questions": [
+                                {
+                                    "question_text": "Below what pH value is rainwater termed acid rain?",
+                                    "marks": 1,
+                                    "answer_text": "Rainwater with pH below 5.6 is called acid rain.",
+                                }
+                            ],
+                        },
+                    ],
+                }
+            ],
+            "summary_slides": [
+                {
+                    "slide_title": "Summary Part 1: Indicators & Acids",
+                    "bullet_points": ["Acids release H+ ions in water", "Bases release OH- ions"],
+                    "must_remember_formula_latex": r"\text{H}^+ + \text{OH}^- \rightarrow \text{H}_2\text{O}",
+                },
+                {
+                    "slide_title": "Summary Part 2: pH & Salts",
+                    "bullet_points": ["Acid + Base -> Salt + Water", "Neutral pH is 7"],
+                    "must_remember_formula_latex": None,
+                },
+            ],
+            "mixed_practice_questions": [
+                {
+                    "q_no": 1,
+                    "marks": 2,
+                    "question_text": "Define alkali with one example.",
+                    "model_answer": "A base that dissolves in water is called an alkali, e.g., NaOH.",
+                    "marking_points": ["Water-soluble base", "NaOH"],
+                },
+                {
+                    "q_no": 2,
+                    "marks": 3,
+                    "question_text": "Why does dry HCl gas not change dry blue litmus?",
+                    "model_answer": "Without water, HCl does not ionise to produce H+ / H3O+ ions.",
+                    "marking_points": ["No water", "No H3O+ ions"],
+                },
+                {
+                    "q_no": 3,
+                    "marks": 4,
+                    "question_text": "Explain how antacids relieve indigestion.",
+                    "model_answer": "Mild bases like Mg(OH)2 neutralise excess stomach HCl acid.",
+                    "marking_points": ["Excess HCl", "Neutralisation"],
+                },
+                {
+                    "q_no": 4,
+                    "marks": 5,
+                    "question_text": "Describe the reaction of zinc granules with dilute H2SO4.",
+                    "model_answer": "Zn + H2SO4 -> ZnSO4 + H2; hydrogen gas burns with a pop sound.",
+                    "marking_points": ["Balanced equation", "Pop test"],
+                },
+            ],
+        }
+    )
+    payload = TopioRenderPayload(
+        meta=GenerationMeta(
+            mode=GenerationMode.SCHOOL_CBSE,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language=OutputLanguage.HINGLISH,
+            output_kind=OutputKind.SCHOOL_NOTES,
+            model_used=LLMModelName.GEMINI_3_5_FLASH_LITE,
+            title=rich_doc.chapter_title,
+            source_chapters=["Acids, Bases and Salts"],
+        ),
+        theme=ClassBand.CLASSES_9_12,
+        branding=BrandingConfig(enabled=False),
+        diagrams=assets,
+        document=rich_doc,
+    )
+    out_pptx = render_pptx(
+        payload,
+        tmp_path / "rich_pptx",
+        diagram_file_map={f"diag_0_{i}": p for i, p in enumerate([d1, d2, d3])},
+    )
+    prs = Presentation(str(out_pptx))
+    all_text = "\n".join(
+        sh.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame
+    )
+    assert "Your Chapter Checklist" in all_text
+    assert "How to Score Full Marks in Exams" in all_text
+    assert "Common Mistakes That Lose Marks" in all_text
+    assert "Answer:" in all_text
+    # Hinglish conversational story must NOT pollute the Simple English exam PPT
+    assert "Ghar mein haldi aur litmus" not in all_text
+    # Table slide + 3 diagram pictures (unused diag_0_2 also shown!)
+    assert any(sh.has_table for sl in prs.slides for sh in sl.shapes)
+    picture_count = sum(1 for sl in prs.slides for sh in sl.shapes if sh.shape_type == 13)
+    assert picture_count >= 3
+
+
 @pytest.mark.asyncio
 async def test_export_service_and_download_routes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     sheet_doc = CheatSheetDocument.model_validate_json(_sample_cheat_sheet_json())

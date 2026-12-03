@@ -1,11 +1,12 @@
 """python-pptx 16:9 Editable Slide Rendering Engine for School & College Notes.
 
-Enforces:
-- Zero-overlap geometry (left bullet column + right aspect-ratio diagram column + bottom formula PNG)
-- Native PowerPoint tables via `slide.shapes.add_table()`
-- School pacing: Title -> Sub-topic slides -> 2-3 Summary slides -> Mixed Practice Questions (2/3/4/5M)
-- College pacing: Title -> Syllabus Check-Sheet -> Sub-topic slides (3 per normal, 1-2 per small)
-  -> Possible University Exam Questions (5-7M)
+Produces high-readability, Simple English exam-ready study decks styled for
+fast student revision:
+- Big, clear fonts (15-17pt body, 24-26pt headers, 13-14pt tables)
+- Rounded content cards with `✓` exam-ready points and clean Unicode formulas
+- Maximum diagram & native editable table coverage without text overlap
+- Chapter Checklist, How to Score Full Marks, Worked Q&A cards, Common Mistakes,
+  Summary / Final Revision Map, and Practice Q&A slides.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from typing import Optional
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
@@ -23,16 +25,29 @@ from app.schemas.college_notes import CollegeNotesDocument, ComparisonTable
 from app.schemas.common import DiagramAsset, DiagramReference, TableBlock
 from app.schemas.envelope import TopioRenderPayload
 from app.schemas.notes import SchoolNotesDocument
-from app.services.renderers.equation_renderer import render_equation_png
+from app.services.renderers.equation_renderer import latex_to_readable_text, render_equation_png
 from app.services.themes.registry import ThemeTokens, get_theme
 
 _SLIDE_W = Inches(13.333)
 _SLIDE_H = Inches(7.5)
 
+_COMPLEX_MATH_TOKENS = ("\\frac", "\\int", "\\sum", "\\sqrt", "\\begin", "\\partial", "\\lim")
+
 
 def _rgb(hex_color: str) -> RGBColor:
     cleaned = hex_color.lstrip("#")
     return RGBColor(int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16))
+
+
+def _blend_light(hex_color: str, factor: float = 0.88) -> RGBColor:
+    cleaned = hex_color.lstrip("#")
+    r = int(cleaned[0:2], 16)
+    g = int(cleaned[2:4], 16)
+    b = int(cleaned[4:6], 16)
+    nr = round(r + (255 - r) * factor)
+    ng = round(g + (255 - g) * factor)
+    nb = round(b + (255 - b) * factor)
+    return RGBColor(nr, ng, nb)
 
 
 def _apply_slide_background(slide, theme: ThemeTokens) -> None:
@@ -41,35 +56,83 @@ def _apply_slide_background(slide, theme: ThemeTokens) -> None:
     fill.fore_color.rgb = _rgb(theme.pptx_bg)
 
 
-def _add_header_bar(slide, title_text: str, subtitle_badge: str, theme: ThemeTokens) -> None:
-    badge_box = slide.shapes.add_textbox(Inches(0.6), Inches(0.25), Inches(12.1), Inches(0.32))
+def _add_card_shape(
+    slide,
+    *,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    fill_rgb: RGBColor,
+    border_rgb: RGBColor,
+    radius_shape: int = MSO_SHAPE.ROUNDED_RECTANGLE,
+):
+    shape = slide.shapes.add_shape(
+        radius_shape, Inches(left), Inches(top), Inches(width), Inches(height)
+    )
+    shape.fill.solid()
+    shape.fill.fore_color.rgb = fill_rgb
+    shape.line.color.rgb = border_rgb
+    shape.line.width = Pt(1.0)
+    try:
+        shape.adjustments[0] = 0.03
+    except Exception:
+        pass
+    return shape
+
+
+def _add_header_bar(
+    slide,
+    title_text: str,
+    subtitle_badge: str,
+    theme: ThemeTokens,
+    slide_num: Optional[int] = None,
+) -> None:
+    badge_box = slide.shapes.add_textbox(Inches(0.55), Inches(0.22), Inches(10.8), Inches(0.32))
     tf_b = badge_box.text_frame
     tf_b.word_wrap = True
     p_b = tf_b.paragraphs[0]
     r_b = p_b.add_run()
-    r_b.text = subtitle_badge.upper()
-    r_b.font.size = Pt(10)
+    r_b.text = latex_to_readable_text(subtitle_badge).upper()
+    r_b.font.size = Pt(11)
     r_b.font.bold = True
     r_b.font.color.rgb = _rgb(theme.pptx_secondary)
 
-    title_box = slide.shapes.add_textbox(Inches(0.6), Inches(0.55), Inches(12.1), Inches(0.62))
+    if slide_num is not None:
+        num_pill = _add_card_shape(
+            slide,
+            left=12.15,
+            top=0.22,
+            width=0.62,
+            height=0.38,
+            fill_rgb=_blend_light(theme.pptx_accent, 0.82),
+            border_rgb=_rgb(theme.pptx_accent),
+        )
+        p_n = num_pill.text_frame.paragraphs[0]
+        p_n.alignment = PP_ALIGN.CENTER
+        r_n = p_n.add_run()
+        r_n.text = f"{slide_num:02d}"
+        r_n.font.size = Pt(12)
+        r_n.font.bold = True
+        r_n.font.color.rgb = _rgb(theme.pptx_accent)
+
+    title_box = slide.shapes.add_textbox(Inches(0.55), Inches(0.52), Inches(11.4), Inches(0.62))
     tf_t = title_box.text_frame
     tf_t.word_wrap = True
     p_t = tf_t.paragraphs[0]
     r_t = p_t.add_run()
-    r_t.text = title_text[:95]
-    r_t.font.size = Pt(theme.pptx_title_font_pt)
+    r_t.text = latex_to_readable_text(title_text)
+    r_t.font.size = Pt(max(24, theme.pptx_title_font_pt))
     r_t.font.bold = True
     r_t.font.color.rgb = _rgb(theme.pptx_text)
 
-    # Subtle accent rule below header
-    line = slide.shapes.add_shape(1, Inches(0.6), Inches(1.18), Inches(12.1), Inches(0.03))
+    line = slide.shapes.add_shape(1, Inches(0.55), Inches(1.16), Inches(12.22), Inches(0.035))
     line.fill.solid()
     line.fill.fore_color.rgb = _rgb(theme.pptx_accent)
     line.line.fill.background()
 
 
-def _add_bullets_box(
+def _add_bullets_card(
     slide,
     bullets: list[str],
     theme: ThemeTokens,
@@ -79,17 +142,129 @@ def _add_bullets_box(
     width: float,
     height: float,
     font_pt: Optional[int] = None,
+    prefix: str = "✓  ",
+    card_title: Optional[str] = None,
 ) -> None:
-    box = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    _add_card_shape(
+        slide,
+        left=left,
+        top=top,
+        width=width,
+        height=height,
+        fill_rgb=_rgb(theme.pptx_card_bg),
+        border_rgb=_rgb(theme.pptx_border),
+    )
+
+    inner_top = top + 0.14
+    if card_title:
+        hdr = slide.shapes.add_textbox(
+            Inches(left + 0.2), Inches(inner_top), Inches(width - 0.4), Inches(0.35)
+        )
+        p_h = hdr.text_frame.paragraphs[0]
+        r_h = p_h.add_run()
+        r_h.text = latex_to_readable_text(card_title).upper()
+        r_h.font.size = Pt(12)
+        r_h.font.bold = True
+        r_h.font.color.rgb = _rgb(theme.pptx_accent)
+        inner_top += 0.38
+
+    box = slide.shapes.add_textbox(
+        Inches(left + 0.18),
+        Inches(inner_top),
+        Inches(width - 0.36),
+        Inches(max(0.5, height - (inner_top - top) - 0.12)),
+    )
     tf = box.text_frame
     tf.word_wrap = True
-    for idx, text in enumerate(bullets[:6]):
+    base_pt = font_pt or max(16, theme.pptx_body_font_pt)
+    if len(bullets) >= 6:
+        base_pt = min(base_pt, 15)
+
+    for idx, raw_text in enumerate(bullets[:8]):
+        clean = latex_to_readable_text(raw_text)
+        if not clean:
+            continue
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
-        p.space_after = Pt(8)
-        run = p.add_run()
-        run.text = f"• {text}"
-        run.font.size = Pt(font_pt or theme.pptx_body_font_pt)
-        run.font.color.rgb = _rgb(theme.pptx_text)
+        p.space_after = Pt(8 if len(bullets) <= 5 else 5)
+        if clean.startswith(("✓", "☐", "•", "Q", "Ans:")):
+            run = p.add_run()
+            run.text = clean
+            run.font.size = Pt(base_pt)
+            run.font.color.rgb = _rgb(theme.pptx_text)
+        else:
+            r_pre = p.add_run()
+            r_pre.text = prefix
+            r_pre.font.size = Pt(base_pt)
+            r_pre.font.bold = True
+            r_pre.font.color.rgb = _rgb(theme.pptx_secondary)
+
+            run = p.add_run()
+            run.text = clean
+            run.font.size = Pt(base_pt)
+            run.font.color.rgb = _rgb(theme.pptx_text)
+
+
+def _add_equation_card(
+    slide,
+    *,
+    label: str,
+    latex: str,
+    eq_dir: Path,
+    theme: ThemeTokens,
+    left: float,
+    top: float,
+    width: float,
+    height: float = 1.28,
+) -> None:
+    _add_card_shape(
+        slide,
+        left=left,
+        top=top,
+        width=width,
+        height=height,
+        fill_rgb=_blend_light(theme.pptx_accent, 0.90)
+        if not theme.pptx_is_dark
+        else _rgb(theme.pptx_card_bg),
+        border_rgb=_rgb(theme.pptx_accent),
+    )
+
+    lbl_box = slide.shapes.add_textbox(Inches(left + 0.18), Inches(top + 0.08), Inches(width - 0.36), Inches(0.28))
+    p_l = lbl_box.text_frame.paragraphs[0]
+    r_l = p_l.add_run()
+    r_l.text = latex_to_readable_text(label or "Key Equation / Reaction").upper()
+    r_l.font.size = Pt(11)
+    r_l.font.bold = True
+    r_l.font.color.rgb = _rgb(theme.pptx_accent)
+
+    use_png = any(tok in (latex or "") for tok in _COMPLEX_MATH_TOKENS)
+    if use_png:
+        eq_png = render_equation_png(latex, eq_dir, text_color=theme.pptx_text)
+        if eq_png:
+            _add_picture_fitted(
+                slide,
+                eq_png,
+                box_left=left + 0.18,
+                box_top=top + 0.36,
+                box_width=width - 0.36,
+                box_height=max(0.5, height - 0.44),
+            )
+            return
+
+    eq_box = slide.shapes.add_textbox(
+        Inches(left + 0.18),
+        Inches(top + 0.38),
+        Inches(width - 0.36),
+        Inches(max(0.5, height - 0.46)),
+    )
+    tf_e = eq_box.text_frame
+    tf_e.word_wrap = True
+    p_e = tf_e.paragraphs[0]
+    p_e.alignment = PP_ALIGN.CENTER
+    r_e = p_e.add_run()
+    r_e.text = latex_to_readable_text(latex)
+    r_e.font.size = Pt(17 if len(latex) < 65 else 15)
+    r_e.font.bold = True
+    r_e.font.color.rgb = _rgb(theme.pptx_text)
 
 
 def _add_picture_fitted(
@@ -102,6 +277,7 @@ def _add_picture_fitted(
     box_height: float,
     caption: Optional[str] = None,
     theme: Optional[ThemeTokens] = None,
+    with_card: bool = False,
 ) -> None:
     if not image_path.exists():
         return
@@ -110,12 +286,29 @@ def _add_picture_fitted(
     if img_w <= 0 or img_h <= 0:
         return
 
-    avail_h = box_height - (0.38 if caption else 0.0)
-    scale = min(box_width / img_w, avail_h / img_h)
+    if with_card and theme:
+        _add_card_shape(
+            slide,
+            left=box_left,
+            top=box_top,
+            width=box_width,
+            height=box_height,
+            fill_rgb=RGBColor(255, 255, 255),
+            border_rgb=_rgb(theme.pptx_border),
+        )
+        pad = 0.12
+    else:
+        pad = 0.0
+
+    inner_w = max(0.5, box_width - pad * 2)
+    inner_top = box_top + pad
+    avail_h = max(0.5, box_height - pad * 2 - (0.48 if caption else 0.0))
+
+    scale = min(inner_w / img_w, avail_h / img_h)
     draw_w = img_w * scale
     draw_h = img_h * scale
-    offset_x = box_left + (box_width - draw_w) / 2.0
-    offset_y = box_top + (avail_h - draw_h) / 2.0
+    offset_x = box_left + pad + (inner_w - draw_w) / 2.0
+    offset_y = inner_top + (avail_h - draw_h) / 2.0
 
     slide.shapes.add_picture(
         str(image_path),
@@ -127,17 +320,20 @@ def _add_picture_fitted(
 
     if caption and theme:
         cap_box = slide.shapes.add_textbox(
-            Inches(box_left), Inches(box_top + avail_h + 0.05), Inches(box_width), Inches(0.32)
+            Inches(box_left + 0.1),
+            Inches(inner_top + avail_h + 0.04),
+            Inches(box_width - 0.2),
+            Inches(0.42),
         )
         tf = cap_box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
         p.alignment = PP_ALIGN.CENTER
         r = p.add_run()
-        r.text = caption[:110]
-        r.font.size = Pt(10)
-        r.font.italic = True
-        r.font.color.rgb = _rgb(theme.pptx_muted_text)
+        r.text = latex_to_readable_text(caption)
+        r.font.size = Pt(12)
+        r.font.bold = True
+        r.font.color.rgb = _rgb(theme.pptx_muted_text) if not theme.pptx_is_dark else RGBColor(51, 65, 85)
 
 
 def _add_native_table(
@@ -146,21 +342,22 @@ def _add_native_table(
     rows: list[list[str]],
     theme: ThemeTokens,
     *,
-    left: float = 0.6,
+    left: float = 0.55,
     top: float = 1.4,
-    width: float = 12.1,
-    height: float = 4.9,
+    width: float = 12.22,
+    height: float = 5.4,
 ) -> None:
     if not headers or not rows:
         return
     num_rows = min(len(rows), 8) + 1
     num_cols = len(headers)
-    row_h = min(height / num_rows, 0.72)
+    row_h = min(height / num_rows, 0.78)
 
     table_shape = slide.shapes.add_table(
         num_rows, num_cols, Inches(left), Inches(top), Inches(width), Inches(row_h * num_rows)
     )
     table = table_shape.table
+    alt_bg = _blend_light(theme.pptx_accent, 0.93) if not theme.pptx_is_dark else _rgb(theme.pptx_bg)
 
     for col_idx, h in enumerate(headers):
         cell = table.cell(0, col_idx)
@@ -168,20 +365,22 @@ def _add_native_table(
         cell.fill.fore_color.rgb = _rgb(theme.pptx_accent)
         p = cell.text_frame.paragraphs[0]
         r = p.add_run()
-        r.text = str(h)
+        r.text = latex_to_readable_text(str(h))
         r.font.bold = True
-        r.font.size = Pt(12)
+        r.font.size = Pt(14)
         r.font.color.rgb = RGBColor(255, 255, 255)
 
-    for r_idx, row_vals in enumerate(rows[:7], start=1):
+    for r_idx, row_vals in enumerate(rows[:8], start=1):
+        row_bg = _rgb(theme.pptx_card_bg) if r_idx % 2 == 1 else alt_bg
         for col_idx in range(num_cols):
             cell = table.cell(r_idx, col_idx)
             cell.fill.solid()
-            cell.fill.fore_color.rgb = _rgb(theme.pptx_card_bg)
+            cell.fill.fore_color.rgb = row_bg
             p = cell.text_frame.paragraphs[0]
             r = p.add_run()
-            r.text = str(row_vals[col_idx]) if col_idx < len(row_vals) else ""
-            r.font.size = Pt(11)
+            r.text = latex_to_readable_text(str(row_vals[col_idx])) if col_idx < len(row_vals) else ""
+            r.font.size = Pt(13)
+            r.font.bold = col_idx == 0
             r.font.color.rgb = _rgb(theme.pptx_text)
 
 
@@ -189,19 +388,35 @@ def _resolve_diagram_file(
     ref: DiagramReference | None,
     diagrams: list[DiagramAsset],
     diagram_file_map: dict[str, Path] | None,
-) -> Path | None:
+) -> tuple[Path | None, str | None]:
     if ref is None:
-        return None
+        return None, None
     asset: DiagramAsset | None = None
     for d in diagrams:
         if ref.pdf_diagram_id and d.diagram_id == ref.pdf_diagram_id:
             asset = d
             break
-        if ref.web_search_query and d.search_query and d.search_query.strip().lower() == ref.web_search_query.strip().lower():
+        if (
+            ref.web_search_query
+            and d.search_query
+            and d.search_query.strip().lower() == ref.web_search_query.strip().lower()
+        ):
             asset = d
             break
     if asset is None:
-        return None
+        return None, None
+    if diagram_file_map and asset.diagram_id in diagram_file_map:
+        p = diagram_file_map[asset.diagram_id]
+        if p.exists():
+            return p, asset.diagram_id
+    p = Path(asset.storage_path)
+    return (p, asset.diagram_id) if p.exists() else (None, None)
+
+
+def _resolve_asset_path(
+    asset: DiagramAsset,
+    diagram_file_map: dict[str, Path] | None,
+) -> Path | None:
     if diagram_file_map and asset.diagram_id in diagram_file_map:
         p = diagram_file_map[asset.diagram_id]
         if p.exists():
@@ -214,6 +429,7 @@ def _add_title_slide(
     prs: Presentation,
     title: str,
     subtitle: str,
+    tags: list[str],
     payload: TopioRenderPayload,
     theme: ThemeTokens,
     logo_file_path: Path | None,
@@ -221,38 +437,216 @@ def _add_title_slide(
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _apply_slide_background(slide, theme)
 
+    # Left vertical accent banner
+    bar = slide.shapes.add_shape(1, Inches(0), Inches(0), Inches(0.28), _SLIDE_H)
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = _rgb(theme.pptx_accent)
+    bar.line.fill.background()
+
     if payload.branding.enabled and logo_file_path and logo_file_path.exists():
         _add_picture_fitted(
-            slide, logo_file_path, box_left=0.7, box_top=0.5, box_width=2.0, box_height=1.0
+            slide, logo_file_path, box_left=0.75, box_top=0.55, box_width=2.1, box_height=1.0
         )
 
     if payload.branding.enabled and payload.branding.institute_name:
-        inst_box = slide.shapes.add_textbox(Inches(0.7), Inches(1.7), Inches(11.8), Inches(0.45))
+        inst_box = slide.shapes.add_textbox(Inches(0.75), Inches(1.65), Inches(11.6), Inches(0.45))
         p = inst_box.text_frame.paragraphs[0]
         r = p.add_run()
-        r.text = payload.branding.institute_name
-        r.font.size = Pt(16)
+        r.text = payload.branding.institute_name.upper()
+        r.font.size = Pt(15)
         r.font.bold = True
         r.font.color.rgb = _rgb(theme.pptx_secondary)
 
-    t_box = slide.shapes.add_textbox(Inches(0.7), Inches(2.4), Inches(11.8), Inches(1.8))
+    t_box = slide.shapes.add_textbox(Inches(0.75), Inches(2.25), Inches(11.8), Inches(1.9))
     tf = t_box.text_frame
     tf.word_wrap = True
     p_t = tf.paragraphs[0]
     r_t = p_t.add_run()
-    r_t.text = title
-    r_t.font.size = Pt(36)
+    r_t.text = latex_to_readable_text(title)
+    r_t.font.size = Pt(38)
     r_t.font.bold = True
     r_t.font.color.rgb = _rgb(theme.pptx_text)
 
-    s_box = slide.shapes.add_textbox(Inches(0.7), Inches(4.4), Inches(11.8), Inches(1.0))
+    s_box = slide.shapes.add_textbox(Inches(0.75), Inches(4.2), Inches(11.8), Inches(0.95))
     tf_s = s_box.text_frame
     tf_s.word_wrap = True
     p_s = tf_s.paragraphs[0]
     r_s = p_s.add_run()
     r_s.text = subtitle
-    r_s.font.size = Pt(18)
+    r_s.font.size = Pt(19)
     r_s.font.color.rgb = _rgb(theme.pptx_accent)
+
+    # Bottom pill tags matching Demo PPT cover slide
+    x_pos = 0.75
+    for tag in tags[:4]:
+        pill_w = min(3.2, max(1.9, len(tag) * 0.13 + 0.5))
+        pill = _add_card_shape(
+            slide,
+            left=x_pos,
+            top=5.55,
+            width=pill_w,
+            height=0.52,
+            fill_rgb=_blend_light(theme.pptx_secondary, 0.85)
+            if not theme.pptx_is_dark
+            else _rgb(theme.pptx_card_bg),
+            border_rgb=_rgb(theme.pptx_secondary),
+        )
+        p_g = pill.text_frame.paragraphs[0]
+        p_g.alignment = PP_ALIGN.CENTER
+        r_g = p_g.add_run()
+        r_g.text = tag
+        r_g.font.size = Pt(13)
+        r_g.font.bold = True
+        r_g.font.color.rgb = _rgb(theme.pptx_text)
+        x_pos += pill_w + 0.22
+
+
+def _add_qa_slides(
+    prs: Presentation,
+    *,
+    qa_pairs: list[tuple[str, str, str]],
+    header_title: str,
+    header_badge: str,
+    theme: ThemeTokens,
+    start_slide_num: int,
+    per_slide: int = 3,
+    force_single_slide: bool = False,
+) -> int:
+    if not qa_pairs:
+        return start_slide_num
+    slide_num = start_slide_num
+    chunks = [qa_pairs] if force_single_slide else [
+        qa_pairs[i : i + per_slide] for i in range(0, len(qa_pairs), per_slide)
+    ]
+
+    for chunk in chunks:
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        _apply_slide_background(slide, theme)
+        _add_header_bar(slide, header_title, header_badge, theme, slide_num=slide_num)
+        slide_num += 1
+
+        card_gap = 0.16
+        avail_h = 5.8
+        n = len(chunk)
+        card_h = min(1.85, (avail_h - card_gap * (n - 1)) / max(1, n))
+        top_y = 1.35
+
+        for q_label, q_text, a_text in chunk:
+            _add_card_shape(
+                slide,
+                left=0.55,
+                top=top_y,
+                width=12.22,
+                height=card_h,
+                fill_rgb=_rgb(theme.pptx_card_bg),
+                border_rgb=_rgb(theme.pptx_border),
+            )
+            tb = slide.shapes.add_textbox(
+                Inches(0.75), Inches(top_y + 0.08), Inches(11.82), Inches(card_h - 0.16)
+            )
+            tf = tb.text_frame
+            tf.word_wrap = True
+            p_q = tf.paragraphs[0]
+            p_q.space_after = Pt(4)
+            r_lbl = p_q.add_run()
+            r_lbl.text = f"{q_label}: "
+            r_lbl.font.size = Pt(15 if n <= 3 else 13)
+            r_lbl.font.bold = True
+            r_lbl.font.color.rgb = _rgb(theme.pptx_accent)
+
+            r_qt = p_q.add_run()
+            r_qt.text = latex_to_readable_text(q_text)
+            r_qt.font.size = Pt(15 if n <= 3 else 13)
+            r_qt.font.bold = True
+            r_qt.font.color.rgb = _rgb(theme.pptx_text)
+
+            if a_text:
+                p_a = tf.add_paragraph()
+                r_al = p_a.add_run()
+                r_al.text = "Answer: "
+                r_al.font.size = Pt(14 if n <= 3 else 12)
+                r_al.font.bold = True
+                r_al.font.color.rgb = _rgb(theme.pptx_secondary)
+
+                r_at = p_a.add_run()
+                r_at.text = latex_to_readable_text(a_text)
+                r_at.font.size = Pt(14 if n <= 3 else 12)
+                r_at.font.color.rgb = _rgb(theme.pptx_text)
+
+            top_y += card_h + card_gap
+
+    return slide_num
+
+
+def _render_unused_diagrams_slides(
+    prs: Presentation,
+    *,
+    payload: TopioRenderPayload,
+    used_diag_ids: set[str],
+    diagram_file_map: dict[str, Path] | None,
+    theme: ThemeTokens,
+    start_slide_num: int,
+) -> int:
+    remaining: list[tuple[Path, str]] = []
+    for asset in payload.diagrams:
+        if asset.diagram_id in used_diag_ids:
+            continue
+        p = _resolve_asset_path(asset, diagram_file_map)
+        if p:
+            remaining.append((p, asset.ocr_caption or f"Key Textbook Diagram (Page {asset.page_number or 1})"))
+
+    if not remaining:
+        return start_slide_num
+
+    slide_num = start_slide_num
+    for idx in range(0, len(remaining), 2):
+        pair = remaining[idx : idx + 2]
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        _apply_slide_background(slide, theme)
+        _add_header_bar(
+            slide,
+            "Key Visual Diagrams & Setups",
+            "Exam Diagram Quick-Check",
+            theme,
+            slide_num=slide_num,
+        )
+        slide_num += 1
+        if len(pair) == 1:
+            _add_picture_fitted(
+                slide,
+                pair[0][0],
+                box_left=1.2,
+                box_top=1.4,
+                box_width=10.9,
+                box_height=5.6,
+                caption=pair[0][1],
+                theme=theme,
+                with_card=True,
+            )
+        else:
+            _add_picture_fitted(
+                slide,
+                pair[0][0],
+                box_left=0.55,
+                box_top=1.4,
+                box_width=5.95,
+                box_height=5.6,
+                caption=pair[0][1],
+                theme=theme,
+                with_card=True,
+            )
+            _add_picture_fitted(
+                slide,
+                pair[1][0],
+                box_left=6.82,
+                box_top=1.4,
+                box_width=5.95,
+                box_height=5.6,
+                caption=pair[1][1],
+                theme=theme,
+                with_card=True,
+            )
+    return slide_num
 
 
 def _render_school_deck(
@@ -264,101 +658,347 @@ def _render_school_deck(
     diagram_file_map: dict[str, Path] | None,
     logo_file_path: Path | None,
 ) -> None:
+    total_subtopics = sum(len(t.subtopics) for t in doc.topics)
+    has_extra_tables_or_diags = any(
+        len(sub.tables) > 0 or len(sub.diagrams) > 1
+        for t in doc.topics
+        for sub in t.subtopics
+    )
+    is_rich_chapter = total_subtopics >= 2 or has_extra_tables_or_diags
+
     _add_title_slide(
         prs,
         doc.chapter_title,
-        f"CBSE Class {doc.class_level} · {doc.subject} · {doc.language.value}",
+        f"CBSE Class {doc.class_level} · {doc.subject} · Simple English Exam-Ready Points",
+        [
+            "Simple English Points",
+            "Exam-Ready Answers",
+            "Diagrams & Tables",
+            "Practice Q&As",
+        ],
         payload,
         theme,
         logo_file_path,
     )
 
+    slide_num = 2
+
+    if is_rich_chapter:
+        # Slide 2: Chapter Checklist (☐) matching Demo PPT
+        chk_slide = prs.slides.add_slide(prs.slide_layouts[6])
+        _apply_slide_background(chk_slide, theme)
+        _add_header_bar(
+            chk_slide,
+            "Your Chapter Checklist",
+            "Tick each topic only after you can explain & write its exam answer",
+            theme,
+            slide_num=slide_num,
+        )
+        slide_num += 1
+        checklist_items = [
+            f"☐  {t.topic_title} — {sub.subtopic_title}"
+            for t in doc.topics
+            for sub in t.subtopics
+        ]
+        mid = (len(checklist_items) + 1) // 2
+        if checklist_items[mid:]:
+            _add_bullets_card(
+                chk_slide,
+                checklist_items[:mid],
+                theme,
+                left=0.55,
+                top=1.38,
+                width=5.95,
+                height=5.65,
+                font_pt=15,
+            )
+            _add_bullets_card(
+                chk_slide,
+                checklist_items[mid:],
+                theme,
+                left=6.82,
+                top=1.38,
+                width=5.95,
+                height=5.65,
+                font_pt=15,
+            )
+        else:
+            _add_bullets_card(
+                chk_slide,
+                checklist_items,
+                theme,
+                left=0.55,
+                top=1.38,
+                width=12.22,
+                height=5.65,
+                font_pt=16,
+            )
+
+        # Slide 3: How to Score Full Marks
+        tips: list[str] = [
+            "Learn the exact textbook definition first, then add 2 clear exam points.",
+            "Write balanced equations/formulas cleanly with conditions, units, and labels.",
+            "Draw neat, labeled diagrams wherever a setup, pathway, or structure is asked.",
+            "For reason-based questions, always state the scientific cause — not just the final fact.",
+        ]
+        for obj in doc.learning_objectives[:2]:
+            tips.append(f"Goal: {obj}")
+        score_slide = prs.slides.add_slide(prs.slide_layouts[6])
+        _apply_slide_background(score_slide, theme)
+        _add_header_bar(
+            score_slide,
+            "How to Score Full Marks in Exams",
+            "NCERT + Board Exam Strategy",
+            theme,
+            slide_num=slide_num,
+        )
+        slide_num += 1
+        _add_bullets_card(
+            score_slide,
+            tips,
+            theme,
+            left=0.55,
+            top=1.38,
+            width=12.22,
+            height=5.6,
+            font_pt=17,
+        )
+
+    used_diag_ids: set[str] = set()
+    common_warnings: list[str] = []
+    synthesized_rows: list[list[str]] = []
+
     for topic in doc.topics:
         for sub in topic.subtopics:
             slide = prs.slides.add_slide(prs.slide_layouts[6])
             _apply_slide_background(slide, theme)
-            _add_header_bar(slide, sub.slide_hint_title or sub.subtopic_title, topic.topic_title, theme)
+            _add_header_bar(
+                slide,
+                sub.slide_hint_title or sub.subtopic_title,
+                f"{topic.topic_title} · Exam Points",
+                theme,
+                slide_num=slide_num if is_rich_chapter else None,
+            )
+            slide_num += 1
 
-            diag_path = None
-            diag_caption = None
-            if sub.diagrams:
-                diag_path = _resolve_diagram_file(sub.diagrams[0], payload.diagrams, diagram_file_map)
-                diag_caption = sub.diagrams[0].caption
+            # Collect resolved diagrams for this subtopic
+            sub_diags: list[tuple[Path, str]] = []
+            for dref in sub.diagrams:
+                dpath, did = _resolve_diagram_file(dref, payload.diagrams, diagram_file_map)
+                if dpath and did:
+                    used_diag_ids.add(did)
+                    sub_diags.append((dpath, dref.caption))
 
-            bullets = [sub.beginner_explanation[:160]] + sub.core_concepts[:4]
-            if sub.subtopic_questions:
+            # Main exam-writable Simple English points (NO truncated Hinglish story!)
+            bullets: list[str] = list(sub.core_concepts[:5])
+            for c in sub.callouts:
+                if c.callout_type == "warning":
+                    common_warnings.append(f"{sub.subtopic_title}: {c.body}")
+                elif c.callout_type == "definition" and len(bullets) < 6:
+                    bullets.insert(0, f"Definition — {c.title}: {c.body}")
+                elif c.callout_type == "exam_tip" and len(bullets) < 6:
+                    bullets.append(f"Exam Tip: {c.body}")
+
+            if sub.subtopic_questions and len(bullets) < 6:
                 q0 = sub.subtopic_questions[0]
-                bullets.append(f"Check Q ({q0.marks}M): {q0.question_text[:110]}")
+                bullets.append(
+                    f"Q ({q0.marks}M): {q0.question_text}  Ans: {q0.answer_text}"
+                )
+
+            if not bullets:
+                bullets = [sub.beginner_explanation]
 
             has_formula = bool(sub.formulas)
-            bullet_h = 4.2 if has_formula else 5.5
-            bullet_w = 7.4 if diag_path else 12.1
+            bullet_h = 4.22 if has_formula else 5.65
+            bullet_w = 7.25 if sub_diags else 12.22
 
-            _add_bullets_box(slide, bullets, theme, left=0.6, top=1.35, width=bullet_w, height=bullet_h)
+            _add_bullets_card(
+                slide,
+                bullets,
+                theme,
+                left=0.55,
+                top=1.35,
+                width=bullet_w,
+                height=bullet_h,
+                font_pt=16 if is_rich_chapter else theme.pptx_body_font_pt,
+            )
 
-            if diag_path:
+            if sub_diags:
                 _add_picture_fitted(
                     slide,
-                    diag_path,
-                    box_left=8.25,
+                    sub_diags[0][0],
+                    box_left=8.02,
                     box_top=1.35,
-                    box_width=4.5,
+                    box_width=4.75,
                     box_height=bullet_h,
-                    caption=diag_caption,
+                    caption=sub_diags[0][1],
                     theme=theme,
+                    with_card=True,
                 )
 
             if has_formula:
-                eq_png = render_equation_png(
-                    sub.formulas[0].latex,
-                    eq_dir,
-                    text_color=theme.pptx_text,
+                f0 = sub.formulas[0]
+                _add_equation_card(
+                    slide,
+                    label=f0.label,
+                    latex=f0.latex,
+                    eq_dir=eq_dir,
+                    theme=theme,
+                    left=0.55,
+                    top=5.72,
+                    width=12.22 if not sub_diags else 7.25,
+                    height=1.28,
                 )
-                if eq_png:
-                    _add_picture_fitted(
-                        slide, eq_png, box_left=0.6, box_top=5.7, box_width=7.4, box_height=1.25
-                    )
 
-            if sub.tables:
-                tbl: TableBlock = sub.tables[0]
+            # Collect summary row for fallback Quick Reference Table
+            formula_txt = latex_to_readable_text(sub.formulas[0].latex) if sub.formulas else (
+                sub.exam_keywords[0] if sub.exam_keywords else "-"
+            )
+            key_pt = latex_to_readable_text(sub.core_concepts[0]) if sub.core_concepts else "-"
+            synthesized_rows.append([sub.subtopic_title, key_pt[:95], formula_txt[:55]])
+
+            # Render ALL tables in this subtopic cleanly
+            for tbl in sub.tables:
                 t_slide = prs.slides.add_slide(prs.slide_layouts[6])
                 _apply_slide_background(t_slide, theme)
-                _add_header_bar(t_slide, tbl.caption, sub.subtopic_title, theme)
+                _add_header_bar(
+                    t_slide,
+                    tbl.caption,
+                    f"{sub.subtopic_title} · Reference Table",
+                    theme,
+                    slide_num=slide_num if is_rich_chapter else None,
+                )
+                slide_num += 1
                 _add_native_table(t_slide, tbl.headers, tbl.rows, theme)
 
-    # Mandatory 2-3 Summary Slides
+            # Any 2nd/3rd diagrams on this subtopic get dedicated diagram showcase slides
+            for extra_d_path, extra_d_cap in sub_diags[1:]:
+                d_slide = prs.slides.add_slide(prs.slide_layouts[6])
+                _apply_slide_background(d_slide, theme)
+                _add_header_bar(
+                    d_slide,
+                    extra_d_cap or sub.subtopic_title,
+                    f"{sub.subtopic_title} · Key Diagram",
+                    theme,
+                    slide_num=slide_num if is_rich_chapter else None,
+                )
+                slide_num += 1
+                _add_picture_fitted(
+                    d_slide,
+                    extra_d_path,
+                    box_left=1.1,
+                    box_top=1.4,
+                    box_width=11.1,
+                    box_height=5.6,
+                    caption=extra_d_cap,
+                    theme=theme,
+                    with_card=True,
+                )
+
+    if is_rich_chapter:
+        # Unused resolved diagrams across the chapter
+        slide_num = _render_unused_diagrams_slides(
+            prs,
+            payload=payload,
+            used_diag_ids=used_diag_ids,
+            diagram_file_map=diagram_file_map,
+            theme=theme,
+            start_slide_num=slide_num,
+        )
+
+        # Ensure every rich chapter deck includes a clean comparison/summary table if none existed
+        has_any_table = any(sub.tables for t in doc.topics for sub in t.subtopics)
+        if not has_any_table and synthesized_rows:
+            ref_slide = prs.slides.add_slide(prs.slide_layouts[6])
+            _apply_slide_background(ref_slide, theme)
+            _add_header_bar(
+                ref_slide,
+                f"{doc.chapter_title} — Quick Revision Table",
+                "Key Points & Equations at a Glance",
+                theme,
+                slide_num=slide_num,
+            )
+            slide_num += 1
+            _add_native_table(
+                ref_slide,
+                ["Topic", "Exam-Ready Core Point", "Key Formula / Keyword"],
+                synthesized_rows[:7],
+                theme,
+            )
+
+    # Mandatory 2-3 Summary / Final Revision Map Slides
     for idx, sum_slide in enumerate(doc.summary_slides, start=1):
         slide = prs.slides.add_slide(prs.slide_layouts[6])
         _apply_slide_background(slide, theme)
-        _add_header_bar(slide, sum_slide.slide_title, f"Chapter Summary ({idx}/{len(doc.summary_slides)})", theme)
-        _add_bullets_box(
+        _add_header_bar(
+            slide,
+            sum_slide.slide_title,
+            f"Final Revision Map ({idx}/{len(doc.summary_slides)})",
+            theme,
+            slide_num=slide_num if is_rich_chapter else None,
+        )
+        slide_num += 1
+        _add_bullets_card(
             slide,
             sum_slide.bullet_points,
             theme,
-            left=0.6,
-            top=1.4,
-            width=12.1,
-            height=4.0 if sum_slide.must_remember_formula_latex else 5.5,
+            left=0.55,
+            top=1.38,
+            width=12.22,
+            height=4.1 if sum_slide.must_remember_formula_latex else 5.6,
+            font_pt=16,
         )
         if sum_slide.must_remember_formula_latex:
-            eq_png = render_equation_png(
-                sum_slide.must_remember_formula_latex, eq_dir, text_color=theme.pptx_text
+            _add_equation_card(
+                slide,
+                label="Must-Remember Formula / Equation",
+                latex=sum_slide.must_remember_formula_latex,
+                eq_dir=eq_dir,
+                theme=theme,
+                left=0.55,
+                top=5.65,
+                width=12.22,
+                height=1.3,
             )
-            if eq_png:
-                _add_picture_fitted(
-                    slide, eq_png, box_left=0.6, box_top=5.65, box_width=12.1, box_height=1.3
-                )
 
-    # Mixed Practice Questions Slides (2, 3, 4, 5 Marks)
-    q_bullets = [
-        f"Q{pq.q_no} [{pq.marks}M]: {pq.question_text}"
-        for pq in doc.mixed_practice_questions[:6]
+    if is_rich_chapter and common_warnings:
+        warn_slide = prs.slides.add_slide(prs.slide_layouts[6])
+        _apply_slide_background(warn_slide, theme)
+        _add_header_bar(
+            warn_slide,
+            "Common Mistakes That Lose Marks",
+            "Exam Traps to Avoid",
+            theme,
+            slide_num=slide_num,
+        )
+        slide_num += 1
+        _add_bullets_card(
+            warn_slide,
+            common_warnings[:6],
+            theme,
+            left=0.55,
+            top=1.38,
+            width=12.22,
+            height=5.6,
+            font_pt=16,
+            prefix="✗  Avoid: ",
+        )
+
+    # Mixed Practice Q&As (Question + Model Answer!)
+    qa_pairs = [
+        (f"Q{pq.q_no} [{pq.marks}M]", pq.question_text, pq.model_answer)
+        for pq in doc.mixed_practice_questions[:9]
     ]
-    if q_bullets:
-        slide = prs.slides.add_slide(prs.slide_layouts[6])
-        _apply_slide_background(slide, theme)
-        _add_header_bar(slide, "Mixed Practice Questions (2, 3, 4 & 5 Marks)", "Exam Practice", theme)
-        _add_bullets_box(slide, q_bullets, theme, left=0.6, top=1.4, width=12.1, height=5.5, font_pt=14)
+    _add_qa_slides(
+        prs,
+        qa_pairs=qa_pairs,
+        header_title="Mixed Practice Questions (With Exam Answers)",
+        header_badge="Exam Practice · Try Answering Before Reading the Key",
+        theme=theme,
+        start_slide_num=slide_num if is_rich_chapter else 1,
+        per_slide=3,
+        force_single_slide=not is_rich_chapter,
+    )
 
 
 def _render_college_deck(
@@ -370,10 +1010,18 @@ def _render_college_deck(
     diagram_file_map: dict[str, Path] | None,
     logo_file_path: Path | None,
 ) -> None:
+    is_rich_college = len(doc.topics) >= 2 or any(t.comparison_tables for t in doc.topics)
+
     _add_title_slide(
         prs,
         doc.module_metadata.unit_title,
-        f"College / B.Tech · {doc.module_metadata.subject_domain} · {doc.module_metadata.language_mode}",
+        f"College / B.Tech · {doc.module_metadata.subject_domain} · Simple English Exam-Ready Points",
+        [
+            "Syllabus Grounded",
+            "Exam Answers & Derivations",
+            "Diagrams & Tables",
+            "Important Questions",
+        ],
         payload,
         theme,
         logo_file_path,
@@ -382,7 +1030,13 @@ def _render_college_deck(
     # Syllabus Check-Sheet Slide
     chk_slide = prs.slides.add_slide(prs.slide_layouts[6])
     _apply_slide_background(chk_slide, theme)
-    _add_header_bar(chk_slide, "Syllabus Check-Sheet (Topic Tracker)", doc.module_metadata.subject_domain, theme)
+    _add_header_bar(
+        chk_slide,
+        "Syllabus Check-Sheet (Topic Tracker)",
+        doc.module_metadata.subject_domain,
+        theme,
+        slide_num=2 if is_rich_college else None,
+    )
     _add_native_table(
         chk_slide,
         ["ID", "Topic", "Sub-Topic", "Scope", "Priority"],
@@ -393,9 +1047,12 @@ def _render_college_deck(
         theme,
     )
 
-    # Paced Sub-topic Slides (3 for normal, 1-2 for small)
+    slide_num = 3
+    used_diag_ids: set[str] = set()
+
     for topic in doc.topics:
         tables_by_id: dict[str, ComparisonTable] = {t.table_id: t for t in topic.comparison_tables}
+        rendered_table_ids: set[str] = set()
         for s_spec in topic.ppt_slides:
             slide = prs.slides.add_slide(prs.slide_layouts[6])
             _apply_slide_background(slide, theme)
@@ -404,10 +1061,13 @@ def _render_college_deck(
                 s_spec.slide_title,
                 f"{topic.topic_id}: {topic.topic_title} ({s_spec.slide_layout})",
                 theme,
+                slide_num=slide_num if is_rich_college else None,
             )
+            slide_num += 1
 
             if s_spec.table_id_ref and s_spec.table_id_ref in tables_by_id:
                 tbl = tables_by_id[s_spec.table_id_ref]
+                rendered_table_ids.add(tbl.table_id)
                 _add_native_table(
                     slide,
                     tbl.column_headers,
@@ -417,48 +1077,102 @@ def _render_college_deck(
                 continue
 
             diag_ref = s_spec.diagram or topic.diagram
-            diag_path = _resolve_diagram_file(diag_ref, payload.diagrams, diagram_file_map)
+            diag_path, did = _resolve_diagram_file(diag_ref, payload.diagrams, diagram_file_map)
+            if did:
+                used_diag_ids.add(did)
             diag_caption = diag_ref.caption if diag_ref else None
 
             has_eq = bool(s_spec.featured_equation_latex)
-            bullet_h = 4.15 if has_eq else 5.5
-            bullet_w = 7.4 if diag_path else 12.1
+            bullet_h = 4.2 if has_eq else 5.65
+            bullet_w = 7.25 if diag_path else 12.22
 
-            _add_bullets_box(
-                slide, s_spec.bullets, theme, left=0.6, top=1.35, width=bullet_w, height=bullet_h
+            _add_bullets_card(
+                slide,
+                s_spec.bullets,
+                theme,
+                left=0.55,
+                top=1.35,
+                width=bullet_w,
+                height=bullet_h,
+                font_pt=16 if is_rich_college else theme.pptx_body_font_pt,
             )
 
             if diag_path:
                 _add_picture_fitted(
                     slide,
                     diag_path,
-                    box_left=8.25,
+                    box_left=8.02,
                     box_top=1.35,
-                    box_width=4.5,
+                    box_width=4.75,
                     box_height=bullet_h,
                     caption=diag_caption,
                     theme=theme,
+                    with_card=True,
                 )
 
             if has_eq and s_spec.featured_equation_latex:
-                eq_png = render_equation_png(
-                    s_spec.featured_equation_latex, eq_dir, text_color=theme.pptx_text
+                _add_equation_card(
+                    slide,
+                    label="Featured Equation / Derivation Step",
+                    latex=s_spec.featured_equation_latex,
+                    eq_dir=eq_dir,
+                    theme=theme,
+                    left=0.55,
+                    top=5.72,
+                    width=12.22 if not diag_path else 7.25,
+                    height=1.28,
                 )
-                if eq_png:
-                    _add_picture_fitted(
-                        slide, eq_png, box_left=0.6, box_top=5.65, box_width=7.4, box_height=1.3
-                    )
 
-    # Possible University Exam Questions (5-7 marks) Slide
-    exam_bullets = [
-        f"Q{uq.question_number} [{uq.marks}M · {uq.expected_length_pages}]: {uq.question_text_latex}"
-        for uq in doc.possible_university_exam_questions[:6]
+        # Ensure any comparison_tables not explicitly referenced by ppt_slides still render!
+        if is_rich_college:
+            for tbl in topic.comparison_tables:
+                if tbl.table_id in rendered_table_ids:
+                    continue
+                t_slide = prs.slides.add_slide(prs.slide_layouts[6])
+                _apply_slide_background(t_slide, theme)
+                _add_header_bar(
+                    t_slide,
+                    tbl.table_title,
+                    f"{topic.topic_title} · Comparison Table",
+                    theme,
+                    slide_num=slide_num,
+                )
+                slide_num += 1
+                _add_native_table(
+                    t_slide,
+                    tbl.column_headers,
+                    [[r.parameter, *r.values] for r in tbl.rows],
+                    theme,
+                )
+
+    if is_rich_college:
+        slide_num = _render_unused_diagrams_slides(
+            prs,
+            payload=payload,
+            used_diag_ids=used_diag_ids,
+            diagram_file_map=diagram_file_map,
+            theme=theme,
+            start_slide_num=slide_num,
+        )
+
+    qa_pairs = [
+        (
+            f"Q{uq.question_number} [{uq.marks}M · {uq.expected_length_pages}]",
+            uq.question_text_latex,
+            "; ".join(uq.answer_structure_hints[:3]),
+        )
+        for uq in doc.possible_university_exam_questions[:9]
     ]
-    if exam_bullets:
-        ex_slide = prs.slides.add_slide(prs.slide_layouts[6])
-        _apply_slide_background(ex_slide, theme)
-        _add_header_bar(ex_slide, "Possible University Exam Questions (5–7 Marks)", "Exam Prep", theme)
-        _add_bullets_box(ex_slide, exam_bullets, theme, left=0.6, top=1.4, width=12.1, height=5.5, font_pt=14)
+    _add_qa_slides(
+        prs,
+        qa_pairs=qa_pairs,
+        header_title="Important University Exam Questions (5–7 Marks)",
+        header_badge="Exam Prep · Structured Answer Checklists",
+        theme=theme,
+        start_slide_num=slide_num,
+        per_slide=3,
+        force_single_slide=not is_rich_college,
+    )
 
 
 def render_pptx(
