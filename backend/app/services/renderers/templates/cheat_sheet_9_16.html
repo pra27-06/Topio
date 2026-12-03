@@ -25,8 +25,8 @@
       background: #FFFFFF;
       color: {{ theme.pdf_text }};
       font-family: "Liberation Sans", "Noto Sans", "Segoe UI", Arial, sans-serif;
-      font-size: 7.2pt;
-      line-height: 1.24;
+      font-size: 7.1pt;
+      line-height: 1.22;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -35,7 +35,7 @@
       position: relative;
       width: 540px;
       height: 960px;
-      padding: 9px 11px 7px 11px;
+      padding: 8px 10px 6px 10px;
       display: flex;
       flex-direction: column;
       border: 2px solid {{ theme.pdf_accent }};
@@ -70,15 +70,15 @@
     }
 
     .sheet-badge {
-      font-size: 6.4pt;
+      font-size: 6.3pt;
       font-weight: 800;
       text-transform: uppercase;
       color: {{ theme.pdf_accent }};
-      letter-spacing: 0.45px;
+      letter-spacing: 0.4px;
     }
 
     .sheet-title {
-      font-size: 11.4pt;
+      font-size: 11.2pt;
       font-weight: 800;
       line-height: 1.15;
       margin: 1px 0 0 0;
@@ -94,10 +94,47 @@
     }
 
     .sheet-scaler {
+      width: 100%;
+    }
+
+    /* Two Equal Vertical Halves separated by a crisp central divider */
+    .halves-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      position: relative;
+    }
+
+    .half-col {
       display: flex;
       flex-direction: column;
       gap: 4px;
-      width: 100%;
+      min-width: 0;
+    }
+
+    .half-col.left-half {
+      padding-right: 5px;
+      border-right: 1.5px dashed {{ theme.pdf_accent }};
+    }
+
+    .half-col.right-half {
+      padding-left: 0;
+    }
+
+    .half-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: {{ theme.pdf_accent }};
+      color: #FFFFFF;
+      font-size: 6.3pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      padding: 2.5px 6px;
+      border-radius: 3.5px;
+      flex-shrink: 0;
     }
 
     .section-card {
@@ -105,48 +142,38 @@
       border: 1px solid {{ theme.pdf_border }};
       border-left: 3px solid {{ theme.pdf_accent }};
       border-radius: 4px;
-      padding: 4px 6px;
+      padding: 3.5px 5.5px;
       background: #FFFFFF;
       min-width: 0;
     }
 
     .section-heading {
-      font-size: 6.8pt;
+      font-size: 6.6pt;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.35px;
+      letter-spacing: 0.3px;
       color: {{ theme.pdf_accent }};
-      margin: 0 0 3px 0;
+      margin: 0 0 2.5px 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
-    /* Topic-by-Topic Chapter Map */
-    .topics-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
-    }
-
     .topic-card {
+      flex-shrink: 0;
       border: 1px solid {{ theme.pdf_border }};
+      border-left: 3px solid {{ theme.pdf_accent }};
       border-radius: 4px;
-      padding: 3.5px 5px;
+      padding: 3.5px 5.5px;
       background: #FAFCFF;
       min-width: 0;
-      overflow: hidden;
-    }
-
-    .topic-card.span-two {
-      grid-column: span 2;
     }
 
     .topic-card-title {
       display: flex;
       align-items: center;
       gap: 4px;
-      font-size: 7.1pt;
+      font-size: 7.0pt;
       font-weight: 800;
       color: {{ theme.pdf_text }};
       margin-bottom: 2px;
@@ -163,13 +190,13 @@
       border-radius: 3px;
       background: {{ theme.pdf_accent }};
       color: #FFFFFF;
-      font-size: 6.2pt;
+      font-size: 6.1pt;
       font-weight: 800;
       flex-shrink: 0;
     }
 
     .topic-flow {
-      font-size: 6.2pt;
+      font-size: 6.15pt;
       font-weight: 700;
       color: {{ theme.pdf_accent }};
       background: {{ theme.pdf_accent_soft }};
@@ -178,14 +205,14 @@
       margin-bottom: 2px;
       overflow-wrap: anywhere;
       word-break: break-word;
-      line-height: 1.18;
+      line-height: 1.16;
     }
 
     .compact-list {
       margin: 0;
       padding-left: 11px;
-      font-size: 6.55pt;
-      line-height: 1.2;
+      font-size: 6.45pt;
+      line-height: 1.18;
       overflow-wrap: anywhere;
       word-break: break-word;
     }
@@ -198,29 +225,24 @@
       margin-bottom: 0;
     }
 
-    /* Key Formulas (Zero Horizontal Overflow) */
-    .formula-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
+    .formula-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
     }
 
     .formula-mini {
       border: 1px solid {{ theme.pdf_border }};
       background: {{ theme.pdf_accent_soft }};
-      border-radius: 4px;
-      padding: 3px 5px;
-      font-size: 6.8pt;
+      border-radius: 3.5px;
+      padding: 2.5px 5px;
+      font-size: 6.6pt;
       min-width: 0;
       overflow: hidden;
     }
 
-    .formula-mini.formula-wide {
-      grid-column: span 2;
-    }
-
     .formula-name {
-      font-size: 6.8pt;
+      font-size: 6.6pt;
       font-weight: 800;
       color: {{ theme.pdf_text }};
       margin-bottom: 1px;
@@ -229,7 +251,7 @@
     .formula-math {
       width: 100%;
       overflow: hidden;
-      font-size: 7.1pt;
+      font-size: 6.9pt;
     }
 
     .formula-math .katex-display {
@@ -238,45 +260,29 @@
     }
 
     .formula-math .katex {
-      font-size: 0.94em !important;
+      font-size: 0.92em !important;
       display: inline-block;
       transform-origin: left center;
     }
 
     .formula-cond {
-      font-size: 6.1pt;
+      font-size: 6.0pt;
       color: {{ theme.pdf_muted_text }};
       overflow-wrap: anywhere;
-      line-height: 1.15;
-    }
-
-    /* Lower 2-Column Deep Reference Band */
-    .details-split {
-      display: grid;
-      grid-template-columns: 1.06fr 0.94fr;
-      gap: 4px;
-      align-items: start;
-      min-width: 0;
-    }
-
-    .details-col {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 0;
+      line-height: 1.14;
     }
 
     table.mini-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 6.35pt;
-      line-height: 1.16;
+      font-size: 6.25pt;
+      line-height: 1.15;
       table-layout: fixed;
     }
 
     table.mini-table th, table.mini-table td {
       border: 1px solid {{ theme.pdf_border }};
-      padding: 2px 3.5px;
+      padding: 2px 3px;
       text-align: left;
       vertical-align: top;
       overflow-wrap: anywhere;
@@ -288,7 +294,7 @@
       font-weight: 800;
     }
 
-    .mini-diagrams {
+    .mini-diagrams-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
       gap: 4px;
@@ -298,23 +304,28 @@
     .mini-diag-item {
       text-align: center;
       min-width: 0;
+      background: #F8FAFC;
+      border: 1px solid {{ theme.pdf_border }};
+      border-radius: 3.5px;
+      padding: 2.5px;
     }
 
     .mini-diag-item img {
-      max-height: 66px;
+      max-height: 82px;
       max-width: 100%;
       object-fit: contain;
-      border: 1px solid {{ theme.pdf_border }};
-      border-radius: 3px;
-      padding: 1.5px;
+      border-radius: 2px;
       background: #FFFFFF;
+      display: block;
+      margin: 0 auto;
     }
 
     .mini-diag-cap {
       font-size: 5.9pt;
-      color: {{ theme.pdf_muted_text }};
+      font-weight: 600;
+      color: {{ theme.pdf_text }};
       line-height: 1.12;
-      margin-top: 1px;
+      margin-top: 2px;
       overflow-wrap: anywhere;
     }
 
@@ -337,12 +348,27 @@
       padding-top: 3px;
       display: flex;
       justify-content: space-between;
-      font-size: 6.4pt;
+      font-size: 6.3pt;
       color: {{ theme.pdf_muted_text }};
     }
   </style>
 </head>
 <body>
+  {% set topics = doc.topic_revisions or [] %}
+  {% set split_idx = (topics|length + 1) // 2 %}
+  {% set left_topics = topics[:split_idx] %}
+  {% set right_topics = topics[split_idx:] %}
+
+  {% set resolved_diags = namespace(items=[]) %}
+  {% for md in (doc.mini_diagrams or []) %}
+    {% set d_uri = resolve_diagram_uri(md) %}
+    {% if d_uri %}
+      {% set _ = resolved_diags.items.append({'uri': d_uri, 'caption': md.caption}) %}
+    {% endif %}
+  {% endfor %}
+  {% set left_diags = resolved_diags.items[0::2] %}
+  {% set right_diags = resolved_diags.items[1::2] %}
+
   <div id="sheetCanvas" class="sheet-canvas">
     {% if branding.enabled and branding.watermark_text %}
     <div class="watermark">{{ branding.watermark_text }}</div>
@@ -350,7 +376,10 @@
 
     <div id="sheetHeader" class="sheet-header">
       <div style="min-width: 0;">
-        <div class="sheet-badge">9:16 Complete Chapter Cheat Sheet · {{ doc.subject }} · Simple English</div>
+        <div class="sheet-badge">
+          9:16 Two-Half Complete Revision Sheet · {{ doc.subject }} · Simple English
+          {% if topics %} · {{ topics|length }} Topics{% endif %}
+        </div>
         <h1 class="sheet-title">{{ doc.title }}</h1>
       </div>
       {% if branding.enabled and logo_uri %}
@@ -360,154 +389,184 @@
 
     <div id="sheetBody" class="sheet-body">
       <div id="sheetScaler" class="sheet-scaler">
-      {% if doc.topic_revisions %}
-      <div class="section-card">
-        <div class="section-heading">
-          <span>Complete Chapter Map — Every Topic Covered</span>
-          <span>{{ doc.topic_revisions|length }} Topics</span>
-        </div>
-        <div class="topics-grid">
-          {% for tr in doc.topic_revisions %}
-          <div class="topic-card {% if doc.topic_revisions|length % 2 == 1 and loop.last %}span-two{% endif %}">
-            <div class="topic-card-title">
-              <span class="topic-num">{{ loop.index }}</span>
-              <span>{{ tr.topic_name }}</span>
+        <div class="halves-grid">
+          <!-- ================= LEFT HALF ================= -->
+          <div class="half-col left-half">
+            <div class="half-banner">
+              <span>Half 1 · Core Topics &amp; Equations</span>
+              {% if left_topics %}<span>Topics 1–{{ left_topics|length }}</span>{% endif %}
             </div>
-            {% if tr.key_equation_or_flow %}
-            <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
-            {% endif %}
-            <ul class="compact-list">
-              {% for pt in tr.summary_points %}
-              <li>{{ pt }}</li>
-              {% endfor %}
-            </ul>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
 
-      {% if doc.formula_cards %}
-      <div class="section-card">
-        <div class="section-heading">Key Equations, Reactions &amp; Formulas</div>
-        <div class="formula-grid">
-          {% for fc in doc.formula_cards %}
-          <div class="formula-mini {% if (fc.latex|length > 55) or (doc.formula_cards|length % 2 == 1 and loop.last) %}formula-wide{% endif %}">
-            <div class="formula-name">{{ fc.name }}</div>
-            <div class="formula-math">{{ fc.latex | ensure_display_math }}</div>
-            <div class="formula-cond">{{ fc.condition_or_unit }}</div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      <div class="details-split">
-        <div class="details-col">
-          <div class="section-card">
-            <div class="section-heading">Must-Know Definitions &amp; Terms</div>
-            <ul class="compact-list">
-              {% for d in doc.key_definitions %}
-              <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
-              {% endfor %}
-            </ul>
-          </div>
-
-          <div class="section-card">
-            <div class="section-heading">High-Yield Exam Facts &amp; Mechanisms</div>
-            <ul class="compact-list">
-              {% for pt in doc.high_yield_points %}
-              <li>{{ pt }}</li>
-              {% endfor %}
-            </ul>
-          </div>
-        </div>
-
-        <div class="details-col">
-          {% if doc.quick_comparison_table %}
-          <div class="section-card">
-            <div class="section-heading">{{ doc.quick_comparison_table.caption }}</div>
-            <table class="mini-table">
-              <thead>
-                <tr>
-                  {% for h in doc.quick_comparison_table.headers %}
-                  <th>{{ h }}</th>
-                  {% endfor %}
-                </tr>
-              </thead>
-              <tbody>
-                {% for row in doc.quick_comparison_table.rows[:6] %}
-                <tr>
-                  {% for cell in row %}
-                  <td>{{ cell }}</td>
-                  {% endfor %}
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% endif %}
-
-          {% if doc.extra_comparison_tables %}
-          {% for tbl in doc.extra_comparison_tables %}
-          <div class="section-card">
-            <div class="section-heading">{{ tbl.caption }}</div>
-            <table class="mini-table">
-              <thead>
-                <tr>
-                  {% for h in tbl.headers %}
-                  <th>{{ h }}</th>
-                  {% endfor %}
-                </tr>
-              </thead>
-              <tbody>
-                {% for row in tbl.rows[:5] %}
-                <tr>
-                  {% for cell in row %}
-                  <td>{{ cell }}</td>
-                  {% endfor %}
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% endfor %}
-          {% endif %}
-
-          {% if doc.mini_diagrams %}
-          <div class="section-card">
-            <div class="section-heading">Visual Quick-Check Diagrams</div>
-            <div class="mini-diagrams">
-              {% for md in doc.mini_diagrams[:3] %}
-              {% set d_uri = resolve_diagram_uri(md) %}
-              {% if d_uri %}
-              <div class="mini-diag-item">
-                <img src="{{ d_uri }}" alt="{{ md.caption }}" />
-                <div class="mini-diag-cap">{{ md.caption }}</div>
+            {% for tr in left_topics %}
+            <div class="topic-card">
+              <div class="topic-card-title">
+                <span class="topic-num">{{ loop.index }}</span>
+                <span>{{ tr.topic_name }}</span>
               </div>
+              {% if tr.key_equation_or_flow %}
+              <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
               {% endif %}
-              {% endfor %}
+              <ul class="compact-list">
+                {% for pt in tr.summary_points %}
+                <li>{{ pt }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endfor %}
+
+            {% if left_diags %}
+            <div class="section-card">
+              <div class="section-heading">Visual Diagrams (Part 1)</div>
+              <div class="mini-diagrams-grid">
+                {% for dg in left_diags %}
+                <div class="mini-diag-item">
+                  <img src="{{ dg.uri }}" alt="{{ dg.caption }}" />
+                  <div class="mini-diag-cap">{{ dg.caption }}</div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            {% if doc.formula_cards %}
+            <div class="section-card">
+              <div class="section-heading">Key Equations &amp; Formulas</div>
+              <div class="formula-stack">
+                {% for fc in doc.formula_cards %}
+                <div class="formula-mini">
+                  <div class="formula-name">{{ fc.name }}</div>
+                  <div class="formula-math">{{ fc.latex | ensure_display_math }}</div>
+                  <div class="formula-cond">{{ fc.condition_or_unit }}</div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="section-card">
+              <div class="section-heading">Must-Know Definitions</div>
+              <ul class="compact-list">
+                {% for d in doc.key_definitions %}
+                <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
+                {% endfor %}
+              </ul>
             </div>
           </div>
-          {% endif %}
 
-          {% if doc.exam_traps_or_mnemonics %}
-          <div class="section-card trap-card">
-            <div class="section-heading">Exam Traps &amp; Memory Hooks</div>
-            <ul class="compact-list">
-              {% for tr in doc.exam_traps_or_mnemonics %}
-              <li>{{ tr }}</li>
-              {% endfor %}
-            </ul>
+          <!-- ================= RIGHT HALF ================= -->
+          <div class="half-col right-half">
+            <div class="half-banner">
+              <span>Half 2 · Processes, Tables &amp; Traps</span>
+              {% if right_topics %}<span>Topics {{ split_idx + 1 }}–{{ topics|length }}</span>{% endif %}
+            </div>
+
+            {% for tr in right_topics %}
+            <div class="topic-card">
+              <div class="topic-card-title">
+                <span class="topic-num">{{ split_idx + loop.index }}</span>
+                <span>{{ tr.topic_name }}</span>
+              </div>
+              {% if tr.key_equation_or_flow %}
+              <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
+              {% endif %}
+              <ul class="compact-list">
+                {% for pt in tr.summary_points %}
+                <li>{{ pt }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endfor %}
+
+            {% if right_diags %}
+            <div class="section-card">
+              <div class="section-heading">Visual Diagrams (Part 2)</div>
+              <div class="mini-diagrams-grid">
+                {% for dg in right_diags %}
+                <div class="mini-diag-item">
+                  <img src="{{ dg.uri }}" alt="{{ dg.caption }}" />
+                  <div class="mini-diag-cap">{{ dg.caption }}</div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            {% if doc.quick_comparison_table %}
+            <div class="section-card">
+              <div class="section-heading">{{ doc.quick_comparison_table.caption }}</div>
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    {% for h in doc.quick_comparison_table.headers %}
+                    <th>{{ h }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in doc.quick_comparison_table.rows[:6] %}
+                  <tr>
+                    {% for cell in row %}
+                    <td>{{ cell }}</td>
+                    {% endfor %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+
+            {% if doc.extra_comparison_tables %}
+            {% for tbl in doc.extra_comparison_tables %}
+            <div class="section-card">
+              <div class="section-heading">{{ tbl.caption }}</div>
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    {% for h in tbl.headers %}
+                    <th>{{ h }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in tbl.rows[:5] %}
+                  <tr>
+                    {% for cell in row %}
+                    <td>{{ cell }}</td>
+                    {% endfor %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            <div class="section-card">
+              <div class="section-heading">High-Yield Exam Takeaways</div>
+              <ul class="compact-list">
+                {% for pt in doc.high_yield_points %}
+                <li>{{ pt }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% if doc.exam_traps_or_mnemonics %}
+            <div class="section-card trap-card">
+              <div class="section-heading">Exam Traps &amp; Memory Hooks</div>
+              <ul class="compact-list">
+                {% for tr in doc.exam_traps_or_mnemonics %}
+                <li>{{ tr }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
           </div>
-          {% endif %}
         </div>
-      </div>
       </div>
     </div>
 
     <div id="sheetFooter" class="sheet-footer">
-      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio Complete 1-Page Revision Sheet{% endif %}</span>
+      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio Complete Two-Half Revision Sheet{% endif %}</span>
       <span>Simple English · Print &amp; Mobile 9:16 Ready</span>
     </div>
   </div>
@@ -526,7 +585,7 @@
         var avail = box.clientWidth;
         var needed = k.scrollWidth;
         if (avail > 0 && needed > avail) {
-          var ratio = Math.max(0.5, (avail - 2) / needed);
+          var ratio = Math.max(0.45, (avail - 2) / needed);
           k.style.transform = "scale(" + ratio.toFixed(3) + ")";
           var scaledH = Math.ceil(k.getBoundingClientRect().height);
           box.style.height = (scaledH + 2) + "px";
@@ -550,7 +609,7 @@
 
       var neededH = scaler.scrollHeight;
       if (availableH > 0 && neededH > availableH) {
-        var zoomRatio = Math.max(0.50, (availableH - 4) / neededH);
+        var zoomRatio = Math.max(0.48, (availableH - 4) / neededH);
         scaler.style.zoom = zoomRatio.toFixed(3);
       }
     }

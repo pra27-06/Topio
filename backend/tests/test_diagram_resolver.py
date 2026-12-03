@@ -67,3 +67,51 @@ async def test_diagram_resolver_pdf_hit_web_fallback_and_graceful_null(
     )
     assert result_missing.document.topics[0].diagram is None
     assert [d.diagram_id for d in result_missing.diagrams] == ["diag_0_0"]
+
+
+@pytest.mark.asyncio
+async def test_cheat_sheet_backfills_diagrams_from_ingestion_manifest(tmp_path: Path):
+    from app.schemas.cheatsheet import CheatSheetDocument
+
+    sheet = CheatSheetDocument.model_validate(
+        {
+            "title": "Life Processes Quick Sheet",
+            "subject": "Science",
+            "class_band": "classes_9_12",
+            "key_definitions": [
+                {"term": "Stomata", "concise_definition": "Tiny leaf pores regulating gas exchange."},
+                {"term": "Nephron", "concise_definition": "Filtration unit inside human kidneys."},
+            ],
+            "high_yield_points": [
+                "Photosynthesis converts light energy to chemical energy.",
+                "Double circulation keeps oxygenated blood separate.",
+                "Nephron selectively reabsorbs glucose and amino acids.",
+            ],
+            "mini_diagrams": [],
+        }
+    )
+    manifest = [
+        DiagramAsset(
+            diagram_id=f"diag_{i}_0",
+            source_type=DiagramSourceType.PDF_CROP,
+            source_pdf_index=0,
+            page_number=i + 1,
+            bbox=[0.0, 0.0, 200.0, 150.0],
+            storage_path=f"extracted-diagrams/diag_{i}_0.png",
+            width_px=400,
+            height_px=300,
+            ocr_caption=f"Diagram on page {i + 1}",
+        )
+        for i in range(6)
+    ]
+
+    result = await diagram_resolver.resolve_diagrams(
+        document=sheet,
+        ingestion_manifest=manifest,
+        web_output_dir=tmp_path / "web",
+    )
+    assert len(result.document.mini_diagrams) == 4
+    assert len(result.diagrams) == 4
+    assert {d.pdf_diagram_id for d in result.document.mini_diagrams}.issubset(
+        {a.diagram_id for a in manifest}
+    )

@@ -446,7 +446,7 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
     out["key_definitions"] = defs
     out["high_yield_points"] = _to_str_list(out.get("high_yield_points"), max_items=18)
     out["mini_diagrams"] = [
-        d for d in (_normalize_diagram_ref(dr) for dr in _to_list(out.get("mini_diagrams"))[:3]) if d
+        d for d in (_normalize_diagram_ref(dr) for dr in _to_list(out.get("mini_diagrams"))[:4]) if d
     ]
     out["quick_comparison_table"] = _normalize_table_block(out.get("quick_comparison_table"))
     out["extra_comparison_tables"] = [

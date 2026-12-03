@@ -35,7 +35,7 @@ class CheatSheetDocument(StrictBaseModel):
     formula_cards: list[CheatFormulaCard] = Field(default_factory=list, max_length=12)
     key_definitions: list[CheatDefinition] = Field(..., min_length=2, max_length=16)
     high_yield_points: list[str] = Field(..., min_length=3, max_length=18)
-    mini_diagrams: list[DiagramReference] = Field(default_factory=list, max_length=3)
+    mini_diagrams: list[DiagramReference] = Field(default_factory=list, max_length=4)
     quick_comparison_table: Optional[TableBlock] = None
     extra_comparison_tables: list[TableBlock] = Field(default_factory=list, max_length=2)
     exam_traps_or_mnemonics: list[str] = Field(default_factory=list, max_length=10)

@@ -27,7 +27,7 @@ Your task is to pack the ENTIRE uploaded textbook/syllabus PDF text into an ultr
   - `formula_cards`: up to 12 essential equations/balanced reactions/laws (`name`, pure KaTeX `latex`, `condition_or_unit`). Keep KaTeX concise (`\rightarrow`, `\frac`, symbols) without overly long multi-line English text inside LaTeX.
   - `key_definitions`: 6 to 16 crisp terms & exact exam definitions (each <= 260 chars).
   - `high_yield_points`: 8 to 18 exam-favorite takeaways, board facts, functions, constants, and experiments.
-  - `mini_diagrams`: up to 3 important scientific/technical textbook diagrams from `<available_pdf_diagrams>` (`pdf_diagram_id` ONLY — avoid decorative icons) or clean `web_search_query` fallbacks (never both). Pick diagrams spanning different topics!
+  - `mini_diagrams`: REQUIRED — include 2 to 4 essential scientific/technical diagrams spanning DIFFERENT topics of the chapter so students can revise visually at a glance. Prefer `pdf_diagram_id` from `<available_pdf_diagrams>` (pick the most informative textbook diagrams across early/middle/late pages), or provide concise descriptive `web_search_query` values (e.g. `"human digestive system labeled diagram"`, `"nephron structure labeled diagram"`) if `<available_pdf_diagrams>` is `NONE` or lacks a topic diagram (never set both on one entry).
   - `quick_comparison_table`: primary high-yield contrast table (3–4 cols, up to 6 rows) + `extra_comparison_tables`: up to 2 additional comparison tables if the chapter has multiple key contrasts (e.g. Aerobic vs Anaerobic, Arteries vs Veins, Xylem vs Phloem).
   - `exam_traps_or_mnemonics`: 4 to 10 common board traps, exceptions, and sharp memory hooks.
 

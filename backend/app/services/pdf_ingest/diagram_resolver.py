@@ -138,6 +138,34 @@ async def resolve_diagrams(
             resolved_assets,
             web_output_dir,
         )
+        # Ensure deep cheat sheets include visual diagrams from the uploaded PDFs whenever available.
+        if len(doc.mini_diagrams) < 3 and ingestion_manifest:
+            already_used = set(resolved_assets.keys())
+            candidates = sorted(
+                (a for a in ingestion_manifest if a.diagram_id not in already_used),
+                key=lambda a: (a.page_number or 1, -(a.width_px * a.height_px)),
+            )
+            needed = min(4 - len(doc.mini_diagrams), len(candidates))
+            if needed > 0:
+                if len(candidates) <= needed:
+                    chosen = candidates
+                else:
+                    # Pick evenly spaced diagrams across early, middle, and late pages.
+                    step = (len(candidates) - 1) / max(1, needed - 1)
+                    idxs = sorted({round(i * step) for i in range(needed)})
+                    chosen = [candidates[i] for i in idxs]
+                for asset in chosen:
+                    resolved_assets[asset.diagram_id] = asset
+                    doc.mini_diagrams.append(
+                        DiagramReference(
+                            pdf_diagram_id=asset.diagram_id,
+                            web_search_query=None,
+                            caption=(
+                                asset.ocr_caption
+                                or f"Key textbook diagram (Page {asset.page_number or 1})"
+                            )[:240],
+                        )
+                    )
 
     elif isinstance(doc, CbseQuestionPaperDocument):
         # CBSE papers carry textual `diagram_description`; keep manifest empty unless extended

@@ -38,7 +38,7 @@ def compute_request_hash(
         "blueprint_id": (blueprint_id or "").strip() or None,
         "difficulty": (difficulty or "").strip() or None,
         **(
-            {"sheet_version": "v2_deep"}
+            {"sheet_version": "v3_two_halves"}
             if kind_val == OutputKind.CHEAT_SHEET.value
             else {}
         ),
