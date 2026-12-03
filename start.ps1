@@ -42,7 +42,7 @@ if (Test-Path $NextBuildId) {
     Write-Host "[Topio] Cleared production frontend/.next cache before starting dev server" -ForegroundColor Cyan
 }
 
-# 4. Auto-detect working Python executable & verify uvicorn + fitz imports
+# 4. Auto-detect working Python executable & verify uvicorn + pymupdf imports
 $VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
 if (Test-Path $VenvPython) {
     $PythonExe = $VenvPython
@@ -56,9 +56,13 @@ if (Test-Path $VenvPython) {
 }
 
 Write-Host "[Topio] Using Python: $PythonExe" -ForegroundColor Cyan
-& $PythonExe -c "import uvicorn, fitz" 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "[Topio] ERROR: 'uvicorn' or 'fitz' (PyMuPDF) failed to import using $PythonExe." -ForegroundColor Red
+$PrevErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& $PythonExe -W ignore -c "import uvicorn, pymupdf" 2>$null
+$ImportExitCode = $LASTEXITCODE
+$ErrorActionPreference = $PrevErrorAction
+if ($ImportExitCode -ne 0) {
+    Write-Host "[Topio] ERROR: 'uvicorn' or 'pymupdf' failed to import using $PythonExe." -ForegroundColor Red
     Write-Host "[Topio] Run 'cd backend; pip install -e .' and retry." -ForegroundColor Yellow
     exit 1
 }
