@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from typing import Optional
@@ -193,6 +194,7 @@ class LLMRouter:
     async def generate(self, req: RouterRequest) -> tuple[DocumentUnion, LLMModelName]:
         model_used = select_model(req.output_kind, self._settings)
         last_errors: list[str] = []
+        last_validation_exc: Optional[ValidationError] = None
 
         for attempt in range(2):  # Initial attempt + at most 1 targeted repair retry
             repair = last_errors if attempt == 1 else None
@@ -205,11 +207,31 @@ class LLMRouter:
                 if not errors:
                     return doc, model_used
                 last_errors = errors
+                last_validation_exc = None
             except ValidationError as exc:
+                last_validation_exc = exc
                 last_errors = [f"Schema validation error: {exc}"]
+                logger.warning(
+                    "Attempt %d schema validation failed for %s: %s",
+                    attempt + 1,
+                    req.output_kind.value,
+                    exc,
+                )
+            except json.JSONDecodeError as exc:
+                last_validation_exc = None
+                last_errors = [
+                    f"Malformed or truncated JSON ({exc}). Ensure complete valid JSON within token limits."
+                ]
+                logger.warning(
+                    "Attempt %d JSON decode failed for %s: %s",
+                    attempt + 1,
+                    req.output_kind.value,
+                    exc,
+                )
             except ValueError as exc:
                 if "is required for" in str(exc) or "Unsupported" in str(exc):
                     raise
+                last_validation_exc = None
                 last_errors = [str(exc)]
             except Exception as exc:
                 if model_used == LLMModelName.GPT_4O_MINI and _is_openai_fallback_error(exc):
@@ -229,7 +251,21 @@ class LLMRouter:
                 else:
                     raise
 
+        if last_validation_exc is not None:
+            logger.error(
+                "Validation failed after repair retry for %s:\n%s",
+                req.output_kind.value,
+                last_validation_exc,
+            )
+        else:
+            logger.error(
+                "Validation failed after repair retry for %s: %s",
+                req.output_kind.value,
+                last_errors,
+            )
+
+        concise_reason = "; ".join(last_errors)[:400] if last_errors else "unknown validation error"
         raise LLMGenerationError(
-            f"Generation failed validation after repair retry for {req.output_kind.value}.",
+            f"Generation failed validation after repair retry for {req.output_kind.value}: {concise_reason}",
             errors=last_errors,
         )

@@ -218,7 +218,8 @@ async def test_gemini_client_cbse_and_college_configs():
     assert paper.paper_metadata.total_marks == 40
     cfg_cbse = fake_gem.calls[0]["config"]
     assert cfg_cbse.temperature == 0.35
-    assert cfg_cbse.max_output_tokens == 16384
+    assert cfg_cbse.max_output_tokens >= 32768
+    assert cfg_cbse.thinking_config.thinking_budget == 1024
 
     college = await client.generate_college_notes(
         syllabus_or_chapter_text="RLC circuit",
@@ -228,7 +229,8 @@ async def test_gemini_client_cbse_and_college_configs():
     assert college.doc_type == "college_notes"
     cfg_col = fake_gem.calls[1]["config"]
     assert cfg_col.temperature == 0.2
-    assert cfg_col.max_output_tokens == 16384
+    assert cfg_col.max_output_tokens >= 32768
+    assert cfg_col.thinking_config.thinking_budget == 1024
 
 
 @pytest.mark.asyncio
@@ -411,3 +413,166 @@ async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
     )
     assert model_sheet.value == "gemini-2.5-flash"
     assert doc_sheet.doc_type == "cheat_sheet"
+
+
+@pytest.mark.asyncio
+async def test_school_notes_normalization_and_repair_retry_for_multi_topic_chapter():
+    # Payload 1: Realistic multi-topic Life Processes quirks + missing summary_slides (triggers repair retry)
+    quirky_missing_summary = json.dumps(
+        {
+            "doc_type": "school_notes",
+            "class_level": 10,
+            "subject": "Science",
+            "language": "english",
+            "chapter_title": "Life Processes (NCERT Chapter 5)",
+            "learning_objectives": ["Understand nutrition", "Understand respiration", "3", "4", "5", "6", "7 extra"],
+            "topics": [
+                {
+                    "topic_title": "Nutrition in Plants and Humans",
+                    "zero_to_hero_intro": "Har living organism ko kaam karne ke liye energy chahiye hoti hai.",
+                    "subtopics": [
+                        {
+                            "subtopic_title": "Autotrophic Nutrition & Photosynthesis",
+                            "slide_hint_title": "A very long slide hint title exceeding seventy characters that normalizer safely trims",
+                            "beginner_explanation": "Green plants sunlight ki help se CO2 aur water ko glucose mein convert karte hain.",
+                            "core_concepts": ["Chlorophyll absorbs light", "Stomata control gas exchange"],
+                            "exam_keywords": None,
+                            "callouts": None,
+                            "formulas": None,
+                            "worked_examples": None,
+                            "tables": [
+                                {
+                                    "caption": "Photosynthesis Raw Materials",
+                                    "headers": ["Input", "Count"],
+                                    "rows": [["CO2", 6], ["H2O", 6]],
+                                }
+                            ],
+                            "diagrams": [
+                                {
+                                    "pdf_diagram_id": "diag_0_1",
+                                    "web_search_query": "stomata diagram",
+                                    "caption": "Open and closed stomata",
+                                }
+                            ],
+                            "flowcharts": None,
+                            "subtopic_questions": [
+                                {
+                                    "question_text": "Write the balanced chemical equation for photosynthesis.",
+                                    "marks": 2,
+                                    "answer_text": "6CO2 + 6H2O -> C6H12O6 + 6O2 in sunlight and chlorophyll.",
+                                }
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "topic_title": "Respiration and Excretion",
+                    "zero_to_hero_intro": "Cellular respiration releases ATP from glucose inside mitochondria.",
+                    "subtopics": [
+                        {
+                            "subtopic_title": "Aerobic vs Anaerobic Respiration",
+                            "slide_hint_title": "Respiration Types",
+                            "beginner_explanation": "Oxygen ki presence mein complete breakdown hota hai aur 38 ATP milte hain.",
+                            "core_concepts": ["Glycolysis in cytoplasm", "Krebs cycle in mitochondria"],
+                            "subtopic_questions": [
+                                {
+                                    "question_text": "Where does pyruvate break down in presence of oxygen?",
+                                    "marks": 1,
+                                    "answer_text": "Inside the mitochondria.",
+                                }
+                            ],
+                        }
+                    ],
+                },
+            ],
+            "summary_slides": [],  # Triggers Pydantic min_length=2 -> exact error passed on repair retry
+            "mixed_practice_questions": [
+                {
+                    "q_no": 1,
+                    "marks": 2,
+                    "question_text": "Differentiate between autotrophic and heterotrophic nutrition.",
+                    "model_answer": "Autotrophs make their own food; heterotrophs depend on others.",
+                    "marking_points": ["Own food synthesis", "Dependency"],
+                },
+                {
+                    "q_no": 2,
+                    "marks": 3,
+                    "question_text": "Explain the three events of photosynthesis.",
+                    "model_answer": "Absorption, conversion to chemical energy, reduction of CO2.",
+                    "marking_points": ["Light absorption", "Photolysis", "CO2 reduction"],
+                },
+                {
+                    "q_no": 3,
+                    "marks": 4,
+                    "question_text": "Case study on human digestive enzymes in stomach and small intestine.",
+                    "model_answer": "Pepsin digests proteins in acidic medium; trypsin acts in alkaline medium.",
+                    "marking_points": ["Pepsin + HCl", "Bile emulsification", "Trypsin"],
+                },
+                {
+                    "q_no": 4,
+                    "marks": 5,
+                    "question_text": "Describe double circulation in human heart with neat steps.",
+                    "model_answer": "Blood passes twice through the heart in one complete cycle.",
+                    "marking_points": ["Pulmonary circuit", "Systemic circuit", "Separation of oxygenated blood"],
+                },
+            ],
+        }
+    )
+
+    # Payload 2 (Repair Retry): Adds 2 summary_slides while retaining quirky normalizable fields
+    repaired_payload = json.loads(quirky_missing_summary)
+    repaired_payload["summary_slides"] = [
+        {
+            "slide_title": "Nutrition & Photosynthesis",
+            "bullet_points": ["Autotrophic vs heterotrophic", "Chlorophyll traps sunlight"],
+            "must_remember_formula_latex": None,
+        },
+        {
+            "slide_title": "Respiration Pathways",
+            "bullet_points": ["Cytoplasm glycolysis", "Mitochondria ATP synthesis"],
+            "must_remember_formula_latex": None,
+        },
+        {
+            "slide_title": "Transport & Excretion",
+            "bullet_points": ["Double circulation", "Nephron filtration"],
+            "must_remember_formula_latex": None,
+        },
+        {
+            "slide_title": "Extra 4th slide trimmed cleanly by normalizer",
+            "bullet_points": ["Bullet A", "Bullet B"],
+            "must_remember_formula_latex": None,
+        },
+    ]
+
+    fake_gem = _FakeGeminiClient([quirky_missing_summary, json.dumps(repaired_payload)])
+    gem_client = GeminiLLMClient(client=fake_gem, model="gemini-2.5-flash", max_output_tokens=16384)
+    router = LLMRouter(
+        gemini_client=gem_client,
+        settings=Settings(llm_provider_mode="hybrid", openai_api_key=""),
+    )
+
+    doc, model_used = await router.generate(
+        RouterRequest(
+            output_kind=OutputKind.SCHOOL_NOTES,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language="Formal English",
+            chapters=[{"name": "Life Processes", "content": "Full 16-page chapter text"}],
+            combined_text="Full 16-page chapter text",
+            available_pdf_diagrams=[{"id": "diag_0_1", "description": "Stomata"}],
+        )
+    )
+
+    assert model_used.value == "gemini-2.5-flash"
+    assert len(doc.topics) == 2
+    assert len(doc.summary_slides) == 3  # 4th slide trimmed automatically
+    assert len(doc.learning_objectives) == 6  # 7th objective trimmed automatically
+    assert doc.topics[0].subtopics[0].tables[0].rows == [["CO2", "6"], ["H2O", "6"]]
+    assert doc.topics[0].subtopics[0].diagrams[0].web_search_query is None
+    assert len(doc.topics[0].subtopics[0].slide_hint_title) <= 70
+
+    # Verify token budget & exact validation error passed on retry
+    assert fake_gem.calls[0]["config"].max_output_tokens >= 32768
+    assert "<validation_errors_to_fix>" in fake_gem.calls[1]["contents"]
+    assert "summary_slides" in fake_gem.calls[1]["contents"]

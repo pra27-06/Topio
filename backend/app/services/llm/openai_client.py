@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.common import ClassBand
 from app.schemas.notes import SchoolNotesDocument
+from app.services.llm.normalizer import normalize_and_validate
 from app.services.llm.prompts.cheat_sheet import (
     CHEATSHEET_9_16_PROMPT,
     build_cheat_sheet_user_prompt,
@@ -85,7 +86,7 @@ class OpenAILLMClient:
         content = completion.choices[0].message.content
         if not content:
             raise ValueError("OpenAI returned an empty response for SchoolNotesDocument.")
-        return SchoolNotesDocument.model_validate_json(content)
+        return normalize_and_validate(content, SchoolNotesDocument)
 
     async def generate_cheat_sheet(
         self,
@@ -129,4 +130,4 @@ class OpenAILLMClient:
         content = completion.choices[0].message.content
         if not content:
             raise ValueError("OpenAI returned an empty response for CheatSheetDocument.")
-        return CheatSheetDocument.model_validate_json(content)
+        return normalize_and_validate(content, CheatSheetDocument)

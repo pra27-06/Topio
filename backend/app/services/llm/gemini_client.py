@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from google import genai
 from google.genai import types
@@ -13,6 +13,7 @@ from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
 from app.schemas.common import ClassBand
 from app.schemas.notes import SchoolNotesDocument
+from app.services.llm.normalizer import normalize_and_validate
 from app.services.llm.prompts.cbse_and_college import (
     CBSE_PAPER_PROMPT,
     CBSE_PAPER_RESPONSE_SCHEMA,
@@ -30,6 +31,9 @@ from app.services.llm.prompts.school_notes import (
     build_school_notes_user_prompt,
 )
 
+_MIN_GEMINI_OUTPUT_TOKENS = 32768
+_THINKING_BUDGET_TOKENS = 1024
+
 
 def _append_repair_feedback(user_prompt: str, repair_errors: list[str] | None, header: str) -> str:
     if not repair_errors:
@@ -39,6 +43,28 @@ def _append_repair_feedback(user_prompt: str, repair_errors: list[str] | None, h
         f"{user_prompt}\n\n<validation_errors_to_fix>\n"
         f"{header}\n{errors_block}\n</validation_errors_to_fix>"
     )
+
+
+def _build_generation_config(
+    *,
+    system_instruction: str,
+    temperature: float,
+    max_output_tokens: int,
+    response_schema: Any,
+) -> types.GenerateContentConfig:
+    kwargs: dict[str, Any] = {
+        "system_instruction": system_instruction,
+        "temperature": temperature,
+        "max_output_tokens": max(max_output_tokens, _MIN_GEMINI_OUTPUT_TOKENS),
+        "response_mime_type": "application/json",
+        "response_schema": response_schema,
+    }
+    if hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields:
+        try:
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=_THINKING_BUDGET_TOKENS)
+        except Exception:
+            pass
+    return types.GenerateContentConfig(**kwargs)
 
 
 class GeminiLLMClient:
@@ -52,7 +78,10 @@ class GeminiLLMClient:
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
-        self._max_output_tokens = max_output_tokens or settings.gemini_max_output_tokens
+        self._max_output_tokens = max(
+            max_output_tokens or settings.gemini_max_output_tokens,
+            _MIN_GEMINI_OUTPUT_TOKENS,
+        )
         if client is not None:
             self._client = client
         else:
@@ -86,18 +115,17 @@ class GeminiLLMClient:
         response = await self._client.aio.models.generate_content(
             model=self._model,
             contents=user_prompt,
-            config=types.GenerateContentConfig(
+            config=_build_generation_config(
                 system_instruction=SCHOOL_NOTES_PROMPT,
                 temperature=0.25,
                 max_output_tokens=self._max_output_tokens,
-                response_mime_type="application/json",
                 response_schema=SchoolNotesDocument,
             ),
         )
         text = getattr(response, "text", None)
         if not text:
             raise ValueError("Gemini returned an empty response for SchoolNotesDocument.")
-        return SchoolNotesDocument.model_validate_json(text)
+        return normalize_and_validate(text, SchoolNotesDocument)
 
     async def generate_cheat_sheet(
         self,
@@ -123,18 +151,17 @@ class GeminiLLMClient:
         response = await self._client.aio.models.generate_content(
             model=self._model,
             contents=user_prompt,
-            config=types.GenerateContentConfig(
+            config=_build_generation_config(
                 system_instruction=CHEATSHEET_9_16_PROMPT,
                 temperature=0.2,
                 max_output_tokens=self._max_output_tokens,
-                response_mime_type="application/json",
                 response_schema=CheatSheetDocument,
             ),
         )
         text = getattr(response, "text", None)
         if not text:
             raise ValueError("Gemini returned an empty response for CheatSheetDocument.")
-        return CheatSheetDocument.model_validate_json(text)
+        return normalize_and_validate(text, CheatSheetDocument)
 
     async def generate_cbse_paper(
         self,
@@ -162,18 +189,17 @@ class GeminiLLMClient:
         response = await self._client.aio.models.generate_content(
             model=self._model,
             contents=user_prompt,
-            config=types.GenerateContentConfig(
+            config=_build_generation_config(
                 system_instruction=CBSE_PAPER_PROMPT,
                 temperature=0.35,
                 max_output_tokens=self._max_output_tokens,
-                response_mime_type="application/json",
                 response_schema=CBSE_PAPER_RESPONSE_SCHEMA,
             ),
         )
         text = getattr(response, "text", None)
         if not text:
             raise ValueError("Gemini returned an empty response for CbseQuestionPaperDocument.")
-        return CbseQuestionPaperDocument.model_validate_json(text)
+        return normalize_and_validate(text, CbseQuestionPaperDocument)
 
     async def generate_college_notes(
         self,
@@ -199,15 +225,14 @@ class GeminiLLMClient:
         response = await self._client.aio.models.generate_content(
             model=self._model,
             contents=user_prompt,
-            config=types.GenerateContentConfig(
+            config=_build_generation_config(
                 system_instruction=COLLEGE_NOTES_PROMPT,
                 temperature=0.2,
                 max_output_tokens=self._max_output_tokens,
-                response_mime_type="application/json",
                 response_schema=COLLEGE_NOTES_RESPONSE_SCHEMA,
             ),
         )
         text = getattr(response, "text", None)
         if not text:
             raise ValueError("Gemini returned an empty response for CollegeNotesDocument.")
-        return CollegeNotesDocument.model_validate_json(text)
+        return normalize_and_validate(text, CollegeNotesDocument)
