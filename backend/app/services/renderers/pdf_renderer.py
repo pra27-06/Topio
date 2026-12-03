@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import html as html_lib
 import re
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from playwright.async_api import async_playwright
+from playwright.sync_api import sync_playwright
 
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
@@ -192,6 +194,58 @@ def _katex_uris() -> tuple[str | None, str | None, str | None]:
     return None, None, None
 
 
+def _render_html_sync(
+    *,
+    html_path: Path,
+    pdf_path: Path,
+    output_dir: Path,
+    is_cheat_sheet: bool,
+) -> Path | None:
+    """Run headless Chromium PDF/PNG rendering in a worker thread with its own event loop."""
+    # Ensure worker threads on Windows use ProactorEventLoop so Chromium subprocesses spawn cleanly
+    # even when the main Uvicorn `--reload` loop uses SelectorEventLoop.
+    if hasattr(asyncio, "WindowsProactorEventLoopPolicy"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+
+    png_path: Path | None = None
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        try:
+            context = browser.new_context(
+                viewport={"width": 540, "height": 960}
+                if is_cheat_sheet
+                else {"width": 1024, "height": 1448},
+                device_scale_factor=2 if is_cheat_sheet else 1,
+            )
+            page = context.new_page()
+            page.goto(html_path.resolve().as_uri(), wait_until="load")
+            page.wait_for_function("() => window.__katexReady === true", timeout=15000)
+            page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
+
+            if is_cheat_sheet:
+                page.pdf(
+                    path=str(pdf_path),
+                    width="540px",
+                    height="960px",
+                    print_background=True,
+                    margin={"top": "0px", "right": "0px", "bottom": "0px", "left": "0px"},
+                )
+                png_path = output_dir / "cheat_sheet_9_16.png"
+                page.screenshot(path=str(png_path), full_page=False)
+            else:
+                page.pdf(
+                    path=str(pdf_path),
+                    format="A4",
+                    print_background=True,
+                    prefer_css_page_size=True,
+                )
+        finally:
+            browser.close()
+    return png_path
+
+
 async def render_pdf_and_png(
     payload: TopioRenderPayload,
     output_dir: Path,
@@ -252,41 +306,12 @@ async def render_pdf_and_png(
     html_path.write_text(rendered_html, encoding="utf-8")
 
     pdf_path = output_dir / "output.pdf"
-    png_path: Path | None = None
-
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=True)
-        try:
-            is_cheat_sheet = isinstance(doc, CheatSheetDocument)
-            context = await browser.new_context(
-                viewport={"width": 540, "height": 960}
-                if is_cheat_sheet
-                else {"width": 1024, "height": 1448},
-                device_scale_factor=2 if is_cheat_sheet else 1,
-            )
-            page = await context.new_page()
-            await page.goto(html_path.resolve().as_uri(), wait_until="load")
-            await page.wait_for_function("() => window.__katexReady === true", timeout=15000)
-            await page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
-
-            if is_cheat_sheet:
-                await page.pdf(
-                    path=str(pdf_path),
-                    width="540px",
-                    height="960px",
-                    print_background=True,
-                    margin={"top": "0px", "right": "0px", "bottom": "0px", "left": "0px"},
-                )
-                png_path = output_dir / "cheat_sheet_9_16.png"
-                await page.screenshot(path=str(png_path), full_page=False)
-            else:
-                await page.pdf(
-                    path=str(pdf_path),
-                    format="A4",
-                    print_background=True,
-                    prefer_css_page_size=True,
-                )
-        finally:
-            await browser.close()
+    png_path = await asyncio.to_thread(
+        _render_html_sync,
+        html_path=html_path,
+        pdf_path=pdf_path,
+        output_dir=output_dir,
+        is_cheat_sheet=isinstance(doc, CheatSheetDocument),
+    )
 
     return RenderArtifacts(pdf_path=pdf_path, png_path=png_path)
