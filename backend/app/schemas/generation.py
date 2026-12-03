@@ -35,8 +35,6 @@ class GenerateRequest(StrictBaseModel):
     @model_validator(mode="after")
     def validate_v1_mode_rules(self) -> "GenerateRequest":
         if self.mode == GenerationMode.COLLEGE_UG:
-            if self.output_kind == OutputKind.CBSE_PAPER:
-                raise ValueError("College test paper generation is excluded from v1 scope.")
             if self.output_kind == OutputKind.SCHOOL_NOTES:
                 raise ValueError("school_notes requires mode='school_cbse'.")
         if self.mode == GenerationMode.SCHOOL_CBSE:

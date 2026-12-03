@@ -4,6 +4,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  FileCheck2,
   Lightbulb,
   Square,
 } from "lucide-react";
@@ -79,13 +80,17 @@ export function NotesReader({
   diagrams,
   combinedHash,
   requestHash,
+  onGenerateTestPaper,
 }: {
   doc: SchoolNotesDocument | CollegeNotesDocument;
   diagrams: DiagramAsset[];
   combinedHash?: string | null;
   requestHash?: string | null;
+  onGenerateTestPaper?: () => void;
 }) {
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [collegeTab, setCollegeTab] = useState<"notes" | "questions">("notes");
+  const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
 
   if (doc.doc_type === "school_notes") {
     return (
@@ -332,6 +337,81 @@ export function NotesReader({
   }
 
   // --- College Notes Document ---
+  const importantQuestionsSection = (
+    <section className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold text-slate-900">
+          Important University Exam Questions ({doc.possible_university_exam_questions.length})
+        </h2>
+        {onGenerateTestPaper && (
+          <button
+            type="button"
+            onClick={onGenerateTestPaper}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700"
+          >
+            <FileCheck2 className="h-3.5 w-3.5" />
+            Generate Test Paper from Syllabus
+          </button>
+        )}
+      </div>
+      {doc.possible_university_exam_questions.map((uq) => {
+        const showHints = Boolean(revealedHints[uq.question_number]);
+        return (
+          <div
+            key={uq.question_number}
+            className="rounded-xl border border-sky-200 bg-white/90 p-3.5 text-xs"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 font-semibold text-slate-900">
+                <div>
+                  <strong>Q{uq.question_number}.</strong>{" "}
+                  <MathText text={uq.question_text_latex} />
+                </div>
+                <div className="text-[11px] font-medium text-sky-800">
+                  Topic: {uq.topic_covered}
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                {uq.marks}M · {uq.expected_length_pages}
+              </span>
+            </div>
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setRevealedHints((prev) => ({
+                    ...prev,
+                    [uq.question_number]: !prev[uq.question_number],
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+              >
+                {showHints ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" /> Hide Answer Structure
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" /> Show Answer Checklist
+                  </>
+                )}
+              </button>
+              {showHints && (
+                <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-slate-700">
+                  {uq.answer_structure_hints.map((h, hi) => (
+                    <li key={hi}>
+                      <MathText text={h} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+
   return (
     <div className="space-y-5">
       <div className="border-b border-slate-200/80 pb-4">
@@ -345,7 +425,50 @@ export function NotesReader({
         <p className="mt-1 text-xs font-medium text-slate-500">
           Estimated revision time: {doc.module_metadata.estimated_study_time_minutes} mins
         </p>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setCollegeTab("notes")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                collegeTab === "notes"
+                  ? "bg-sky-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Full Notes &amp; Syllabus
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollegeTab("questions")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                collegeTab === "questions"
+                  ? "bg-violet-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Important Questions ({doc.possible_university_exam_questions.length})
+            </button>
+          </div>
+
+          {onGenerateTestPaper && (
+            <button
+              type="button"
+              onClick={onGenerateTestPaper}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              Generate Test Paper
+            </button>
+          )}
+        </div>
       </div>
+
+      {collegeTab === "questions" ? (
+        importantQuestionsSection
+      ) : (
+        <>
 
       {/* Interactive Syllabus Check-Sheet */}
       <section className="rounded-2xl border border-sky-200 bg-sky-50/75 p-4">
@@ -581,34 +704,9 @@ export function NotesReader({
         );
       })}
 
-      {/* Possible University Exam Questions */}
-      <section className="space-y-2.5">
-        <h2 className="text-lg font-extrabold text-slate-900">
-          Possible University Exam Questions (5–7 Marks)
-        </h2>
-        {doc.possible_university_exam_questions.map((uq) => (
-          <div
-            key={uq.question_number}
-            className="rounded-xl border border-sky-200 bg-white/90 p-3.5 text-xs"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="font-semibold text-slate-900">
-                <strong>Q{uq.question_number}.</strong> <MathText text={uq.question_text_latex} />
-              </div>
-              <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
-                {uq.marks}M · {uq.expected_length_pages}
-              </span>
-            </div>
-            <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-slate-600">
-              {uq.answer_structure_hints.map((h, hi) => (
-                <li key={hi}>
-                  <MathText text={h} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
+      {importantQuestionsSection}
+        </>
+      )}
     </div>
   );
 }

@@ -192,10 +192,11 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
 
 ### NON-NEGOTIABLE RULES
 
-1. STRICT SOURCE GROUNDING (ZERO HALLUCINATION):
-  - Every question, formula, theorem, chemical reaction, and conceptual fact MUST come strictly from the provided chapter PDF text(s).
-  - Never introduce out-of-syllabus or higher-grade concepts not present in the source text.
-  - If multiple chapter PDFs are supplied, distribute questions proportionally across all provided chapters and tag every question with its exact `source_chapter`.
+1. STRICT SOURCE & SYLLABUS-ONLY GROUNDING (ZERO OFF-SYLLABUS DRIFT):
+  - Every question, formula, theorem, chemical reaction, derivation, and conceptual fact MUST come strictly from the provided chapter PDF or written syllabus text(s).
+  - Treat the student's provided syllabus/chapter list as an exact boundary: NEVER invent off-syllabus topics or pull unrelated material from outside the provided text.
+  - If multiple chapter/unit blocks are supplied, distribute questions proportionally across all provided sections and tag every question with its exact `source_chapter`.
+  - If `<class>` is `"College / University (UG)"`, frame questions at college/engineering semester exam depth (testing definitions, derivations, numericals, and conceptual applications from the given syllabus) while still matching the exact Section A–E blueprint structure and marks.
 
 2. EXACT BLUEPRINT & ARITHMETIC COMPLIANCE:
   - Follow the exact question counts, numbering, section IDs (A, B, C, D, E), marks per question, and `internal_choices_count` defined in the input Blueprint JSON.
@@ -584,8 +585,9 @@ Your output JSON directly feeds two automated pipelines:
   - **`Hinglish`**: Natural Indian engineering coaching style in Romanized Hindi + English (e.g., "Impulse response ka matlab simple words mein yeh hai ki jab hum system ko ek sharp unit pulse input dete hain, toh system ka output reaction kaisa hota hai.").
     - CRITICAL: Keep ALL technical engineering terms, theorem names, textbook definitions (you may add a short Hinglish explanation right after), SI units, table column headers, and LaTeX equations in standard English. Always clearly explain every new technical term in simple Hinglish.
 
-4. MANDATORY SYLLABUS CHECK-SHEET (FIRST SECTION):
-  - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF into `syllabus_check_sheet` in sequential order so students can tick them off while revising.
+4. MANDATORY SYLLABUS CHECK-SHEET & STRICT SYLLABUS BOUNDARY:
+  - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF or pasted written syllabus into `syllabus_check_sheet` in sequential order so students can tick them off while revising.
+  - Treat `<source_pdf_text>` as the exact syllabus scope: cover EVERY listed topic thoroughly, and DO NOT add unrelated external topics that the student did not give.
   - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
 
 5. ZERO-SKIP STEP-BY-STEP DERIVATIONS & SOLVED NUMERICALS:
@@ -605,8 +607,8 @@ Your output JSON directly feeds two automated pipelines:
   - Otherwise, set `pdf_diagram_id` to `null` and provide a clean, specific textbook query in `web_search_query` (e.g., `"PN junction diode VI characteristics graph forward reverse bias labeled"`) so our backend fetches the actual diagram from the web.
   - NEVER populate both `pdf_diagram_id` and `web_search_query` at the same time. If no diagram is helpful, set `diagram` to `null`.
 
-8. POSSIBLE UNIVERSITY EXAM QUESTIONS (FINAL SECTION):
-  - End with `possible_university_exam_questions` containing high-probability **5 to 7 mark university exam questions** covering the uploaded syllabus, complete with marks, expected page length (`"1.5 - 2 pages"`), and exact `answer_structure_hints` telling the student what to write to get full marks.
+8. IMPORTANT UNIVERSITY EXAM QUESTION BANK (FINAL SECTION):
+  - End with `possible_university_exam_questions` containing **8 to 14** high-probability **5 to 7 mark university exam questions** strictly covering every topic in the provided syllabus/PDF, complete with marks, expected page length (`"1.5 - 2 pages"`), and exact `answer_structure_hints` telling the student what to write to get full marks. Never ask questions outside the student's given syllabus.
 
 9. KATEX & JSON RENDERING COMPATIBILITY:
   - Use ONLY standard KaTeX-compatible LaTeX: inline math in `$ ... $` and display equations in `$$ ... $$`.

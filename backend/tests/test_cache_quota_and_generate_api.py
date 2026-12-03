@@ -200,3 +200,56 @@ def test_generate_endpoint_cache_hit_vs_miss_and_blueprints():
         assert quota_resp.json()["daily_limit"] == 3
     finally:
         app.dependency_overrides.clear()
+
+
+def test_college_written_syllabus_allows_test_paper_generation():
+    from app.schemas.generation import GenerateRequest
+    from app.services.llm.router import LLMRouter, RouterRequest
+
+    req = GenerateRequest.model_validate(
+        {
+            "mode": "college_ug",
+            "class_level": None,
+            "subject": "Operating Systems",
+            "language": "Formal English",
+            "output_kind": "cbse_paper",
+            "total_marks": 40,
+            "difficulty": "Board-Level",
+            "input_pdf_hashes": ["syllabus_os_unit1"],
+            "chapters": [
+                {
+                    "name": "Unit 1: Process Scheduling",
+                    "content": "FCFS, SJF, Round Robin, Priority Scheduling, Producer-Consumer Deadlocks.",
+                }
+            ],
+            "ingestion_diagrams": [],
+        }
+    )
+    assert req.mode.value == "college_ug"
+    assert req.output_kind.value == "cbse_paper"
+
+    captured: dict = {}
+
+    class _FakeGemini:
+        async def generate_cbse_paper(self, **kwargs):
+            captured.update(kwargs)
+            return CbseQuestionPaperDocument.model_validate(_build_valid_40m_cbse_paper())
+
+    import asyncio
+
+    router = LLMRouter(gemini_client=_FakeGemini())
+    router_req = RouterRequest(
+        output_kind=req.output_kind,
+        class_level=req.class_level,
+        class_band="college",
+        subject=req.subject,
+        language=req.language.value,
+        chapters=[{"name": ch.name, "content": ch.content} for ch in req.chapters],
+        combined_text=req.chapters[0].content,
+        available_pdf_diagrams=[],
+        total_marks=req.total_marks,
+        difficulty=req.difficulty,
+    )
+    doc, _ = asyncio.run(router.generate(router_req))
+    assert doc.doc_type == "cbse_paper"
+    assert captured["class_level"] == "College / University (UG)"

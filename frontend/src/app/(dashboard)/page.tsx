@@ -20,10 +20,28 @@ import {
 } from "@/lib/api-client";
 import type { CheatSheetDocument, OutputKind } from "@/lib/schemas";
 
+async function computeTextSha256(text: string): Promise<string> {
+  if (typeof window !== "undefined" && window.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(text);
+    const digest = await window.crypto.subtle.digest("SHA-256", encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv1a_${(hash >>> 0).toString(16)}`;
+}
+
 export default function WorkspacePage() {
   const { mode, language, outputKind, setOutputKind, setQuotaRemaining } = useWorkspace();
 
   const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null);
+  const [syllabusTitle, setSyllabusTitle] = useState<string>("");
+  const [syllabusText, setSyllabusText] = useState<string>("");
   const [classLevel, setClassLevel] = useState<number>(10);
   const [subject, setSubject] = useState<string>("Science");
   const [totalMarks, setTotalMarks] = useState<40 | 80>(40);
@@ -36,8 +54,13 @@ export default function WorkspacePage() {
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [lastCheatSheet, setLastCheatSheet] = useState<CheatSheetDocument | null>(null);
 
+  const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
+  const trimmedSyllabus = syllabusText.trim();
+  const hasSyllabus = trimmedSyllabus.length >= 10;
+  const hasSources = hasPdfs || hasSyllabus;
+
   async function runGeneration(kindOverride?: OutputKind) {
-    if (!ingestResult || ingestResult.documents.length === 0) return;
+    if (!hasSources) return;
 
     const targetKind = kindOverride ?? outputKind;
     if (kindOverride) setOutputKind(kindOverride);
@@ -53,6 +76,32 @@ export default function WorkspacePage() {
         setLoadingStage("Generating & rendering PDF/PPTX...");
       }, 900);
 
+      const inputHashes: string[] = ingestResult
+        ? ingestResult.documents.map((d) => d.sha256_hash)
+        : [];
+      const chapters: { name: string; content: string }[] = ingestResult
+        ? ingestResult.documents.map((d) => ({
+            name: d.chapter_title || d.filename,
+            content: d.full_text,
+          }))
+        : [];
+
+      if (hasSyllabus) {
+        const cleanTitle = syllabusTitle.trim() || `${subject.trim() || "Written"} Syllabus`;
+        const syllabusHash = await computeTextSha256(`${cleanTitle}\n${trimmedSyllabus}`);
+        inputHashes.push(`syllabus_${syllabusHash}`);
+        chapters.push({ name: cleanTitle, content: trimmedSyllabus });
+      }
+
+      const combinedParts: string[] = [];
+      if (ingestResult?.combined_text_for_prompt) {
+        combinedParts.push(ingestResult.combined_text_for_prompt);
+      }
+      if (hasSyllabus) {
+        const cleanTitle = syllabusTitle.trim() || `${subject.trim() || "Written"} Syllabus`;
+        combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
+      }
+
       const res = await generateOutput({
         mode,
         class_level: mode === "school_cbse" ? classLevel : null,
@@ -61,13 +110,10 @@ export default function WorkspacePage() {
         output_kind: targetKind,
         total_marks: totalMarks,
         difficulty,
-        input_pdf_hashes: ingestResult.documents.map((d) => d.sha256_hash),
-        chapters: ingestResult.documents.map((d) => ({
-          name: d.chapter_title || d.filename,
-          content: d.full_text,
-        })),
-        combined_text: ingestResult.combined_text_for_prompt,
-        ingestion_diagrams: ingestResult.diagrams,
+        input_pdf_hashes: inputHashes,
+        chapters,
+        combined_text: combinedParts.join("\n\n"),
+        ingestion_diagrams: ingestResult?.diagrams ?? [],
         branding,
       });
 
@@ -136,6 +182,10 @@ export default function WorkspacePage() {
           <MultiPdfDropzone
             ingestResult={ingestResult}
             onIngestComplete={setIngestResult}
+            syllabusTitle={syllabusTitle}
+            setSyllabusTitle={setSyllabusTitle}
+            syllabusText={syllabusText}
+            setSyllabusText={setSyllabusText}
           />
           <OutputConfigPanel
             classLevel={classLevel}
@@ -146,7 +196,7 @@ export default function WorkspacePage() {
             setTotalMarks={setTotalMarks}
             difficulty={difficulty}
             setDifficulty={setDifficulty}
-            canGenerate={Boolean(ingestResult && ingestResult.documents.length > 0)}
+            canGenerate={hasSources}
             generating={generating}
             loadingStage={loadingStage}
             onGenerate={() => void runGeneration()}
@@ -239,6 +289,7 @@ export default function WorkspacePage() {
                     diagrams={result.payload.diagrams}
                     combinedHash={ingestResult?.combined_hash}
                     requestHash={result.request_hash}
+                    onGenerateTestPaper={() => void runGeneration("cbse_paper")}
                   />
                 )}
               </div>
@@ -266,7 +317,7 @@ export default function WorkspacePage() {
           <ExportAndPreviewPanel
             exports={result?.exports ?? null}
             cheatSheetDoc={lastCheatSheet}
-            hasPdfs={Boolean(ingestResult && ingestResult.documents.length > 0)}
+            hasPdfs={hasSources}
             generating={generating}
             onQuickGenerateCheatSheet={() => void runGeneration("cheat_sheet")}
           />

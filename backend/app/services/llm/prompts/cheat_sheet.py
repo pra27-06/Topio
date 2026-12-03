@@ -31,8 +31,8 @@ Your task is to pack the ENTIRE uploaded textbook/syllabus PDF text into an ultr
   - `quick_comparison_table`: primary high-yield contrast table (3–4 cols, up to 6 rows) + `extra_comparison_tables`: up to 2 additional comparison tables if the chapter has multiple key contrasts (e.g. Aerobic vs Anaerobic, Arteries vs Veins, Xylem vs Phloem).
   - `exam_traps_or_mnemonics`: 4 to 10 common board traps, exceptions, and sharp memory hooks.
 
-4. GROUNDED IN SOURCE TEXT:
-  - Derive every fact strictly from `<source_pdf_text>`. Set `doc_type` to `"cheat_sheet"` and escape all LaTeX backslashes cleanly for JSON.
+4. STRICTLY GROUNDED IN PROVIDED SOURCE / WRITTEN SYLLABUS:
+  - Derive every fact, formula, and topic strictly from `<source_pdf_text>`. Never add off-syllabus topics that were not in the provided syllabus or PDF. Set `doc_type` to `"cheat_sheet"` and escape all LaTeX backslashes cleanly for JSON.
 """.strip()
 
 

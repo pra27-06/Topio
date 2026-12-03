@@ -126,7 +126,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     (nextMode: GenerationMode) => {
       setModeState(nextMode);
       if (nextMode === "college_ug") {
-        if (outputKind === "school_notes" || outputKind === "cbse_paper") {
+        if (outputKind === "school_notes") {
           setOutputKind("college_notes");
         }
       } else {

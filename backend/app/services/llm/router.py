@@ -176,10 +176,13 @@ class LLMRouter:
             return doc, validate_cheat_sheet(doc)
 
         if kind == OutputKind.CBSE_PAPER:
-            if req.class_level is None:
-                raise ValueError("class_level (6-12) is required for cbse_paper.")
+            effective_class_level = (
+                f"Class {req.class_level}"
+                if req.class_level is not None
+                else "College / University (UG)"
+            )
             doc = await self._get_gemini().generate_cbse_paper(
-                class_level=f"Class {req.class_level}",
+                class_level=effective_class_level,
                 subject=req.subject,
                 total_marks=req.total_marks,
                 difficulty=req.difficulty,

@@ -53,6 +53,7 @@ export function OutputConfigPanel({
   const collegeOutputs: { kind: OutputKind; label: string }[] = [
     { kind: "college_notes", label: "Notes & PPT" },
     { kind: "cheat_sheet", label: "9:16 Cheat Sheet" },
+    { kind: "cbse_paper", label: "Test Paper" },
   ];
 
   const outputs = mode === "school_cbse" ? schoolOutputs : collegeOutputs;
@@ -145,11 +146,21 @@ export function OutputConfigPanel({
         </div>
       </div>
 
-      {mode === "school_cbse" && outputKind === "cbse_paper" && (
-        <div className="space-y-3 rounded-xl border border-violet-200/80 bg-violet-50/50 p-3">
+      {outputKind === "cbse_paper" && (
+        <div
+          className={`space-y-3 rounded-xl border p-3 ${
+            mode === "college_ug"
+              ? "border-sky-200/80 bg-sky-50/50"
+              : "border-violet-200/80 bg-violet-50/50"
+          }`}
+        >
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-violet-900">
-              CBSE Blueprint Marks
+            <label
+              className={`mb-1 block text-[11px] font-bold ${
+                mode === "college_ug" ? "text-sky-900" : "text-violet-900"
+              }`}
+            >
+              {mode === "college_ug" ? "Test Paper Total Marks" : "CBSE Blueprint Marks"}
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               {([40, 80] as const).map((m) => (
@@ -159,18 +170,24 @@ export function OutputConfigPanel({
                   onClick={() => setTotalMarks(m)}
                   className={`rounded-lg py-1.5 text-xs font-bold transition ${
                     totalMarks === m
-                      ? "bg-violet-600 text-white"
-                      : "bg-white text-slate-700 hover:bg-violet-100"
+                      ? mode === "college_ug"
+                        ? "bg-sky-600 text-white"
+                        : "bg-violet-600 text-white"
+                      : "bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
-                  {m} Marks
+                  {mode === "college_ug" ? `${m} Marks (${m === 40 ? "Mid" : "End"})` : `${m} Marks`}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-violet-900">
+            <label
+              className={`mb-1 block text-[11px] font-bold ${
+                mode === "college_ug" ? "text-sky-900" : "text-violet-900"
+              }`}
+            >
               Difficulty Calibration
             </label>
             <div className="grid grid-cols-3 gap-1">
@@ -181,11 +198,13 @@ export function OutputConfigPanel({
                   onClick={() => setDifficulty(d)}
                   className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
                     difficulty === d
-                      ? "bg-violet-600 text-white"
-                      : "bg-white text-slate-700 hover:bg-violet-100"
+                      ? mode === "college_ug"
+                        ? "bg-sky-600 text-white"
+                        : "bg-violet-600 text-white"
+                      : "bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
-                  {d}
+                  {mode === "college_ug" && d === "Board-Level" ? "University" : d}
                 </button>
               ))}
             </div>
