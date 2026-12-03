@@ -37,6 +37,11 @@ def compute_request_hash(
         "output_kind": kind_val,
         "blueprint_id": (blueprint_id or "").strip() or None,
         "difficulty": (difficulty or "").strip() or None,
+        **(
+            {"sheet_version": "v2_deep"}
+            if kind_val == OutputKind.CHEAT_SHEET.value
+            else {}
+        ),
     }
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()

@@ -121,6 +121,21 @@ export function ExportAndPreviewPanel({
                 </div>
                 <div className="text-xs font-extrabold text-slate-900">{cheatSheetDoc.title}</div>
               </div>
+              {cheatSheetDoc.topic_revisions && cheatSheetDoc.topic_revisions.length > 0 && (
+                <div className="rounded-lg bg-violet-50 p-1.5">
+                  <div className="font-bold text-violet-900">
+                    All Topics ({cheatSheetDoc.topic_revisions.length})
+                  </div>
+                  {cheatSheetDoc.topic_revisions.map((t, i) => (
+                    <div key={i} className="mt-1">
+                      <span className="font-semibold">
+                        {i + 1}. {t.topic_name}:
+                      </span>{" "}
+                      {t.summary_points.slice(0, 2).join(" • ")}
+                    </div>
+                  ))}
+                </div>
+              )}
               {cheatSheetDoc.formula_cards.length > 0 && (
                 <div className="rounded-lg bg-amber-50 p-1.5">
                   <div className="font-bold text-amber-900">Key Formulas</div>

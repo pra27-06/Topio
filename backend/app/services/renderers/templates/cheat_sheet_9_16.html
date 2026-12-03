@@ -25,8 +25,8 @@
       background: #FFFFFF;
       color: {{ theme.pdf_text }};
       font-family: "Liberation Sans", "Noto Sans", "Segoe UI", Arial, sans-serif;
-      font-size: 9.2pt;
-      line-height: 1.32;
+      font-size: 7.2pt;
+      line-height: 1.24;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -35,30 +35,34 @@
       position: relative;
       width: 540px;
       height: 960px;
-      padding: 14px 16px;
+      padding: 9px 11px 7px 11px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       border: 2px solid {{ theme.pdf_accent }};
       background: #FFFFFF;
+      overflow: hidden;
     }
 
     .watermark {
       position: absolute;
-      top: 48%;
+      top: 50%;
       left: 50%;
       transform: translate(-50%, -50%) rotate(-32deg);
-      font-size: 28pt;
+      font-size: 26pt;
       font-weight: 700;
-      color: rgba(15, 23, 42, 0.05);
+      color: rgba(15, 23, 42, 0.04);
       white-space: nowrap;
       pointer-events: none;
+      z-index: 0;
     }
 
     .sheet-header {
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
       border-bottom: 2px solid {{ theme.pdf_accent }};
-      padding-bottom: 6px;
-      margin-bottom: 7px;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -66,216 +70,491 @@
     }
 
     .sheet-badge {
-      font-size: 7.5pt;
-      font-weight: 700;
+      font-size: 6.4pt;
+      font-weight: 800;
       text-transform: uppercase;
       color: {{ theme.pdf_accent }};
-      letter-spacing: 0.5px;
+      letter-spacing: 0.45px;
     }
 
     .sheet-title {
-      font-size: 13pt;
+      font-size: 11.4pt;
       font-weight: 800;
-      margin: 2px 0 0 0;
+      line-height: 1.15;
+      margin: 1px 0 0 0;
       color: {{ theme.pdf_text }};
     }
 
+    .sheet-body {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sheet-scaler {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+
     .section-card {
+      flex-shrink: 0;
       border: 1px solid {{ theme.pdf_border }};
-      border-left: 3.5px solid {{ theme.pdf_accent }};
-      border-radius: 5px;
-      padding: 6px 8px;
-      margin-bottom: 6px;
+      border-left: 3px solid {{ theme.pdf_accent }};
+      border-radius: 4px;
+      padding: 4px 6px;
       background: #FFFFFF;
+      min-width: 0;
     }
 
     .section-heading {
-      font-size: 8.5pt;
+      font-size: 6.8pt;
       font-weight: 800;
       text-transform: uppercase;
+      letter-spacing: 0.35px;
       color: {{ theme.pdf_accent }};
-      margin: 0 0 4px 0;
+      margin: 0 0 3px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
+    /* Topic-by-Topic Chapter Map */
+    .topics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .topic-card {
+      border: 1px solid {{ theme.pdf_border }};
+      border-radius: 4px;
+      padding: 3.5px 5px;
+      background: #FAFCFF;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .topic-card.span-two {
+      grid-column: span 2;
+    }
+
+    .topic-card-title {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 7.1pt;
+      font-weight: 800;
+      color: {{ theme.pdf_text }};
+      margin-bottom: 2px;
+      line-height: 1.15;
+    }
+
+    .topic-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 13px;
+      height: 13px;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: {{ theme.pdf_accent }};
+      color: #FFFFFF;
+      font-size: 6.2pt;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .topic-flow {
+      font-size: 6.2pt;
+      font-weight: 700;
+      color: {{ theme.pdf_accent }};
+      background: {{ theme.pdf_accent_soft }};
+      border-radius: 3px;
+      padding: 1.5px 4px;
+      margin-bottom: 2px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.18;
+    }
+
+    .compact-list {
+      margin: 0;
+      padding-left: 11px;
+      font-size: 6.55pt;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .compact-list li {
+      margin-bottom: 1.5px;
+    }
+
+    .compact-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Key Formulas (Zero Horizontal Overflow) */
     .formula-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
     }
 
     .formula-mini {
       border: 1px solid {{ theme.pdf_border }};
       background: {{ theme.pdf_accent_soft }};
       border-radius: 4px;
-      padding: 4px 6px;
-      font-size: 8pt;
+      padding: 3px 5px;
+      font-size: 6.8pt;
+      min-width: 0;
+      overflow: hidden;
     }
 
-    .def-list {
-      margin: 0;
-      padding-left: 14px;
-      font-size: 8.3pt;
+    .formula-mini.formula-wide {
+      grid-column: span 2;
     }
 
-    .def-list li {
-      margin-bottom: 2px;
+    .formula-name {
+      font-size: 6.8pt;
+      font-weight: 800;
+      color: {{ theme.pdf_text }};
+      margin-bottom: 1px;
     }
 
-    .mini-diagrams {
+    .formula-math {
+      width: 100%;
+      overflow: hidden;
+      font-size: 7.1pt;
+    }
+
+    .formula-math .katex-display {
+      margin: 1px 0 !important;
+      text-align: left !important;
+    }
+
+    .formula-math .katex {
+      font-size: 0.94em !important;
+      display: inline-block;
+      transform-origin: left center;
+    }
+
+    .formula-cond {
+      font-size: 6.1pt;
+      color: {{ theme.pdf_muted_text }};
+      overflow-wrap: anywhere;
+      line-height: 1.15;
+    }
+
+    /* Lower 2-Column Deep Reference Band */
+    .details-split {
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      gap: 4px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
       display: flex;
-      gap: 8px;
-      justify-content: center;
-    }
-
-    .mini-diagrams img {
-      max-height: 92px;
-      max-width: 220px;
-      object-fit: contain;
-      border: 1px solid {{ theme.pdf_border }};
-      border-radius: 4px;
-      padding: 2px;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
     }
 
     table.mini-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 7.8pt;
+      font-size: 6.35pt;
+      line-height: 1.16;
+      table-layout: fixed;
     }
 
     table.mini-table th, table.mini-table td {
       border: 1px solid {{ theme.pdf_border }};
-      padding: 3px 5px;
+      padding: 2px 3.5px;
       text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     table.mini-table th {
       background: {{ theme.pdf_accent_soft }};
+      font-weight: 800;
+    }
+
+    .mini-diagrams {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 4px;
+      align-items: start;
+    }
+
+    .mini-diag-item {
+      text-align: center;
+      min-width: 0;
+    }
+
+    .mini-diag-item img {
+      max-height: 66px;
+      max-width: 100%;
+      object-fit: contain;
+      border: 1px solid {{ theme.pdf_border }};
+      border-radius: 3px;
+      padding: 1.5px;
+      background: #FFFFFF;
+    }
+
+    .mini-diag-cap {
+      font-size: 5.9pt;
+      color: {{ theme.pdf_muted_text }};
+      line-height: 1.12;
+      margin-top: 1px;
+      overflow-wrap: anywhere;
+    }
+
+    .trap-card {
+      background: #FFFBEB;
+      border-color: #FCD34D;
+      border-left-color: #D97706;
+    }
+
+    .trap-card .section-heading {
+      color: #B45309;
     }
 
     .sheet-footer {
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+      margin-top: auto;
       border-top: 1px solid {{ theme.pdf_border }};
-      padding-top: 4px;
+      padding-top: 3px;
       display: flex;
       justify-content: space-between;
-      font-size: 7.5pt;
+      font-size: 6.4pt;
       color: {{ theme.pdf_muted_text }};
     }
   </style>
 </head>
 <body>
-  <div class="sheet-canvas">
+  <div id="sheetCanvas" class="sheet-canvas">
     {% if branding.enabled and branding.watermark_text %}
     <div class="watermark">{{ branding.watermark_text }}</div>
     {% endif %}
 
-    <div>
-      <div class="sheet-header">
-        <div>
-          <div class="sheet-badge">9:16 Cheat Sheet · {{ doc.subject }} · Simple English</div>
-          <h1 class="sheet-title">{{ doc.title }}</h1>
-        </div>
-        {% if branding.enabled and logo_uri %}
-        <img src="{{ logo_uri }}" alt="Logo" style="max-height: 34px; max-width: 80px; object-fit: contain;" />
-        {% endif %}
+    <div id="sheetHeader" class="sheet-header">
+      <div style="min-width: 0;">
+        <div class="sheet-badge">9:16 Complete Chapter Cheat Sheet · {{ doc.subject }} · Simple English</div>
+        <h1 class="sheet-title">{{ doc.title }}</h1>
       </div>
-
-      {% if doc.formula_cards %}
-      <div class="section-card">
-        <div class="section-heading">Key Formulas</div>
-        <div class="formula-grid">
-          {% for fc in doc.formula_cards[:8] %}
-          <div class="formula-mini">
-            <strong>{{ fc.name }}</strong>
-            <div>{{ fc.latex | ensure_display_math }}</div>
-            <div style="font-size: 7.2pt; color: {{ theme.pdf_muted_text }};">{{ fc.condition_or_unit }}</div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      <div class="section-card">
-        <div class="section-heading">Must-Know Definitions</div>
-        <ul class="def-list">
-          {% for d in doc.key_definitions[:6] %}
-          <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
-          {% endfor %}
-        </ul>
-      </div>
-
-      <div class="section-card">
-        <div class="section-heading">High-Yield Exam Points</div>
-        <ul class="def-list">
-          {% for pt in doc.high_yield_points[:8] %}
-          <li>{{ pt }}</li>
-          {% endfor %}
-        </ul>
-      </div>
-
-      {% if doc.quick_comparison_table %}
-      <div class="section-card">
-        <div class="section-heading">{{ doc.quick_comparison_table.caption }}</div>
-        <table class="mini-table">
-          <thead>
-            <tr>
-              {% for h in doc.quick_comparison_table.headers %}
-              <th>{{ h }}</th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in doc.quick_comparison_table.rows[:4] %}
-            <tr>
-              {% for cell in row %}
-              <td>{{ cell }}</td>
-              {% endfor %}
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% endif %}
-
-      {% if doc.mini_diagrams %}
-      <div class="section-card">
-        <div class="section-heading">Visual Quick-Check</div>
-        <div class="mini-diagrams">
-          {% for md in doc.mini_diagrams[:2] %}
-          {% set d_uri = resolve_diagram_uri(md) %}
-          {% if d_uri %}
-          <div style="text-align: center;">
-            <img src="{{ d_uri }}" alt="{{ md.caption }}" />
-            <div style="font-size: 7.2pt; color: {{ theme.pdf_muted_text }};">{{ md.caption }}</div>
-          </div>
-          {% endif %}
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if doc.exam_traps_or_mnemonics %}
-      <div class="section-card">
-        <div class="section-heading">Exam Traps &amp; Memory Hooks</div>
-        <ul class="def-list">
-          {% for tr in doc.exam_traps_or_mnemonics[:4] %}
-          <li>{{ tr }}</li>
-          {% endfor %}
-        </ul>
-      </div>
+      {% if branding.enabled and logo_uri %}
+      <img src="{{ logo_uri }}" alt="Logo" style="max-height: 28px; max-width: 72px; object-fit: contain; flex-shrink: 0;" />
       {% endif %}
     </div>
 
-    <div class="sheet-footer">
-      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio 9:16 Revision Card{% endif %}</span>
-      <span>Simple English · Print &amp; Mobile Ready</span>
+    <div id="sheetBody" class="sheet-body">
+      <div id="sheetScaler" class="sheet-scaler">
+      {% if doc.topic_revisions %}
+      <div class="section-card">
+        <div class="section-heading">
+          <span>Complete Chapter Map — Every Topic Covered</span>
+          <span>{{ doc.topic_revisions|length }} Topics</span>
+        </div>
+        <div class="topics-grid">
+          {% for tr in doc.topic_revisions %}
+          <div class="topic-card {% if doc.topic_revisions|length % 2 == 1 and loop.last %}span-two{% endif %}">
+            <div class="topic-card-title">
+              <span class="topic-num">{{ loop.index }}</span>
+              <span>{{ tr.topic_name }}</span>
+            </div>
+            {% if tr.key_equation_or_flow %}
+            <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
+            {% endif %}
+            <ul class="compact-list">
+              {% for pt in tr.summary_points %}
+              <li>{{ pt }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if doc.formula_cards %}
+      <div class="section-card">
+        <div class="section-heading">Key Equations, Reactions &amp; Formulas</div>
+        <div class="formula-grid">
+          {% for fc in doc.formula_cards %}
+          <div class="formula-mini {% if (fc.latex|length > 55) or (doc.formula_cards|length % 2 == 1 and loop.last) %}formula-wide{% endif %}">
+            <div class="formula-name">{{ fc.name }}</div>
+            <div class="formula-math">{{ fc.latex | ensure_display_math }}</div>
+            <div class="formula-cond">{{ fc.condition_or_unit }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="details-split">
+        <div class="details-col">
+          <div class="section-card">
+            <div class="section-heading">Must-Know Definitions &amp; Terms</div>
+            <ul class="compact-list">
+              {% for d in doc.key_definitions %}
+              <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <div class="section-heading">High-Yield Exam Facts &amp; Mechanisms</div>
+            <ul class="compact-list">
+              {% for pt in doc.high_yield_points %}
+              <li>{{ pt }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <div class="details-col">
+          {% if doc.quick_comparison_table %}
+          <div class="section-card">
+            <div class="section-heading">{{ doc.quick_comparison_table.caption }}</div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  {% for h in doc.quick_comparison_table.headers %}
+                  <th>{{ h }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in doc.quick_comparison_table.rows[:6] %}
+                <tr>
+                  {% for cell in row %}
+                  <td>{{ cell }}</td>
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+
+          {% if doc.extra_comparison_tables %}
+          {% for tbl in doc.extra_comparison_tables %}
+          <div class="section-card">
+            <div class="section-heading">{{ tbl.caption }}</div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  {% for h in tbl.headers %}
+                  <th>{{ h }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in tbl.rows[:5] %}
+                <tr>
+                  {% for cell in row %}
+                  <td>{{ cell }}</td>
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endfor %}
+          {% endif %}
+
+          {% if doc.mini_diagrams %}
+          <div class="section-card">
+            <div class="section-heading">Visual Quick-Check Diagrams</div>
+            <div class="mini-diagrams">
+              {% for md in doc.mini_diagrams[:3] %}
+              {% set d_uri = resolve_diagram_uri(md) %}
+              {% if d_uri %}
+              <div class="mini-diag-item">
+                <img src="{{ d_uri }}" alt="{{ md.caption }}" />
+                <div class="mini-diag-cap">{{ md.caption }}</div>
+              </div>
+              {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% if doc.exam_traps_or_mnemonics %}
+          <div class="section-card trap-card">
+            <div class="section-heading">Exam Traps &amp; Memory Hooks</div>
+            <ul class="compact-list">
+              {% for tr in doc.exam_traps_or_mnemonics %}
+              <li>{{ tr }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div id="sheetFooter" class="sheet-footer">
+      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio Complete 1-Page Revision Sheet{% endif %}</span>
+      <span>Simple English · Print &amp; Mobile 9:16 Ready</span>
     </div>
   </div>
 
   {% if katex_js_uri and katex_autorender_uri %}
   <script src="{{ katex_js_uri }}"></script>
   <script src="{{ katex_autorender_uri }}"></script>
+  {% endif %}
   <script>
     window.__katexReady = false;
+    function fitFormulaBoxes() {
+      var boxes = document.querySelectorAll(".formula-math");
+      boxes.forEach(function (box) {
+        var k = box.querySelector(".katex");
+        if (!k) return;
+        var avail = box.clientWidth;
+        var needed = k.scrollWidth;
+        if (avail > 0 && needed > avail) {
+          var ratio = Math.max(0.5, (avail - 2) / needed);
+          k.style.transform = "scale(" + ratio.toFixed(3) + ")";
+          var scaledH = Math.ceil(k.getBoundingClientRect().height);
+          box.style.height = (scaledH + 2) + "px";
+        }
+      });
+    }
+
+    function fitSheetVertically() {
+      var canvas = document.getElementById("sheetCanvas");
+      var header = document.getElementById("sheetHeader");
+      var footer = document.getElementById("sheetFooter");
+      var body = document.getElementById("sheetBody");
+      var scaler = document.getElementById("sheetScaler");
+      if (!canvas || !header || !footer || !body || !scaler) return;
+
+      var cs = window.getComputedStyle(canvas);
+      var padY = parseFloat(cs.paddingTop || "0") + parseFloat(cs.paddingBottom || "0");
+      var headerH = header.getBoundingClientRect().height + parseFloat(window.getComputedStyle(header).marginBottom || "0");
+      var footerH = footer.getBoundingClientRect().height + 6;
+      var availableH = canvas.clientHeight - padY - headerH - footerH;
+
+      var neededH = scaler.scrollHeight;
+      if (availableH > 0 && neededH > availableH) {
+        var zoomRatio = Math.max(0.50, (availableH - 4) / neededH);
+        scaler.style.zoom = zoomRatio.toFixed(3);
+      }
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
       if (typeof renderMathInElement === "function") {
         renderMathInElement(document.body, {
@@ -287,13 +566,10 @@
           strict: false
         });
       }
+      fitFormulaBoxes();
+      fitSheetVertically();
       window.__katexReady = true;
     });
   </script>
-  {% else %}
-  <script>
-    window.__katexReady = true;
-  </script>
-  {% endif %}
 </body>
 </html>

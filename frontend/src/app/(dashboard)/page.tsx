@@ -14,6 +14,7 @@ import {
   generateOutput,
   loadBrandingConfig,
   QuotaExceededError,
+  resolveExportUrl,
   type GenerateResponse,
   type IngestResponse,
 } from "@/lib/api-client";
@@ -173,14 +174,64 @@ export default function WorkspacePage() {
                 {activeDoc.doc_type === "cbse_paper" ? (
                   <PaperReader doc={activeDoc} branding={result.payload.branding} />
                 ) : activeDoc.doc_type === "cheat_sheet" ? (
-                  <div className="rounded-2xl border border-pink-200 bg-pink-50/60 p-6 text-center">
-                    <h3 className="text-base font-extrabold text-pink-950">
-                      9:16 Cheat Sheet Ready
-                    </h3>
-                    <p className="mt-1 text-xs text-pink-800">
-                      Preview your mobile-ready Simple English cheat sheet in the 9:16 phone frame
-                      on the right, or download PDF &amp; high-DPI PNG directly.
-                    </p>
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-base font-extrabold text-pink-950">
+                            {activeDoc.title} — Deep 1-Page 9:16 Cheat Sheet
+                          </h3>
+                          <p className="mt-0.5 text-xs text-pink-800">
+                            Every chapter topic packed onto one Simple English revision poster. Download PDF or High-DPI PNG on the right.
+                          </p>
+                        </div>
+                        {activeDoc.topic_revisions && activeDoc.topic_revisions.length > 0 && (
+                          <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-pink-900 shadow-xs">
+                            {activeDoc.topic_revisions.length} Topics Covered
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const cheatPngUrl = resolveExportUrl(result.exports.png_url);
+                      if (!cheatPngUrl) return null;
+                      return (
+                        <div className="flex justify-center rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={cheatPngUrl}
+                            alt={`${activeDoc.title} 9:16 Cheat Sheet`}
+                            className="max-h-[780px] w-auto rounded-xl border border-slate-300 bg-white shadow-md"
+                          />
+                        </div>
+                      );
+                    })()}
+
+                    {activeDoc.topic_revisions && activeDoc.topic_revisions.length > 0 && (
+                      <div className="grid gap-2.5 md:grid-cols-2">
+                        {activeDoc.topic_revisions.map((tr, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-xl border border-slate-200 bg-white/80 p-3 text-xs shadow-xs"
+                          >
+                            <div className="font-extrabold text-slate-900">
+                              {idx + 1}. {tr.topic_name}
+                            </div>
+                            {tr.key_equation_or_flow && (
+                              <div className="mt-1 rounded bg-violet-50 px-2 py-1 text-[11px] font-semibold text-violet-800">
+                                {tr.key_equation_or_flow}
+                              </div>
+                            )}
+                            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-slate-700">
+                              {tr.summary_points.map((pt, pi) => (
+                                <li key={pi}>{pt}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <NotesReader

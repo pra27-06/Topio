@@ -12,7 +12,12 @@ from app.schemas.cbse_paper import (
     QuestionMarkingScheme,
     SubMarkingScheme,
 )
-from app.schemas.cheatsheet import CheatDefinition, CheatFormulaCard, CheatSheetDocument
+from app.schemas.cheatsheet import (
+    CheatDefinition,
+    CheatFormulaCard,
+    CheatSheetDocument,
+    CheatTopicRevision,
+)
 from app.schemas.college_notes import (
     CollegeDerivation,
     CollegeDerivationStep,
@@ -70,6 +75,7 @@ __all__ = [
     "CheatDefinition",
     "CheatFormulaCard",
     "CheatSheetDocument",
+    "CheatTopicRevision",
     "ClassBand",
     "CollegeDerivation",
     "CollegeDerivationStep",

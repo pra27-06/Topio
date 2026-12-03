@@ -196,6 +196,151 @@ async def test_9_16_cheat_sheet_pdf_and_png(tmp_path: Path):
         pdf_doc.close()
 
 
+@pytest.mark.asyncio
+async def test_deep_multi_topic_9_16_cheat_sheet_renders_single_page(tmp_path: Path):
+    diag_png = _create_dummy_png(tmp_path / "diag_0_0.png")
+    diag_asset = DiagramAsset(
+        diagram_id="diag_0_0",
+        source_type=DiagramSourceType.PDF_CROP,
+        source_pdf_index=0,
+        page_number=2,
+        bbox=[10.0, 10.0, 200.0, 180.0],
+        storage_path=str(diag_png),
+        width_px=320,
+        height_px=200,
+        ocr_caption="Human heart double circulation",
+    )
+    deep_doc = CheatSheetDocument.model_validate(
+        {
+            "doc_type": "cheat_sheet",
+            "aspect_ratio": "9:16",
+            "language": "Simple English",
+            "export_formats": ["pdf", "png"],
+            "title": "Life Processes — Full Chapter Revision",
+            "subject": "Science",
+            "class_band": "classes_9_12",
+            "topic_revisions": [
+                {
+                    "topic_name": "Autotrophic Nutrition & Photosynthesis",
+                    "key_equation_or_flow": "6CO2 + 12H2O -> C6H12O6 + 6O2 + 6H2O",
+                    "summary_points": [
+                        "Occurs in chloroplasts: light absorption, water splitting, CO2 reduction to starch.",
+                        "Desert plants take CO2 at night and make intermediates for daytime reduction.",
+                    ],
+                },
+                {
+                    "topic_name": "Human Digestive System",
+                    "key_equation_or_flow": "Mouth (Salivary Amylase) -> Stomach (Pepsin+HCl) -> Small Intestine (Bile+Trypsin+Lipase)",
+                    "summary_points": [
+                        "Stomach HCl activates pepsinogen to pepsin and kills swallowed microbes.",
+                        "Bile emulsifies fats; villi in small intestine absorb digested nutrients cleanly.",
+                    ],
+                },
+                {
+                    "topic_name": "Respiration Pathways",
+                    "key_equation_or_flow": "Glucose (6C) -> Pyruvate (3C) -> Ethanol/Lactic Acid OR 6CO2 + 38 ATP",
+                    "summary_points": [
+                        "Glycolysis happens in cytoplasm; Krebs cycle inside mitochondria with O2.",
+                        "Anaerobic respiration in muscle cramps produces lactic acid + 2 ATP.",
+                    ],
+                },
+                {
+                    "topic_name": "Transport in Humans & Plants",
+                    "key_equation_or_flow": "Right Atrium -> Right Ventricle -> Lungs -> Left Atrium -> Left Ventricle -> Body",
+                    "summary_points": [
+                        "Double circulation keeps oxygenated and deoxygenated blood separate.",
+                        "Xylem moves water/minerals upward; Phloem translocates sucrose bidirectionally via ATP.",
+                    ],
+                },
+            ],
+            "formula_cards": [
+                {
+                    "name": "Photosynthesis Overall Equation",
+                    "latex": r"6\text{CO}_2 + 12\text{H}_2\text{O} \xrightarrow{\text{Sunlight, Chlorophyll}} \text{C}_6\text{H}_{12}\text{O}_6 + 6\text{O}_2 + 6\text{H}_2\text{O}",
+                    "condition_or_unit": "Stomata guard cells regulate gas & water",
+                },
+                {
+                    "name": "Aerobic Respiration",
+                    "latex": r"\text{C}_6\text{H}_{12}\text{O}_6 + 6\text{O}_2 \rightarrow 6\text{CO}_2 + 6\text{H}_2\text{O} + \text{Energy (ATP)}",
+                    "condition_or_unit": "Mitochondria · 38 ATP",
+                },
+            ],
+            "key_definitions": [
+                {"term": "Peristalsis", "concise_definition": "Rhythmic muscular waves pushing food along oesophagus."},
+                {"term": "Emulsification", "concise_definition": "Bile salts breaking large fat globules into tiny droplets."},
+                {"term": "Translocation", "concise_definition": "Active ATP-driven transport of soluble food through phloem."},
+                {"term": "Ultrafiltration", "concise_definition": "High-pressure filtration in Bowman's capsule of nephron."},
+            ],
+            "high_yield_points": [
+                "Normal systolic/diastolic blood pressure is 120/80 mm Hg.",
+                "Platelets clot blood at injury sites to prevent pressure drop.",
+                "Nephron tubules selectively reabsorb glucose, amino acids, salts, and water.",
+            ],
+            "mini_diagrams": [
+                {"pdf_diagram_id": "diag_0_0", "web_search_query": None, "caption": "Heart double circulation"}
+            ],
+            "quick_comparison_table": {
+                "caption": "Arteries vs Veins",
+                "headers": ["Feature", "Arteries", "Veins"],
+                "rows": [
+                    ["Wall", "Thick & elastic", "Thin wall"],
+                    ["Valves", "Absent", "Present (prevent backflow)"],
+                    ["Direction", "Away from heart", "Towards heart"],
+                ],
+            },
+            "extra_comparison_tables": [
+                {
+                    "caption": "Xylem vs Phloem",
+                    "headers": ["Feature", "Xylem", "Phloem"],
+                    "rows": [
+                        ["Carries", "Water & minerals", "Sucrose / food"],
+                        ["Direction", "Unidirectional (up)", "Bidirectional (ATP)"],
+                    ],
+                }
+            ],
+            "exam_traps_or_mnemonics": [
+                "Trap: Bile contains NO digestive enzymes — it only neutralizes acid & emulsifies fats.",
+                "Mnemonic: Right = Deoxygenated, Left = Oxygenated; Xylem = Water-up, Phloem = Phood.",
+            ],
+        }
+    )
+    payload = TopioRenderPayload(
+        meta=GenerationMeta(
+            mode=GenerationMode.SCHOOL_CBSE,
+            class_level=10,
+            class_band=ClassBand.CLASSES_9_12,
+            subject="Science",
+            language=OutputLanguage.FORMAL_ENGLISH,
+            output_kind=OutputKind.CHEAT_SHEET,
+            model_used=LLMModelName.GEMINI_3_5_FLASH_LITE,
+            title=deep_doc.title,
+            source_chapters=["Life Processes"],
+        ),
+        theme=ClassBand.CLASSES_9_12,
+        branding=BrandingConfig(enabled=False),
+        diagrams=[diag_asset],
+        document=deep_doc,
+    )
+    res = await render_pdf_and_png(
+        payload,
+        tmp_path / "deep_cheatsheet",
+        diagram_file_map={"diag_0_0": diag_png},
+    )
+    assert res.pdf_path.exists()
+    assert res.png_path is not None and res.png_path.exists()
+    with Image.open(res.png_path) as img:
+        assert img.size == (1080, 1920)
+    pdf_doc = fitz.open(res.pdf_path)
+    try:
+        assert pdf_doc.page_count == 1
+        text = pdf_doc.load_page(0).get_text("text")
+        assert "Autotrophic Nutrition" in text
+        assert "Human Digestive System" in text
+        assert "Ultrafiltration" in text
+    finally:
+        pdf_doc.close()
+
+
 def test_pptx_renderer_school_and_college_pacing_and_exports_route(tmp_path: Path):
     diag_png = _create_dummy_png(tmp_path / "diag_0_0.png")
     diag_asset = DiagramAsset(

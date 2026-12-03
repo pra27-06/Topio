@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html as html_lib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -28,8 +29,19 @@ class RenderArtifacts:
     png_path: Optional[Path] = None
 
 
+_TEXT_MACRO_RE = re.compile(r"\\text\{([^{}]+)\}")
+
+
+def _sanitize_katex_latex(text: str) -> str:
+    """Escape unescaped `&` inside `\\text{...}` so KaTeX never mistakes it for an alignment tab."""
+    return _TEXT_MACRO_RE.sub(
+        lambda m: r"\text{" + re.sub(r"(?<!\\)&", r"\&", m.group(1)) + "}",
+        text,
+    )
+
+
 def _ensure_display_math(text: str) -> str:
-    s = (text or "").strip()
+    s = _sanitize_katex_latex((text or "").strip())
     if not s:
         return ""
     if (s.startswith("$$") and s.endswith("$$")) or (s.startswith("\\[") and s.endswith("\\]")):
@@ -41,7 +53,7 @@ def _ensure_display_math(text: str) -> str:
 
 
 def _ensure_inline_math(text: str) -> str:
-    s = (text or "").strip()
+    s = _sanitize_katex_latex((text or "").strip())
     if not s:
         return ""
     if s.startswith("$") or s.startswith("\\("):

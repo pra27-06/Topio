@@ -359,6 +359,35 @@ def normalize_school_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_LEADING_NUM_RE = re.compile(r"^\s*\d{1,2}[.)]\s+")
+_LATEX_TEXT_RE = re.compile(r"\\text\{([^{}]+)\}")
+_LATEX_XRIGHTARROW_RE = re.compile(r"\\xrightarrow(?:\[[^\]]*\])?\{([^{}]+)\}")
+_LATEX_SUBSCRIPT_MAP = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
+
+
+def _clean_readable_flow(val: Any, *, max_len: int = 200) -> str | None:
+    s = _to_opt_str(val)
+    if not s:
+        return None
+    s = _LATEX_XRIGHTARROW_RE.sub(lambda m: f" →({m.group(1)})→ ", s)
+    s = _LATEX_TEXT_RE.sub(r"\1", s)
+    s = (
+        s.replace("\\leftrightarrow", "↔")
+        .replace("\\rightarrow", "→")
+        .replace("\\leftarrow", "←")
+        .replace("\\to", "→")
+        .replace("<->", "↔")
+        .replace("->", "→")
+        .replace("$", "")
+    )
+    s = re.sub(r"_\{([0-9+-=()]+)\}", lambda m: m.group(1).translate(_LATEX_SUBSCRIPT_MAP), s)
+    s = re.sub(r"_([0-9])", lambda m: m.group(1).translate(_LATEX_SUBSCRIPT_MAP), s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > max_len:
+        s = s[:max_len].rstrip()
+    return s or None
+
+
 def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
     out = dict(data)
     out["doc_type"] = "cheat_sheet"
@@ -373,34 +402,57 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
         band = "classes_9_12"
     out["class_band"] = band
 
+    topic_revs = []
+    for idx, tr in enumerate(_to_list(out.get("topic_revisions"))[:10], start=1):
+        if not isinstance(tr, dict):
+            continue
+        t_name = _LEADING_NUM_RE.sub("", _to_str(tr.get("topic_name"), max_len=100, default=f"Topic {idx}")).strip()
+        if len(t_name) < 2:
+            t_name = f"Topic {idx}"
+        pts = _to_str_list(tr.get("summary_points"), max_items=6)
+        if len(pts) == 1:
+            pts.append(t_name)
+        if len(t_name) >= 2 and len(pts) >= 2:
+            topic_revs.append(
+                {
+                    "topic_name": t_name[:100],
+                    "summary_points": pts,
+                    "key_equation_or_flow": _clean_readable_flow(tr.get("key_equation_or_flow"), max_len=200),
+                }
+            )
+    out["topic_revisions"] = topic_revs
+
     cards = []
-    for c in _to_list(out.get("formula_cards"))[:10]:
+    for c in _to_list(out.get("formula_cards"))[:12]:
         if isinstance(c, dict) and _to_str(c.get("name")) and _to_str(c.get("latex")):
             cards.append(
                 {
                     "name": _to_str(c.get("name"), max_len=90),
                     "latex": _to_str(c.get("latex")),
-                    "condition_or_unit": _to_str(c.get("condition_or_unit"), max_len=100, default="Standard units"),
+                    "condition_or_unit": _to_str(c.get("condition_or_unit"), max_len=120, default="Standard units"),
                 }
             )
     out["formula_cards"] = cards
 
     defs = []
-    for d in _to_list(out.get("key_definitions"))[:8]:
+    for d in _to_list(out.get("key_definitions"))[:16]:
         if isinstance(d, dict) and _to_str(d.get("term")) and _to_str(d.get("concise_definition")):
             defs.append(
                 {
                     "term": _to_str(d.get("term"), max_len=80),
-                    "concise_definition": _to_str(d.get("concise_definition"), max_len=220),
+                    "concise_definition": _to_str(d.get("concise_definition"), max_len=280),
                 }
             )
     out["key_definitions"] = defs
-    out["high_yield_points"] = _to_str_list(out.get("high_yield_points"), max_items=12)
+    out["high_yield_points"] = _to_str_list(out.get("high_yield_points"), max_items=18)
     out["mini_diagrams"] = [
-        d for d in (_normalize_diagram_ref(dr) for dr in _to_list(out.get("mini_diagrams"))[:2]) if d
+        d for d in (_normalize_diagram_ref(dr) for dr in _to_list(out.get("mini_diagrams"))[:3]) if d
     ]
     out["quick_comparison_table"] = _normalize_table_block(out.get("quick_comparison_table"))
-    out["exam_traps_or_mnemonics"] = _to_str_list(out.get("exam_traps_or_mnemonics"), max_items=6)
+    out["extra_comparison_tables"] = [
+        t for t in (_normalize_table_block(tb) for tb in _to_list(out.get("extra_comparison_tables"))[:2]) if t
+    ]
+    out["exam_traps_or_mnemonics"] = _to_str_list(out.get("exam_traps_or_mnemonics"), max_items=10)
     return out
 
 

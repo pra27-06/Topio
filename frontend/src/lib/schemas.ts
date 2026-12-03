@@ -299,6 +299,12 @@ export interface CheatDefinition {
   concise_definition: string;
 }
 
+export interface CheatTopicRevision {
+  topic_name: string;
+  summary_points: string[];
+  key_equation_or_flow: string | null;
+}
+
 export interface CheatSheetDocument {
   doc_type: "cheat_sheet";
   aspect_ratio: "9:16";
@@ -307,11 +313,13 @@ export interface CheatSheetDocument {
   title: string;
   subject: string;
   class_band: ClassBand;
+  topic_revisions?: CheatTopicRevision[];
   formula_cards: CheatFormulaCard[];
   key_definitions: CheatDefinition[];
   high_yield_points: string[];
   mini_diagrams: DiagramReference[];
   quick_comparison_table: TableBlock | null;
+  extra_comparison_tables?: TableBlock[];
   exam_traps_or_mnemonics: string[];
 }
 
