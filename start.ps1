@@ -1,5 +1,5 @@
 # Topio 1-Command Local Launcher (Windows PowerShell)
-# Starts FastAPI backend on :8000 and Next.js frontend on :3000 cleanly.
+# Starts FastAPI backend on :8000 (with -NoExit) and waits for /docs before starting Next.js on :3000.
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -42,20 +42,71 @@ if (Test-Path $NextBuildId) {
     Write-Host "[Topio] Cleared production frontend/.next cache before starting dev server" -ForegroundColor Cyan
 }
 
-Write-Host "[Topio] Starting FastAPI Backend (http://localhost:8000) & Next.js Frontend (http://localhost:3000)..." -ForegroundColor Green
+# 4. Auto-detect working Python executable & verify uvicorn + fitz imports
+$VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
+if (Test-Path $VenvPython) {
+    $PythonExe = $VenvPython
+} else {
+    $PythonCmd = Get-Command "python" -ErrorAction SilentlyContinue
+    if (-not $PythonCmd) {
+        Write-Host "[Topio] ERROR: Neither backend/.venv/Scripts/python.exe nor 'python' was found on PATH." -ForegroundColor Red
+        exit 1
+    }
+    $PythonExe = $PythonCmd.Source
+}
 
-$BackendProc = Start-Process -FilePath "python" `
-    -ArgumentList "-m", "uvicorn", "app.main:app", "--reload", "--port", "8000" `
+Write-Host "[Topio] Using Python: $PythonExe" -ForegroundColor Cyan
+& $PythonExe -c "import uvicorn, fitz" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[Topio] ERROR: 'uvicorn' or 'fitz' (PyMuPDF) failed to import using $PythonExe." -ForegroundColor Red
+    Write-Host "[Topio] Run 'cd backend; pip install -e .' and retry." -ForegroundColor Yellow
+    exit 1
+}
+
+# 5. Launch FastAPI Backend in a -NoExit PowerShell window so errors stay visible
+$ShellExe = if (Get-Command "pwsh" -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+$BackendCmd = "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+
+Write-Host "[Topio] Starting FastAPI Backend (http://127.0.0.1:8000)..." -ForegroundColor Green
+$BackendProc = Start-Process -FilePath $ShellExe `
+    -ArgumentList @("-NoExit", "-Command", $BackendCmd) `
     -WorkingDirectory $BackendDir `
     -PassThru
 
-$FrontendProc = Start-Process -FilePath "npm.cmd" `
-    -ArgumentList "run", "dev", "--", "--port", "3000" `
+# 6. Poll http://127.0.0.1:8000/docs until backend is live before launching Next.js
+$BackendReady = $false
+$MaxWaitSeconds = 30
+for ($i = 0; $i -lt $MaxWaitSeconds; $i++) {
+    if ($BackendProc.HasExited) {
+        Write-Host "[Topio] ERROR: Backend process exited prematurely (check the backend PowerShell window)." -ForegroundColor Red
+        exit 1
+    }
+    try {
+        $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/docs" -UseBasicParsing -TimeoutSec 2
+        if ($resp.StatusCode -eq 200) {
+            $BackendReady = $true
+            break
+        }
+    }
+    catch {
+        Start-Sleep -Seconds 1
+    }
+}
+
+if (-not $BackendReady) {
+    Write-Host "[Topio] ERROR: Backend did not respond at http://127.0.0.1:8000/docs within ${MaxWaitSeconds}s." -ForegroundColor Red
+    exit 1
+}
+
+Write-Host "[Topio] Backend is live! Starting Next.js Frontend (http://localhost:3000)..." -ForegroundColor Green
+$FrontendCmd = "Set-Location '$FrontendDir'; npm run dev -- --port 3000"
+$FrontendProc = Start-Process -FilePath $ShellExe `
+    -ArgumentList @("-NoExit", "-Command", $FrontendCmd) `
     -WorkingDirectory $FrontendDir `
     -PassThru
 
 Write-Host "[Topio] Backend PID: $($BackendProc.Id) | Frontend PID: $($FrontendProc.Id)" -ForegroundColor Yellow
-Write-Host "[Topio] Press Ctrl+C to stop both servers." -ForegroundColor Gray
+Write-Host "[Topio] Press Ctrl+C in this window to stop both servers." -ForegroundColor Gray
 
 try {
     while (-not $BackendProc.HasExited -and -not $FrontendProc.HasExited) {
