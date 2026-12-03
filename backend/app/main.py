@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +14,12 @@ def _ensure_backend_env_file() -> None:
     env_path = backend_root / ".env"
     example_path = backend_root / ".env.example"
     if not env_path.exists() and example_path.exists():
-        shutil.copyfile(example_path, env_path)
+        content = example_path.read_text(encoding="utf-8").rstrip("\r\n") + "\n"
+        env_path.write_text(content, encoding="utf-8")
+    elif env_path.exists():
+        existing = env_path.read_text(encoding="utf-8")
+        if existing and not existing.endswith("\n"):
+            env_path.write_text(existing + "\n", encoding="utf-8")
 
 
 _ensure_backend_env_file()

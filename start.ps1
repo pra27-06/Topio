@@ -14,15 +14,24 @@ if (-not (Test-Path $BackendEnv) -and (Test-Path $BackendExample)) {
     Write-Host "[Topio] Created backend/.env from .env.example" -ForegroundColor Cyan
 }
 
-# 2. Auto-create frontend\.env.local if missing
+# 2. Auto-create frontend\.env.local if missing, or safely ensure required keys on new lines
 $FrontendEnv = Join-Path $FrontendDir ".env.local"
 if (-not (Test-Path $FrontendEnv)) {
-    @(
+    [System.IO.File]::WriteAllLines($FrontendEnv, [string[]]@(
         "NEXT_PUBLIC_API_URL=http://localhost:8000",
         "NEXT_PUBLIC_SUPABASE_URL=",
         "NEXT_PUBLIC_SUPABASE_ANON_KEY="
-    ) | Set-Content $FrontendEnv -Encoding UTF8
+    ))
     Write-Host "[Topio] Created frontend/.env.local" -ForegroundColor Cyan
+} else {
+    $feRaw = Get-Content $FrontendEnv -Raw
+    if ($null -eq $feRaw) { $feRaw = "" }
+    $feRaw = $feRaw -replace "(?<!^|\n)(NEXT_PUBLIC_[A-Z0-9_]+=)", "`r`n`$1"
+    $feLines = @($feRaw -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+    if (-not ($feLines | Where-Object { $_ -match "^NEXT_PUBLIC_API_URL=" })) { $feLines += "NEXT_PUBLIC_API_URL=http://localhost:8000" }
+    if (-not ($feLines | Where-Object { $_ -match "^NEXT_PUBLIC_SUPABASE_URL=" })) { $feLines += "NEXT_PUBLIC_SUPABASE_URL=" }
+    if (-not ($feLines | Where-Object { $_ -match "^NEXT_PUBLIC_SUPABASE_ANON_KEY=" })) { $feLines += "NEXT_PUBLIC_SUPABASE_ANON_KEY=" }
+    [System.IO.File]::WriteAllLines($FrontendEnv, [string[]]$feLines)
 }
 
 # 3. Clear stale production .next cache before running dev server (prevents missing error components)

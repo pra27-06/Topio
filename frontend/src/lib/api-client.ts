@@ -8,11 +8,26 @@ import type {
 } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/client";
 
-export const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(
-    /\/$/,
-    "",
-  );
+export function sanitizeApiBaseUrl(raw?: string): string {
+  const cleaned = (raw || "")
+    .split(/NEXT_PUBLIC_[A-Z0-9_]+=/)[0]
+    .trim()
+    .replace(/\/+$/, "");
+  if (!cleaned) return "http://localhost:8000";
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+    }
+  } catch {
+    // Fall back safely on malformed URL
+  }
+  return "http://localhost:8000";
+}
+
+export const API_BASE_URL = sanitizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL,
+);
 
 export interface ExtractedPdfSummary {
   pdf_index: number;
