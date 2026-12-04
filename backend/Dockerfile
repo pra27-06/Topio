@@ -10,6 +10,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
+    libatomic1 \
     fonts-liberation \
     fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
