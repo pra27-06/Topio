@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     llm_provider_mode: Literal["gemini_only", "hybrid"] = "hybrid"
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    gemini_proxy_url: str = "https://topio.vercel.app/api/gemini"
     openai_model: str = "gpt-4o-mini"
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_max_output_tokens: int = 32768

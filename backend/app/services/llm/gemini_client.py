@@ -49,6 +49,8 @@ _FALLBACK_GEMINI_MODELS = (
     "gemini-3.5-flash",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
+_GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
+_GEO_PROXY_ACTIVE = False
 _TRANSIENT_ERROR_MARKERS = (
     "503",
     "unavailable",
@@ -208,12 +210,30 @@ class GeminiLLMClient:
         self._retry_backoff_seconds = max(0.0, float(retry_backoff_seconds))
         self._request_timeout_seconds = max(1.0, float(request_timeout_seconds))
         self.last_model_used: str = self._model
+        self._custom_client: bool = client is not None
+        self._proxy_client: Optional[genai.Client] = None
+        proxy_url = (settings.gemini_proxy_url or "").strip().rstrip("/")
+        if not proxy_url and settings.frontend_origin.startswith("https://"):
+            proxy_url = f"{settings.frontend_origin.rstrip('/')}/api/gemini"
+        self._proxy_url: str = proxy_url
+        self._api_key: str = settings.gemini_api_key
+
         if client is not None:
             self._client = client
         else:
             if not settings.gemini_api_key:
                 raise RuntimeError("GEMINI_API_KEY is not configured.")
             self._client = genai.Client(api_key=settings.gemini_api_key)
+
+    def _active_client(self) -> genai.Client:
+        if not self._custom_client and _GEO_PROXY_ACTIVE and self._proxy_url:
+            if self._proxy_client is None:
+                self._proxy_client = genai.Client(
+                    api_key=self._api_key,
+                    http_options=types.HttpOptions(base_url=self._proxy_url),
+                )
+            return self._proxy_client
+        return self._client
 
     async def _invoke_model(
         self,
@@ -222,9 +242,11 @@ class GeminiLLMClient:
         contents: str,
         config: types.GenerateContentConfig,
     ) -> str:
+        global _GEO_PROXY_ACTIVE
+        active = self._active_client()
         try:
             response = await asyncio.wait_for(
-                self._client.aio.models.generate_content(
+                active.aio.models.generate_content(
                     model=candidate_model,
                     contents=contents,
                     config=config,
@@ -233,9 +255,27 @@ class GeminiLLMClient:
             )
         except Exception as exc:
             msg = str(exc).lower()
+            if (
+                not self._custom_client
+                and not _GEO_PROXY_ACTIVE
+                and self._proxy_url
+                and any(tok in msg for tok in _GEO_BLOCKED_MARKERS)
+            ):
+                logger.warning(
+                    "Gemini direct location blocked (%s); switching to US relay %s",
+                    exc,
+                    self._proxy_url,
+                )
+                _GEO_PROXY_ACTIVE = True
+                active = self._active_client()
+                return await self._invoke_model(
+                    candidate_model=candidate_model,
+                    contents=contents,
+                    config=config,
+                )
             if "400" in msg and "thinking" in msg and getattr(config, "thinking_config", None) is not None:
                 response = await asyncio.wait_for(
-                    self._client.aio.models.generate_content(
+                    active.aio.models.generate_content(
                         model=candidate_model,
                         contents=contents,
                         config=_without_thinking_config(config),
