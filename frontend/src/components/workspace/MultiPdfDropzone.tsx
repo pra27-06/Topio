@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  BookOpen,
+  Check,
   ClipboardList,
   FileText,
   Image as ImageIcon,
@@ -8,11 +10,23 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 
-import { ingestPdfs, type IngestResponse } from "@/lib/api-client";
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import {
+  getNcertCatalog,
+  ingestNcertChapters,
+  ingestPdfs,
+  type IngestResponse,
+  type NcertBookInfo,
+  type NcertClassCatalog,
+} from "@/lib/api-client";
 
 interface MultiPdfDropzoneProps {
+  classLevel: number;
+  setClassLevel: (c: number) => void;
+  subject: string;
+  setSubject: (s: string) => void;
   ingestResult: IngestResponse | null;
   onIngestComplete: (res: IngestResponse | null) => void;
   syllabusTitle: string;
@@ -22,6 +36,10 @@ interface MultiPdfDropzoneProps {
 }
 
 export function MultiPdfDropzone({
+  classLevel,
+  setClassLevel,
+  subject,
+  setSubject,
   ingestResult,
   onIngestComplete,
   syllabusTitle,
@@ -29,14 +47,118 @@ export function MultiPdfDropzone({
   syllabusText,
   setSyllabusText,
 }: MultiPdfDropzoneProps) {
+  const { mode, studioTrack } = useWorkspace();
+  const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
+
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [sourceTab, setSourceTab] = useState<"pdf" | "syllabus">("pdf");
+  const [sourceTab, setSourceTab] = useState<"ncert" | "pdf" | "syllabus">(
+    canUseNcert ? "ncert" : "pdf",
+  );
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // NCERT state
+  const [catalogByClass, setCatalogByClass] = useState<Record<number, NcertClassCatalog>>({});
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [selectedBookCode, setSelectedBookCode] = useState<string>("");
+  const [selectedChapters, setSelectedChapters] = useState<number[]>([]);
+  const [fetchingNcert, setFetchingNcert] = useState(false);
+
   const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
   const hasSyllabus = syllabusText.trim().length >= 10;
+
+  // Keep active source tab valid when switching between School/Teacher and College
+  useEffect(() => {
+    if (!canUseNcert && sourceTab === "ncert") {
+      setSourceTab("pdf");
+    }
+  }, [canUseNcert, sourceTab]);
+
+  // Fetch NCERT Class catalog on demand (cached per classLevel)
+  useEffect(() => {
+    if (!canUseNcert) return;
+    if (catalogByClass[classLevel]) return;
+    let active = true;
+    setCatalogLoading(true);
+    void getNcertCatalog(classLevel)
+      .then((res) => {
+        if (!active) return;
+        const entry = res.classes.find((c) => c.class_level === classLevel) ?? res.classes[0];
+        if (entry) {
+          setCatalogByClass((prev) => ({ ...prev, [classLevel]: entry }));
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Could not load NCERT books.");
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canUseNcert, classLevel, catalogByClass]);
+
+  const activeClassCatalog = catalogByClass[classLevel];
+  const availableSubjects = activeClassCatalog?.subjects ?? [];
+  const matchedSubjectObj =
+    availableSubjects.find((s) => s.subject.toLowerCase() === subject.trim().toLowerCase()) ??
+    availableSubjects[0];
+  const availableBooks: NcertBookInfo[] = matchedSubjectObj?.books ?? [];
+  const activeBook: NcertBookInfo | undefined =
+    availableBooks.find((b) => b.book_code === selectedBookCode) ?? availableBooks[0];
+
+  // Auto-sync subject & book selection cleanly when Class changes
+  useEffect(() => {
+    if (!activeClassCatalog || availableSubjects.length === 0) return;
+    const exactMatch = availableSubjects.some(
+      (s) => s.subject.toLowerCase() === subject.trim().toLowerCase(),
+    );
+    if (!exactMatch && matchedSubjectObj) {
+      setSubject(matchedSubjectObj.subject);
+    }
+  }, [activeClassCatalog, availableSubjects, matchedSubjectObj, subject, setSubject]);
+
+  useEffect(() => {
+    if (availableBooks.length > 0 && !availableBooks.some((b) => b.book_code === selectedBookCode)) {
+      setSelectedBookCode(availableBooks[0].book_code);
+      setSelectedChapters([]);
+    }
+  }, [availableBooks, selectedBookCode]);
+
+  function handleSelectBook(code: string) {
+    setSelectedBookCode(code);
+    setSelectedChapters([]);
+  }
+
+  function toggleChapter(chNum: number) {
+    setSelectedChapters((prev) =>
+      prev.includes(chNum) ? prev.filter((n) => n !== chNum) : [...prev, chNum].sort((a, b) => a - b),
+    );
+  }
+
+  async function handleLoadNcertChapters() {
+    if (!activeBook || selectedChapters.length === 0) return;
+    setError(null);
+    setFetchingNcert(true);
+    try {
+      const res = await ingestNcertChapters({
+        class_level: classLevel,
+        subject: matchedSubjectObj?.subject || subject,
+        book_code: activeBook.book_code,
+        chapter_numbers: selectedChapters,
+      });
+      onIngestComplete(res);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to fetch official NCERT chapter PDFs.",
+      );
+    } finally {
+      setFetchingNcert(false);
+    }
+  }
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -69,7 +191,7 @@ export function MultiPdfDropzone({
   return (
     <div className="glass-card p-4">
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">1. Source Input (PDF or Syllabus)</h2>
+        <h2 className="text-sm font-bold text-slate-900">1. Source Input</h2>
         {ingestResult && (
           <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
             <ImageIcon className="h-3 w-3" />
@@ -78,37 +200,222 @@ export function MultiPdfDropzone({
         )}
       </div>
 
-      {/* Mode Switch: Upload PDFs vs Paste Written Syllabus */}
-      <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100/90 p-1">
+      {/* Mode-Aware Source Tabs: NCERT Chapters (School & Teacher only) | Upload PDFs | Written Syllabus */}
+      <div
+        className={`mb-3 grid gap-1 rounded-xl bg-slate-100/90 p-1 ${
+          canUseNcert ? "grid-cols-3" : "grid-cols-2"
+        }`}
+      >
+        {canUseNcert && (
+          <button
+            type="button"
+            onClick={() => setSourceTab("ncert")}
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+              sourceTab === "ncert"
+                ? "bg-white text-violet-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            NCERT Books
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setSourceTab("pdf")}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
             sourceTab === "pdf"
               ? "bg-white text-violet-900 shadow-xs"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <UploadCloud className="h-3.5 w-3.5" />
+          <UploadCloud className="h-3.5 w-3.5 shrink-0" />
           Upload PDFs
           {hasPdfs && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
         </button>
         <button
           type="button"
           onClick={() => setSourceTab("syllabus")}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
             sourceTab === "syllabus"
               ? "bg-white text-sky-900 shadow-xs"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <ClipboardList className="h-3.5 w-3.5" />
-          Written Syllabus
+          <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+          Syllabus
           {hasSyllabus && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
         </button>
       </div>
 
-      {sourceTab === "pdf" ? (
+      {sourceTab === "ncert" && canUseNcert ? (
+        <div className="space-y-3">
+          {/* Class Selector */}
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-700">
+              Select NCERT Class
+            </label>
+            <div className="grid grid-cols-7 gap-1">
+              {[6, 7, 8, 9, 10, 11, 12].map((cls) => (
+                <button
+                  key={cls}
+                  type="button"
+                  onClick={() => {
+                    setClassLevel(cls);
+                    setSelectedChapters([]);
+                  }}
+                  className={`rounded-lg py-1 text-xs font-bold transition ${
+                    classLevel === cls
+                      ? "bg-violet-600 text-white shadow-xs"
+                      : "bg-white/85 text-slate-700 hover:bg-violet-50"
+                  }`}
+                >
+                  {cls}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {catalogLoading && !activeClassCatalog ? (
+            <div className="flex items-center gap-2 rounded-xl bg-white/75 p-3 text-xs font-semibold text-violet-700">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading Class {classLevel} NCERT subjects...
+            </div>
+          ) : (
+            <>
+              {/* Subject Dropdown */}
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                  Subject (Class {classLevel})
+                </label>
+                <select
+                  value={matchedSubjectObj?.subject || ""}
+                  onChange={(e) => {
+                    setSubject(e.target.value);
+                    setSelectedChapters([]);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                >
+                  {availableSubjects.map((s) => (
+                    <option key={s.subject} value={s.subject}>
+                      {s.subject}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Textbook Picker (only shown when >1 book exists for Subject) */}
+              {availableBooks.length > 1 && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                    NCERT Textbook
+                  </label>
+                  <select
+                    value={activeBook?.book_code || ""}
+                    onChange={(e) => handleSelectBook(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                  >
+                    {availableBooks.map((b) => (
+                      <option key={b.book_code} value={b.book_code}>
+                        {b.book_title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Multi-Chapter Checkboxes */}
+              {activeBook && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-slate-700">
+                      Chapters ({selectedChapters.length} selected)
+                    </span>
+                    <div className="flex items-center gap-2 font-semibold">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedChapters(
+                            activeBook.chapters.slice(0, 10).map((c) => c.number),
+                          )
+                        }
+                        className="text-violet-700 hover:underline"
+                      >
+                        Select All
+                      </button>
+                      {selectedChapters.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedChapters([])}
+                          className="text-slate-500 hover:text-rose-600"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white/80 p-1.5">
+                    {activeBook.chapters.map((ch) => {
+                      const checked = selectedChapters.includes(ch.number);
+                      return (
+                        <button
+                          key={ch.number}
+                          type="button"
+                          onClick={() => toggleChapter(ch.number)}
+                          className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                            checked
+                              ? "bg-violet-100/90 font-bold text-violet-950"
+                              : "font-medium text-slate-700 hover:bg-slate-100/80"
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
+                              checked
+                                ? "border-violet-600 bg-violet-600 text-white"
+                                : "border-slate-300 bg-white"
+                            }`}
+                          >
+                            {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          </span>
+                          <span className="leading-snug">
+                            Ch {ch.number}: {ch.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={selectedChapters.length === 0 || fetchingNcert}
+                    onClick={() => void handleLoadNcertChapters()}
+                    className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                      selectedChapters.length > 0 && !fetchingNcert
+                        ? "bg-gradient-to-r from-violet-600 to-sky-600 text-white shadow-xs hover:brightness-105"
+                        : "cursor-not-allowed bg-slate-200 text-slate-500"
+                    }`}
+                  >
+                    {fetchingNcert ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Downloading NCERT Chapter PDFs...
+                      </>
+                    ) : selectedChapters.length > 0 ? (
+                      `Load ${selectedChapters.length} NCERT Chapter${selectedChapters.length > 1 ? "s" : ""}`
+                    ) : (
+                      "Tick 1 or more chapters above"
+                    )}
+                  </button>
+                  <p className="mt-1 text-center text-[10px] text-slate-500">
+                    Fetches official chapters straight from NCERT &amp; crops all diagrams
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : sourceTab === "pdf" ? (
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -142,10 +449,12 @@ export function MultiPdfDropzone({
             <div className="flex flex-col items-center gap-1 py-1">
               <UploadCloud className="h-6 w-6 text-violet-500" />
               <p className="text-xs font-bold text-slate-800">
-                Drop 1 or more textbook / syllabus PDFs
+                Drop 1 or more textbook / coaching / college PDFs
               </p>
               <p className="text-[11px] text-slate-500">
-                Or switch to Written Syllabus tab to paste text directly
+                {canUseNcert
+                  ? "Or use NCERT Books tab if you don't have PDFs downloaded"
+                  : "Or switch to Syllabus tab to paste topics directly"}
               </p>
             </div>
           )}
@@ -212,7 +521,7 @@ export function MultiPdfDropzone({
       {ingestResult && (
         <div className="mt-3 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>{ingestResult.pdf_count} PDF(s) Ready</span>
+            <span>{ingestResult.pdf_count} Chapter / PDF(s) Ready</span>
             <button
               type="button"
               onClick={() => onIngestComplete(null)}
@@ -229,8 +538,8 @@ export function MultiPdfDropzone({
               <div className="flex min-w-0 items-center gap-2">
                 <FileText className="h-4 w-4 shrink-0 text-violet-600" />
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-slate-800">{doc.filename}</p>
-                  <p className="truncate text-[11px] text-slate-500">{doc.chapter_title}</p>
+                  <p className="truncate font-semibold text-slate-800">{doc.chapter_title}</p>
+                  <p className="truncate text-[11px] text-slate-500">{doc.filename}</p>
                 </div>
               </div>
               <span className="ml-2 shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">

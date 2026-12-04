@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: topio-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DEV_BYPASS_AUTH
+        value: "true"
+      - key: LLM_PROVIDER_MODE
+        value: hybrid
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false

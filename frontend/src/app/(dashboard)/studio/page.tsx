@@ -37,7 +37,8 @@ async function computeTextSha256(text: string): Promise<string> {
 }
 
 export default function WorkspacePage() {
-  const { mode, language, outputKind, setOutputKind, setQuotaRemaining } = useWorkspace();
+  const { mode, setMode, studioTrack, language, outputKind, setOutputKind, setQuotaRemaining } =
+    useWorkspace();
 
   const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null);
   const [syllabusTitle, setSyllabusTitle] = useState<string>("");
@@ -175,11 +176,52 @@ export default function WorkspacePage() {
         </div>
       )}
 
+      {studioTrack === "teacher" && (
+        <div className="glass-card flex flex-wrap items-center justify-between gap-2 border-indigo-200/80 bg-indigo-50/65 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+              Teacher &amp; Coaching Studio
+            </span>
+            <span className="font-semibold text-indigo-950">
+              Select NCERT Class, Subject &amp; multiple Chapters below—or upload your own school / coaching / college PDFs for 5–100M tests &amp; slides.
+            </span>
+          </div>
+          <div className="inline-flex rounded-lg bg-white/85 p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setMode("school_cbse")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                mode === "school_cbse"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              School / CBSE (NCERT)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("college_ug")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                mode === "college_ug"
+                  ? "bg-sky-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Coaching / College Upload
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3-Column Bento Workspace */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Left Column — Controls & Multi-PDF Ingestion */}
         <div className="space-y-4 xl:col-span-3">
           <MultiPdfDropzone
+            classLevel={classLevel}
+            setClassLevel={setClassLevel}
+            subject={subject}
+            setSubject={setSubject}
             ingestResult={ingestResult}
             onIngestComplete={setIngestResult}
             syllabusTitle={syllabusTitle}

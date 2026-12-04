@@ -14,6 +14,7 @@ import type { GenerationMode, OutputKind, OutputLanguage } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/client";
 
 export type AccountRole = "student" | "teacher";
+export type StudioTrack = "school_student" | "teacher" | "college_student";
 
 interface LocalAccountRecord {
   email: string;
@@ -28,6 +29,8 @@ const LOCAL_SESSION_KEY = "topio_local_session_v1";
 interface WorkspaceContextValue {
   mode: GenerationMode;
   setMode: (mode: GenerationMode) => void;
+  studioTrack: StudioTrack;
+  setStudioTrack: (track: StudioTrack) => void;
   language: OutputLanguage;
   setLanguage: (lang: OutputLanguage) => void;
   outputKind: OutputKind;
@@ -88,6 +91,7 @@ function saveLocalAccounts(accounts: LocalAccountRecord[]): void {
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<GenerationMode>("school_cbse");
+  const [studioTrack, setStudioTrackState] = useState<StudioTrack>("school_student");
   const [language, setLanguage] = useState<OutputLanguage>("Hinglish");
   const [outputKind, setOutputKind] = useState<OutputKind>("school_notes");
   const [quota, setQuota] = useState<QuotaResponse>(DEFAULT_QUOTA);
@@ -125,6 +129,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (parsed.fullName) setUserName(parsed.fullName);
       if (parsed.role === "teacher" || parsed.role === "student") {
         setAccountRoleState(parsed.role);
+        setStudioTrackState(parsed.role === "teacher" ? "teacher" : "school_student");
       }
     } catch {
       // ignore invalid session payload
@@ -144,6 +149,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       if (meta.account_role === "teacher" || meta.role === "institute_admin") {
         setAccountRoleState("teacher");
+        setStudioTrackState("teacher");
       } else if (meta.account_role === "student" || meta.role === "student") {
         setAccountRoleState("student");
       }
@@ -156,6 +162,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setUserName(typeof meta.full_name === "string" ? meta.full_name : null);
       if (meta.account_role === "teacher" || meta.role === "institute_admin") {
         setAccountRoleState("teacher");
+        setStudioTrackState("teacher");
       } else {
         setAccountRoleState("student");
       }
@@ -198,6 +205,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setUserEmail(match.email);
         setUserName(match.fullName || null);
         setAccountRoleState(match.role);
+        setStudioTrackState(match.role === "teacher" ? "teacher" : "school_student");
         if (typeof window !== "undefined") {
           window.localStorage.setItem(
             LOCAL_SESSION_KEY,
@@ -248,6 +256,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setUserEmail(newAcc.email);
         setUserName(newAcc.fullName);
         setAccountRoleState(chosenRole);
+      setStudioTrackState(chosenRole === "teacher" ? "teacher" : "school_student");
+        setStudioTrackState(chosenRole === "teacher" ? "teacher" : "school_student");
         if (typeof window !== "undefined") {
           window.localStorage.setItem(
             LOCAL_SESSION_KEY,
@@ -276,6 +286,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       });
       if (error) throw new Error(error.message);
       setAccountRoleState(chosenRole);
+      setStudioTrackState(chosenRole === "teacher" ? "teacher" : "school_student");
       if (cleanName) setUserName(cleanName);
       if (!data.session) {
         return "Check your email inbox to confirm your account before signing in.";
@@ -292,6 +303,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setUserEmail(demoEmail);
     setUserName(demoName);
     setAccountRoleState(role);
+    setStudioTrackState(role === "teacher" ? "teacher" : "school_student");
+    if (role === "teacher") {
+      setModeState("school_cbse");
+    }
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(
@@ -333,6 +348,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [outputKind],
   );
 
+  const setStudioTrack = useCallback(
+    (track: StudioTrack) => {
+      setStudioTrackState(track);
+      if (track === "college_student") {
+        setMode("college_ug");
+      } else {
+        setMode("school_cbse");
+      }
+    },
+    [setMode],
+  );
+
   const setQuotaRemaining = useCallback(
     (remaining: number | null, dailyLimit?: number | null) => {
       if (remaining === null) return;
@@ -351,6 +378,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       value={{
         mode,
         setMode,
+        studioTrack,
+        setStudioTrack,
         language,
         setLanguage,
         outputKind,

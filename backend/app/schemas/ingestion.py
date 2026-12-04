@@ -34,3 +34,36 @@ class IngestResponse(StrictBaseModel):
     diagrams: list[DiagramAsset] = Field(default_factory=list)
     available_pdf_diagrams: list[PromptDiagramItem] = Field(default_factory=list)
     combined_text_for_prompt: str
+
+
+class NcertChapterInfo(StrictBaseModel):
+    number: int = Field(..., ge=1)
+    title: str
+
+
+class NcertBookInfo(StrictBaseModel):
+    book_code: str
+    book_title: str
+    chapter_count: int = Field(..., ge=1)
+    chapters: list[NcertChapterInfo]
+
+
+class NcertSubjectInfo(StrictBaseModel):
+    subject: str
+    books: list[NcertBookInfo]
+
+
+class NcertClassCatalog(StrictBaseModel):
+    class_level: int = Field(..., ge=6, le=12)
+    subjects: list[NcertSubjectInfo]
+
+
+class NcertCatalogResponse(StrictBaseModel):
+    classes: list[NcertClassCatalog]
+
+
+class NcertIngestRequest(StrictBaseModel):
+    class_level: int = Field(..., ge=6, le=12)
+    subject: str
+    book_code: str = Field(..., min_length=4, max_length=12)
+    chapter_numbers: list[int] = Field(..., min_length=1, max_length=10)

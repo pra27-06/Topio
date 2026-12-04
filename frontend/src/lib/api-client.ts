@@ -47,6 +47,39 @@ export interface IngestResponse {
   combined_text_for_prompt: string;
 }
 
+export interface NcertChapterInfo {
+  number: number;
+  title: string;
+}
+
+export interface NcertBookInfo {
+  book_code: string;
+  book_title: string;
+  chapter_count: number;
+  chapters: NcertChapterInfo[];
+}
+
+export interface NcertSubjectInfo {
+  subject: string;
+  books: NcertBookInfo[];
+}
+
+export interface NcertClassCatalog {
+  class_level: number;
+  subjects: NcertSubjectInfo[];
+}
+
+export interface NcertCatalogResponse {
+  classes: NcertClassCatalog[];
+}
+
+export interface NcertIngestRequest {
+  class_level: number;
+  subject: string;
+  book_code: string;
+  chapter_numbers: number[];
+}
+
 export interface GenerateRequestPayload {
   mode: GenerationMode;
   class_level: number | null;
@@ -138,6 +171,32 @@ export async function ingestPdfs(files: File[]): Promise<IngestResponse> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || "Failed to ingest PDF files.");
+  }
+  return res.json();
+}
+
+export async function getNcertCatalog(classLevel?: number): Promise<NcertCatalogResponse> {
+  const qs = classLevel ? `?class_level=${classLevel}` : "";
+  const res = await fetch(`${API_BASE_URL}/v1/pdfs/ncert/catalog${qs}`);
+  if (!res.ok) {
+    throw new Error("Failed to load NCERT book catalog.");
+  }
+  return res.json();
+}
+
+export async function ingestNcertChapters(req: NcertIngestRequest): Promise<IngestResponse> {
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE_URL}/v1/pdfs/ncert/ingest`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || "Failed to download selected NCERT chapters.");
   }
   return res.json();
 }

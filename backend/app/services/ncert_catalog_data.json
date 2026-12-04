@@ -1,0 +1,5136 @@
+{
+  "6": {
+    "English": [
+      {
+        "book_code": "fepr1",
+        "book_title": "Poorvi",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Fables and Folk Tales"
+          },
+          {
+            "number": 2,
+            "title": "Friendship"
+          },
+          {
+            "number": 3,
+            "title": "Nurturing Nature"
+          },
+          {
+            "number": 4,
+            "title": "Sports and Wellness"
+          },
+          {
+            "number": 5,
+            "title": "Culture and Tradition"
+          }
+        ]
+      }
+    ],
+    "Mathematics": [
+      {
+        "book_code": "fegp1",
+        "book_title": "Ganita Prakash",
+        "chapter_count": 10,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Patterns in Mathematics"
+          },
+          {
+            "number": 2,
+            "title": "Lines and Angles"
+          },
+          {
+            "number": 3,
+            "title": "Number Play"
+          },
+          {
+            "number": 4,
+            "title": "Data Handling and Presentation"
+          },
+          {
+            "number": 5,
+            "title": "Prime Time"
+          },
+          {
+            "number": 6,
+            "title": "Perimeter and Area"
+          },
+          {
+            "number": 7,
+            "title": "Fractions"
+          },
+          {
+            "number": 8,
+            "title": "Playing with Constructions"
+          },
+          {
+            "number": 9,
+            "title": "Symmetry"
+          },
+          {
+            "number": 10,
+            "title": "The Other Side of Zero"
+          }
+        ]
+      },
+      {
+        "book_code": "fdggp1",
+        "book_title": "Ganita Prakash (Dogri)",
+        "chapter_count": 10,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "सेे, कौस्टि¼दिडीयूो पारिरायूा) अधिधाबिंनुयूमा, 1974 द्वाराा, 5.2"
+          },
+          {
+            "number": 2,
+            "title": "संबिंवधाानु सभाा तेे नुार्गरिराक अधिधाकारा अधिधाबिंनुयूमा, 1978 द्वाराा “राा¤ी"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          }
+        ]
+      },
+      {
+        "book_code": "fmngp1",
+        "book_title": "Ganita Prakash (Manipuri)",
+        "chapter_count": 10,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "ꯂꯩꯥꯏꯔꯤꯛ ꯑꯁꯦꯤꯗꯣ ꯌꯨꯥꯎꯔꯤꯕ ꯊꯣꯤꯖꯤꯟ-ꯍꯨꯝꯖꯤꯟꯕꯒꯤꯤ ꯑꯔꯨꯕ ꯐꯤꯚꯥꯝꯁꯦꯤꯡ ꯑꯁꯦꯤꯅ"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          }
+        ]
+      }
+    ],
+    "Social Science": [
+      {
+        "book_code": "fees1",
+        "book_title": "Exploring Society India and Beyond",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          }
+        ]
+      },
+      {
+        "book_code": "fmnes1",
+        "book_title": "Exploring Society India and Beyond (Manipuri)",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "ꯕꯃꯥꯥꯂꯦꯝꯒꯤꯤ ꯑꯀꯣꯢꯕꯗꯥꯥ ꯂꯩꯕꯥꯥ ꯃꯐꯃꯁꯤ"
+          },
+          {
+            "number": 2,
+            "title": "ꯑꯆꯧꯕ ꯢꯄꯥꯥꯛ ꯑꯃꯁꯨꯨ"
+          },
+          {
+            "number": 3,
+            "title": "ꯄꯨꯨꯟꯁꯤ ꯑꯃꯁꯨꯨ"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "ꯢꯟꯗꯤꯌꯥꯥ, ꯃꯗꯨꯨ"
+          },
+          {
+            "number": 6,
+            "title": "ꯚꯥꯥꯔꯠꯀꯤ ꯆꯥꯥꯛꯇ-ꯈꯨꯨꯟꯗꯔꯛꯄ ꯍꯧꯔꯛꯄꯁꯤ"
+          },
+          {
+            "number": 7,
+            "title": "ꯚꯥꯥꯔꯠꯀꯤ ꯅꯥꯥꯠꯀꯤ ꯍꯧꯔꯛꯐꯝ"
+          },
+          {
+            "number": 8,
+            "title": ", ꯃꯈ"
+          },
+          {
+            "number": 9,
+            "title": "ꯏꯃꯨꯨꯡ-ꯃꯅꯨꯨꯡ ꯑꯃꯁꯨꯨ"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "ꯒꯅꯇꯟꯇ꯭꯭ሣꯒꯤꯤ� ꯌꯨꯨꯝꯐꯝ ꯑꯣꯢꯕ - ꯲ ꯁꯨꯨꯕ ꯁꯔꯨꯨꯛ ꯈꯨꯨꯡꯒꯪꯒꯤꯤ ꯃꯐꯝꯁꯤꯡꯗ ꯈꯨꯨꯡꯒꯪꯒꯤꯤ ꯂꯩꯉꯥꯥꯛ"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "ꯑꯩꯈꯣꯏꯒꯤꯤ ꯑꯀꯣꯏꯕꯗ ꯂꯩꯕ ꯁꯦꯟꯃꯤꯠꯂꯣꯟꯒꯤꯤ ꯊꯕꯛ-ꯊꯧꯔꯝꯁꯤꯡ"
+          }
+        ]
+      },
+      {
+        "book_code": "fdges1",
+        "book_title": "Exploring Society India and Beyond (Dogri)",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          }
+        ]
+      },
+      {
+        "book_code": "fgjes1",
+        "book_title": "Exploring Society India and Beyond (Gujrati)",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "પૃૃથ્વી પર સ્થાનો શોધી રહ્યાા છેે"
+          },
+          {
+            "number": 2,
+            "title": "મહાાસાગરો અનેે ખંંડો"
+          },
+          {
+            "number": 3,
+            "title": "જમીીનસ્વરૂપો અનેે જીવન"
+          },
+          {
+            "number": 4,
+            "title": "સમયરેેખાા અનેે ઇતિ�હાાસનાા સ્ત્રોતો"
+          },
+          {
+            "number": 5,
+            "title": "ભાારત, એટલેે કેે ભાારત"
+          },
+          {
+            "number": 6,
+            "title": "ભાારતીય સંંસ્કૃૃતિ�નીી શરૂઆત"
+          },
+          {
+            "number": 7,
+            "title": "ભાારતનાંં� સાંં�સ્કૃૃતિ�કક મૂૂળિ�યાા"
+          },
+          {
+            "number": 8,
+            "title": "વિ�વિ�"
+          },
+          {
+            "number": 9,
+            "title": "કુુટુંં�બ અનેે સમુુદાય"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          }
+        ]
+      }
+    ],
+    "Science": [
+      {
+        "book_code": "fecu1",
+        "book_title": "Curiosity",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Wonderful World of Science"
+          },
+          {
+            "number": 2,
+            "title": "Diversity in the Living World"
+          },
+          {
+            "number": 3,
+            "title": "Mindful Eating: A Path to a Healthy Body"
+          },
+          {
+            "number": 4,
+            "title": "Exploring Magnets"
+          },
+          {
+            "number": 5,
+            "title": "Measurement of Length and Motion"
+          },
+          {
+            "number": 6,
+            "title": "Materials Around Us"
+          },
+          {
+            "number": 7,
+            "title": "Temperature and its Measurement"
+          },
+          {
+            "number": 8,
+            "title": "A Journey through States of Water"
+          },
+          {
+            "number": 9,
+            "title": "Methods of Separation in Everyday Life"
+          },
+          {
+            "number": 10,
+            "title": "Living Creatures: Exploring their Characteristics"
+          },
+          {
+            "number": 11,
+            "title": "Nature’s Treasures"
+          },
+          {
+            "number": 12,
+            "title": "Beyond Earth"
+          }
+        ]
+      },
+      {
+        "book_code": "fmncu1",
+        "book_title": "Curiosity (Manipuri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      },
+      {
+        "book_code": "fdgcu1",
+        "book_title": "Curiosity (Dogri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      }
+    ]
+  },
+  "7": {
+    "Mathematics": [
+      {
+        "book_code": "gegp1",
+        "book_title": "Ganita Prakash",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Large Numbers Around Us"
+          },
+          {
+            "number": 2,
+            "title": "Arithmetic Expressions"
+          },
+          {
+            "number": 3,
+            "title": "A Peek Beyond the Point"
+          },
+          {
+            "number": 4,
+            "title": "Expressions using Letter-Numbers"
+          },
+          {
+            "number": 5,
+            "title": "Parallel and Intersecting Lines"
+          },
+          {
+            "number": 6,
+            "title": "Number Play"
+          },
+          {
+            "number": 7,
+            "title": "A Tale of Three Intersecting Lines"
+          },
+          {
+            "number": 8,
+            "title": "Working with Fractions"
+          }
+        ]
+      },
+      {
+        "book_code": "gegp2",
+        "book_title": "Ganita Prakash-II",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Geometric Twins"
+          },
+          {
+            "number": 2,
+            "title": "Operations with Integers"
+          },
+          {
+            "number": 3,
+            "title": "Finding Common Ground"
+          },
+          {
+            "number": 4,
+            "title": "Another Peek Beyond the Point"
+          },
+          {
+            "number": 5,
+            "title": "Connecting the Dots"
+          },
+          {
+            "number": 6,
+            "title": "Constructions and Tilings"
+          },
+          {
+            "number": 7,
+            "title": "Finding the Unknown"
+          }
+        ]
+      },
+      {
+        "book_code": "gdggp1",
+        "book_title": "Ganita Prakash(Dogri)",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      },
+      {
+        "book_code": "gmngp1",
+        "book_title": "Ganita Prakash(Manipuri)",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      },
+      {
+        "book_code": "gdggp2",
+        "book_title": "Ganita Prakash-II (Dogri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "gmngp2",
+        "book_title": "Ganita Prakash-II (Manipuri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "ꯁꯪꯚꯤꯘꯥꯟ (ꯅꯤꯐꯨꯅꯤꯊꯣꯢꯁꯨꯕ ꯁꯦꯝꯗꯣꯛꯄ) ꯑꯦꯛꯇ, ꯱꯹꯷꯶ ꯀꯤ ꯁꯦꯛꯁꯟ ꯲ ꯅ, ꯃꯤꯈꯥ"
+          },
+          {
+            "number": 2,
+            "title": "ꯁꯪꯚꯤꯘꯥꯟ ((ꯅꯤꯐꯨꯅꯤꯊꯣꯢꯁꯨꯕ ꯁꯦꯝꯗꯣꯛꯄ) ꯑꯦꯛꯇ, ꯱꯹꯷꯶ ꯀꯤ ꯁꯦꯛꯁꯟ ꯲ ꯅ,"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      }
+    ],
+    "Science": [
+      {
+        "book_code": "gecu1",
+        "book_title": "Curiosity",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Ever-Evolving World of Science"
+          },
+          {
+            "number": 2,
+            "title": "Exploring Substances: Acidic, Basic, and Neutral"
+          },
+          {
+            "number": 3,
+            "title": "Electricity: Circuits and their Components"
+          },
+          {
+            "number": 4,
+            "title": "The World of Metals and Non-metals"
+          },
+          {
+            "number": 5,
+            "title": "Changes Around Us: Physical and Chemical"
+          },
+          {
+            "number": 6,
+            "title": "Adolescence: A Stage of Growth and Change"
+          },
+          {
+            "number": 7,
+            "title": "Heat Transfer in Nature"
+          },
+          {
+            "number": 8,
+            "title": "Measurement of Time and Motion"
+          },
+          {
+            "number": 9,
+            "title": "Life Processes in Animals"
+          },
+          {
+            "number": 10,
+            "title": "Life Processes in Plants"
+          },
+          {
+            "number": 11,
+            "title": "Light: Shadows and Reflections"
+          },
+          {
+            "number": 12,
+            "title": "Earth, Moon, and the Sun"
+          }
+        ]
+      },
+      {
+        "book_code": "gmncu1",
+        "book_title": "Curiosity (Manipuri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      },
+      {
+        "book_code": "gdgcu1",
+        "book_title": "Curiosity (Dogri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      }
+    ],
+    "English": [
+      {
+        "book_code": "gepr1",
+        "book_title": "Poorvi",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Learning Together"
+          },
+          {
+            "number": 2,
+            "title": "Wit and Humour"
+          },
+          {
+            "number": 3,
+            "title": "Dreams and Discoveries"
+          },
+          {
+            "number": 4,
+            "title": "Travel and Adventure"
+          },
+          {
+            "number": 5,
+            "title": "Bravehearts"
+          }
+        ]
+      }
+    ],
+    "Social Science": [
+      {
+        "book_code": "gees1",
+        "book_title": "Exploring Society India and Beyond Part-I",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Geographical Diversity of India"
+          },
+          {
+            "number": 2,
+            "title": "Understanding the Weather"
+          },
+          {
+            "number": 3,
+            "title": "Climates of India"
+          },
+          {
+            "number": 4,
+            "title": "New Beginnings: Cities and States"
+          },
+          {
+            "number": 5,
+            "title": "The Rise of Empires"
+          },
+          {
+            "number": 6,
+            "title": "The Age of Reorganisation"
+          },
+          {
+            "number": 7,
+            "title": "The Gupta Era: An Age of"
+          },
+          {
+            "number": 8,
+            "title": "How the Land Becomes Sacred"
+          },
+          {
+            "number": 9,
+            "title": "From the Rulers to the Ruled: Types"
+          },
+          {
+            "number": 10,
+            "title": "The Constitution of India"
+          },
+          {
+            "number": 11,
+            "title": "From Barter to Money"
+          },
+          {
+            "number": 12,
+            "title": "Understanding Markets"
+          }
+        ]
+      },
+      {
+        "book_code": "gees2",
+        "book_title": "Exploring Society India and Beyond Part-II",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      },
+      {
+        "book_code": "gdges1",
+        "book_title": "Exploring Society India and Beyond Part-I (Dogri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      },
+      {
+        "book_code": "gmnes1",
+        "book_title": "Exploring Society India and Beyond Part-I (Manipuri)",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          }
+        ]
+      },
+      {
+        "book_code": "gmnes2",
+        "book_title": "Exploring Society India and Beyond Part-II (Manipuri)",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      },
+      {
+        "book_code": "gdges2",
+        "book_title": "Exploring Society India and Beyond Part-II (Dogri)",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      }
+    ]
+  },
+  "8": {
+    "Mathematics": [
+      {
+        "book_code": "hegp1",
+        "book_title": "Ganita Prakash Part-I",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "A Square and A Cube"
+          },
+          {
+            "number": 2,
+            "title": "Power Play"
+          },
+          {
+            "number": 3,
+            "title": "A Story of Numbers"
+          },
+          {
+            "number": 4,
+            "title": "Quadrilaterals"
+          },
+          {
+            "number": 5,
+            "title": "Number Play"
+          },
+          {
+            "number": 6,
+            "title": "We Distribute, Yet Things Multiply"
+          },
+          {
+            "number": 7,
+            "title": "Proportional Reasoning-1"
+          }
+        ]
+      },
+      {
+        "book_code": "hegp2",
+        "book_title": "Ganita Prakash Part-II",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Fractions in Disguise"
+          },
+          {
+            "number": 2,
+            "title": "The Baudhayana-Pythagoras Theorem"
+          },
+          {
+            "number": 3,
+            "title": "Proportional Reasoning-2"
+          },
+          {
+            "number": 4,
+            "title": "Exploring Some Geometric Themes"
+          },
+          {
+            "number": 5,
+            "title": "Tales by Dots and Lines"
+          },
+          {
+            "number": 6,
+            "title": "Algebra Play"
+          },
+          {
+            "number": 7,
+            "title": "Area"
+          }
+        ]
+      },
+      {
+        "book_code": "hdggp1",
+        "book_title": "Ganita Prakash Part-I (Dogri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hmngp1",
+        "book_title": "Ganita Prakash Part-I (Manipuri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "ꯃꯍꯩꯔꯣꯏꯁꯤꯡꯗ ꯆꯥꯥꯡ ꯅꯥꯥꯏꯅ ꯑꯅꯧꯧꯕ ꯋꯥꯥꯍꯪꯁꯤꯡ, ꯈꯨꯨꯗꯣꯡꯆꯥꯥꯗꯕꯁꯤꯡ, ꯃꯑꯣꯣꯡ-ꯃꯇꯧꯁꯤꯡ ꯅꯠꯇ꯭꯭ሣꯔሥꯒ"
+          },
+          {
+            "number": 2,
+            "title": "ꯃꯇꯝ ꯑꯁꯤ"
+          },
+          {
+            "number": 3,
+            "title": "ꯃꯍꯩꯔꯣꯏꯁꯤꯡꯅ ꯑꯃꯒ-ꯑꯃꯒ ꯈꯨꯨꯗꯣꯡꯆꯥꯥꯗꯕꯁꯤꯡ ꯊꯣꯣꯛꯍꯟꯕ ꯑꯃꯁꯡ ꯈꯨꯨꯗꯣꯡꯆꯥꯥꯗꯕꯁꯤꯡ ꯑꯗꯨꯨ"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hmngp2",
+        "book_title": "Ganita Prakash Part-II(Manipuri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "ꯃꯍꯩꯔꯣꯏꯁꯤꯡꯗ ꯆꯥꯥꯡ ꯅꯥꯥꯏꯅ ꯑꯅꯧꯕ ꯄ꯭꯭ሣꯔꯣ�ꯕꯛꯂꯦꯦꯝꯁꯤꯡ, ꯋꯥꯥꯍꯪꯁꯤꯡ, ꯄꯦꯇꯔ꯭꯭ሣꯟ�ꯁꯤꯤꯡ ꯅꯠꯇ꯭꯭ሣꯔ�ꯒ"
+          },
+          {
+            "number": 2,
+            "title": "ꯃꯇꯝ ꯑꯁꯤꯒꯤꯤ ꯃꯅꯨꯨꯡꯗ, ꯑꯔꯥꯥꯟꯕꯁꯤꯡ ꯂꯧꯁꯤꯟꯕ ꯑꯃꯁꯨꯨꯡ ꯇꯝꯕꯗ ꯃꯈꯣꯏꯒꯤꯤ ꯃꯔꯨꯨꯑꯣꯏꯕ ꯑꯗꯨꯨ"
+          },
+          {
+            "number": 3,
+            "title": "ꯃꯍꯩꯔꯣꯏꯁꯤꯡꯅ ꯑꯃꯒ-ꯑꯃꯒ ꯄ꯭꯭ሣꯔꯣ�ꯕ꯭꯭ሣꯂꯦꯦ�ꯝꯁꯤꯡ ꯄꯤꯅꯕ ꯑꯃꯁꯨꯨꯡ ꯄ꯭꯭ሣꯔꯣ�ꯕ꯭꯭ሣꯂꯦꯦ�ꯝꯁꯤꯡ ꯑꯗꯨꯨ"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hdggp2",
+        "book_title": "Ganita Prakash Part-II(Dogri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hemh1",
+        "book_title": "Mathematics",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Rational Numbers"
+          },
+          {
+            "number": 2,
+            "title": "Linear Equations in One Variable"
+          },
+          {
+            "number": 3,
+            "title": "Understanding Quadrilaterals"
+          },
+          {
+            "number": 4,
+            "title": "Data Handling"
+          },
+          {
+            "number": 5,
+            "title": "Squares and Square Roots"
+          },
+          {
+            "number": 6,
+            "title": "Cubes and Cube Roots"
+          },
+          {
+            "number": 7,
+            "title": "Comparing Quantities"
+          },
+          {
+            "number": 8,
+            "title": "Algebraic Expressions and Identities"
+          },
+          {
+            "number": 9,
+            "title": "Mensuration"
+          },
+          {
+            "number": 10,
+            "title": "Exponents and Powers"
+          },
+          {
+            "number": 11,
+            "title": "Direct and Inverse Proportions"
+          },
+          {
+            "number": 12,
+            "title": "Factorisation"
+          },
+          {
+            "number": 13,
+            "title": "Introduction to Graphs"
+          }
+        ]
+      }
+    ],
+    "Science": [
+      {
+        "book_code": "hecu1",
+        "book_title": "Curiosity",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Exploring the Investigative World of Science"
+          },
+          {
+            "number": 2,
+            "title": "The Invisible Living World: Beyond Our Naked Eye"
+          },
+          {
+            "number": 3,
+            "title": "Health: The Ultimate Treasure"
+          },
+          {
+            "number": 4,
+            "title": "Electricity: Magnetic and Heating Effects"
+          },
+          {
+            "number": 5,
+            "title": "Exploring Forces"
+          },
+          {
+            "number": 6,
+            "title": "Pressure, Winds, Storms, and Cyclones"
+          },
+          {
+            "number": 7,
+            "title": "Particulate Nature of Matter"
+          },
+          {
+            "number": 8,
+            "title": "Nature of Matter: Elements, Compounds, and Mixtures"
+          },
+          {
+            "number": 9,
+            "title": "The Amazing World of Solutes, Solvents, and Solutions"
+          },
+          {
+            "number": 10,
+            "title": "Light: Mirrors and Lenses"
+          },
+          {
+            "number": 11,
+            "title": "Keeping Time with the Skies"
+          },
+          {
+            "number": 12,
+            "title": "How Nature Works in Harmony"
+          },
+          {
+            "number": 13,
+            "title": "Our Home: Earth, a Unique Life Sustaining Planet"
+          }
+        ]
+      },
+      {
+        "book_code": "hdgcu1",
+        "book_title": "Curiosity (Dogri)",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          }
+        ]
+      },
+      {
+        "book_code": "hmncu1",
+        "book_title": "Curiosity (Manipuri)",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          }
+        ]
+      },
+      {
+        "book_code": "hesc1",
+        "book_title": "Science",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Crop Production And Management"
+          },
+          {
+            "number": 2,
+            "title": "Microorganisms : Friend And Foe"
+          },
+          {
+            "number": 3,
+            "title": "Coal And Petroleum"
+          },
+          {
+            "number": 4,
+            "title": "Combustion And Flame"
+          },
+          {
+            "number": 5,
+            "title": "Conservation Of Plants And Animals"
+          },
+          {
+            "number": 6,
+            "title": "Reproduction In Animals"
+          },
+          {
+            "number": 7,
+            "title": "Reaching The Age Of Adolescence"
+          },
+          {
+            "number": 8,
+            "title": "Force And Pressure"
+          },
+          {
+            "number": 9,
+            "title": "Friction"
+          },
+          {
+            "number": 10,
+            "title": "Sound"
+          },
+          {
+            "number": 11,
+            "title": "Chemical Effects Of Electric Current"
+          },
+          {
+            "number": 12,
+            "title": "Some Natural Phenomena"
+          },
+          {
+            "number": 13,
+            "title": "Light"
+          }
+        ]
+      }
+    ],
+    "English": [
+      {
+        "book_code": "hepr1",
+        "book_title": "Poorvi",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Wit and Wisdom"
+          },
+          {
+            "number": 2,
+            "title": "Values and Dispositions"
+          },
+          {
+            "number": 3,
+            "title": "Mystery and Magic"
+          },
+          {
+            "number": 4,
+            "title": "Environment"
+          },
+          {
+            "number": 5,
+            "title": "Science and Curiosity"
+          }
+        ]
+      },
+      {
+        "book_code": "hehd1",
+        "book_title": "Honeydew",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Best Christmas Present"
+          },
+          {
+            "number": 2,
+            "title": "The Tsunami"
+          },
+          {
+            "number": 3,
+            "title": "Glimpses of the Past"
+          },
+          {
+            "number": 4,
+            "title": "Bepin Choudhury’s Lapse of Memory"
+          },
+          {
+            "number": 5,
+            "title": "The Summit Within"
+          },
+          {
+            "number": 6,
+            "title": "This is Jody’s Fawn"
+          },
+          {
+            "number": 7,
+            "title": "A Visit to Cambridge"
+          },
+          {
+            "number": 8,
+            "title": "A Short Monsoon Diary"
+          }
+        ]
+      },
+      {
+        "book_code": "heih1",
+        "book_title": "It So Happend",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "How the Camel got his hump"
+          },
+          {
+            "number": 2,
+            "title": "Children at work"
+          },
+          {
+            "number": 3,
+            "title": "The Selfish Giant"
+          },
+          {
+            "number": 4,
+            "title": "The treasure within"
+          },
+          {
+            "number": 5,
+            "title": "Princess September"
+          },
+          {
+            "number": 6,
+            "title": "The fight"
+          },
+          {
+            "number": 7,
+            "title": "Jalebis"
+          },
+          {
+            "number": 8,
+            "title": "Ancient Education System of India"
+          }
+        ]
+      }
+    ],
+    "Social Science": [
+      {
+        "book_code": "hees1",
+        "book_title": "Exploring Society India and Beyond Part-I",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Natural Resources and Their Use"
+          },
+          {
+            "number": 2,
+            "title": "Reshaping India’s Political Map"
+          },
+          {
+            "number": 3,
+            "title": "The Rise of the Marathas"
+          },
+          {
+            "number": 4,
+            "title": "The Colonial Era in India"
+          },
+          {
+            "number": 5,
+            "title": "Universal Franchise and India’s"
+          },
+          {
+            "number": 6,
+            "title": "The Parliamentary System"
+          },
+          {
+            "number": 7,
+            "title": "Factors of Production"
+          }
+        ]
+      },
+      {
+        "book_code": "hees2",
+        "book_title": "Exploring Society India and Beyond Part-II",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "World Geography: Some Glimpses"
+          },
+          {
+            "number": 2,
+            "title": "India’s Long Road to Independence"
+          },
+          {
+            "number": 3,
+            "title": "A Journey Through Indian Architecture"
+          },
+          {
+            "number": 4,
+            "title": "The Role of the Judiciary in Our Society"
+          },
+          {
+            "number": 5,
+            "title": "Citizenship: Rights and Duties"
+          },
+          {
+            "number": 6,
+            "title": "Dynamics of Population"
+          },
+          {
+            "number": 7,
+            "title": "India’s Urban Landscape"
+          },
+          {
+            "number": 8,
+            "title": "Cultural Currents: 13th to 17th Centuries"
+          }
+        ]
+      },
+      {
+        "book_code": "hmnes1",
+        "book_title": "Exploring Society India and Beyond Part-I (Manipuri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hdges1",
+        "book_title": "Exploring Society India and Beyond Part-I (Dogri)",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "hess4",
+        "book_title": "Resource And Development(Geography)",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          }
+        ]
+      },
+      {
+        "book_code": "hess3",
+        "book_title": "Social And Political Life",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Indian Constitution and Secularism"
+          },
+          {
+            "number": 2,
+            "title": "Understanding Secularism"
+          },
+          {
+            "number": 3,
+            "title": "Parliament and the Making of Laws"
+          },
+          {
+            "number": 4,
+            "title": "Judiciary"
+          },
+          {
+            "number": 5,
+            "title": "Understanding Marginalisation"
+          },
+          {
+            "number": 6,
+            "title": "Confronting Marginalisation"
+          },
+          {
+            "number": 7,
+            "title": "Public Facilities"
+          },
+          {
+            "number": 8,
+            "title": "Law and Social Justice"
+          }
+        ]
+      },
+      {
+        "book_code": "hess2",
+        "book_title": "Our-Pasts-III",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction: How, When and Where"
+          },
+          {
+            "number": 2,
+            "title": "From Trade to Territory The Company Establishes Power"
+          },
+          {
+            "number": 3,
+            "title": "Ruling the Countryside"
+          },
+          {
+            "number": 4,
+            "title": "Tribals, Dikus and the Vision of a Golden Age"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Civilising the “Native”, Educating the Nation"
+          },
+          {
+            "number": 7,
+            "title": "Women, Caste and Reform"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      }
+    ]
+  },
+  "9": {
+    "English": [
+      {
+        "book_code": "iebe1",
+        "book_title": "Kaveri",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "How I Taught My Grandmother to Read"
+          },
+          {
+            "number": 2,
+            "title": "The Pot Maker"
+          },
+          {
+            "number": 3,
+            "title": "Winds of Change"
+          },
+          {
+            "number": 4,
+            "title": "Vitamin-M"
+          },
+          {
+            "number": 5,
+            "title": "The World of Limitless Possibilities"
+          },
+          {
+            "number": 6,
+            "title": "Twin Melodies"
+          },
+          {
+            "number": 7,
+            "title": "Carrier of Words"
+          },
+          {
+            "number": 8,
+            "title": "Follow That Dream"
+          }
+        ]
+      }
+    ],
+    "Mathematics": [
+      {
+        "book_code": "iemh1",
+        "book_title": "Ganita Manjari",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Orienting Yourself: The Use of Coordinates"
+          },
+          {
+            "number": 2,
+            "title": "Introduction to Linear Polynomials"
+          },
+          {
+            "number": 3,
+            "title": "The World of Numbers"
+          },
+          {
+            "number": 4,
+            "title": "Exploring Algebraic Identities"
+          },
+          {
+            "number": 5,
+            "title": "I’m Up and Down, and Round and Round"
+          },
+          {
+            "number": 6,
+            "title": "Measuring Space: Perimeter and Area"
+          },
+          {
+            "number": 7,
+            "title": "The Mathematics of Maybe: Introduction to Probability"
+          },
+          {
+            "number": 8,
+            "title": "Predicting What Comes Next: Exploring Sequences"
+          }
+        ]
+      },
+      {
+        "book_code": "iemh2",
+        "book_title": "Ganita Manjari PART-II",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          }
+        ]
+      }
+    ],
+    "Science": [
+      {
+        "book_code": "iesc1",
+        "book_title": "Exploration",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Exploration: Entering the World of Secondary Science"
+          },
+          {
+            "number": 2,
+            "title": "Cell: The Building Block of Life"
+          },
+          {
+            "number": 3,
+            "title": "Tissues in Action"
+          },
+          {
+            "number": 4,
+            "title": "Describing Motion Around Us"
+          },
+          {
+            "number": 5,
+            "title": "Exploring Mixtures and their Separation"
+          },
+          {
+            "number": 6,
+            "title": "How Forces Affect Motion"
+          },
+          {
+            "number": 7,
+            "title": "Work, Energy, and Simple Machines"
+          },
+          {
+            "number": 8,
+            "title": "Journey Inside the Atom"
+          },
+          {
+            "number": 9,
+            "title": "Atomic Foundations of Matter"
+          },
+          {
+            "number": 10,
+            "title": "Sound Waves: Characteristics and Applications"
+          },
+          {
+            "number": 11,
+            "title": "Reproduction: How Life Continues"
+          },
+          {
+            "number": 12,
+            "title": "Patterns in Life: Diversity and Classification"
+          },
+          {
+            "number": 13,
+            "title": "Earth as a System: Energy, Matter, and Life"
+          }
+        ]
+      }
+    ],
+    "Social Science": [
+      {
+        "book_code": "iest1",
+        "book_title": "Understanding Society India and Beyond PART-I",
+        "chapter_count": 9,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Understanding Social Science"
+          },
+          {
+            "number": 2,
+            "title": "Shaping of the Earth’s Surface"
+          },
+          {
+            "number": 3,
+            "title": "Atmosphere and Climate"
+          },
+          {
+            "number": 4,
+            "title": "Early Humans and Beginning of Civilisation"
+          },
+          {
+            "number": 5,
+            "title": "State and Society up to 1000 CE"
+          },
+          {
+            "number": 6,
+            "title": "Democracy"
+          },
+          {
+            "number": 7,
+            "title": "Elections"
+          },
+          {
+            "number": 8,
+            "title": "Building Blocks in Economics"
+          },
+          {
+            "number": 9,
+            "title": "The Price Puzzle: What Drives the Market"
+          }
+        ]
+      },
+      {
+        "book_code": "iest2",
+        "book_title": "Understanding Society India and Beyond PART-II",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Oceans and Life"
+          },
+          {
+            "number": 2,
+            "title": "Life on Earth"
+          },
+          {
+            "number": 3,
+            "title": "Resistance and Resilience (1000–1700 CE)"
+          },
+          {
+            "number": 4,
+            "title": "Governance and Public Policy"
+          },
+          {
+            "number": 5,
+            "title": "Managing Your Personal Finances"
+          },
+          {
+            "number": 6,
+            "title": "From Ideas to Startups"
+          }
+        ]
+      }
+    ]
+  },
+  "10": {
+    "Mathematics": [
+      {
+        "book_code": "jemh1",
+        "book_title": "Mathematics",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Real Numbers"
+          },
+          {
+            "number": 2,
+            "title": "Polynomials"
+          },
+          {
+            "number": 3,
+            "title": "Pair of Linear Equations in Two Variables"
+          },
+          {
+            "number": 4,
+            "title": "Quadratic Equations"
+          },
+          {
+            "number": 5,
+            "title": "Arithmetic Progressions"
+          },
+          {
+            "number": 6,
+            "title": "Triangles"
+          },
+          {
+            "number": 7,
+            "title": "Coordinate Geometry"
+          },
+          {
+            "number": 8,
+            "title": "Introduction to Trigonometry"
+          },
+          {
+            "number": 9,
+            "title": "Some Applications of Trigonometry"
+          },
+          {
+            "number": 10,
+            "title": "Circles"
+          },
+          {
+            "number": 11,
+            "title": "Areas Related to Circles"
+          },
+          {
+            "number": 12,
+            "title": "Surface Areas and Volumes"
+          },
+          {
+            "number": 13,
+            "title": "Statistics"
+          },
+          {
+            "number": 14,
+            "title": "Probability"
+          }
+        ]
+      }
+    ],
+    "Science": [
+      {
+        "book_code": "jesc1",
+        "book_title": "Science",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chemical Reactions and Equations"
+          },
+          {
+            "number": 2,
+            "title": "Acids, Bases and Salts"
+          },
+          {
+            "number": 3,
+            "title": "Metals and Non-metals"
+          },
+          {
+            "number": 4,
+            "title": "Carbon and its Compounds"
+          },
+          {
+            "number": 5,
+            "title": "Life Processes"
+          },
+          {
+            "number": 6,
+            "title": "Control and Coordination"
+          },
+          {
+            "number": 7,
+            "title": "How do Organisms Reproduce?"
+          },
+          {
+            "number": 8,
+            "title": "Heredity"
+          },
+          {
+            "number": 9,
+            "title": "Light – Reflection and Refraction"
+          },
+          {
+            "number": 10,
+            "title": "The Human Eye and the Colourful World"
+          },
+          {
+            "number": 11,
+            "title": "Electricity"
+          },
+          {
+            "number": 12,
+            "title": "Magnetic Effects of Electric Current"
+          },
+          {
+            "number": 13,
+            "title": "Our Environment"
+          }
+        ]
+      }
+    ],
+    "English": [
+      {
+        "book_code": "jeff1",
+        "book_title": "First Flight",
+        "chapter_count": 9,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "A Letter to God"
+          },
+          {
+            "number": 2,
+            "title": "Nelson Mandela: Long Walk to Freedom"
+          },
+          {
+            "number": 3,
+            "title": "Two Stories about Flying"
+          },
+          {
+            "number": 4,
+            "title": "From the Diary of Anne Frank"
+          },
+          {
+            "number": 5,
+            "title": "Glimpses of India"
+          },
+          {
+            "number": 6,
+            "title": "Mijbil the Otter"
+          },
+          {
+            "number": 7,
+            "title": "Madam Rides the Bus"
+          },
+          {
+            "number": 8,
+            "title": "The Sermon at Benares"
+          },
+          {
+            "number": 9,
+            "title": "The Proposal"
+          }
+        ]
+      },
+      {
+        "book_code": "jefp1",
+        "book_title": "Foot Prints Without feet Supp. Reader",
+        "chapter_count": 9,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "A Triumph of Surgery"
+          },
+          {
+            "number": 2,
+            "title": "The Thief’s Story"
+          },
+          {
+            "number": 3,
+            "title": "The Midnight Visitor"
+          },
+          {
+            "number": 4,
+            "title": "A Question of Trust"
+          },
+          {
+            "number": 5,
+            "title": "Footprints without Feet"
+          },
+          {
+            "number": 6,
+            "title": "The Making of a Scientist"
+          },
+          {
+            "number": 7,
+            "title": "The Necklace"
+          },
+          {
+            "number": 8,
+            "title": "Bholi"
+          },
+          {
+            "number": 9,
+            "title": "The Book That Saved the Earth"
+          }
+        ]
+      },
+      {
+        "book_code": "jewe2",
+        "book_title": "Words and Expressions  2",
+        "chapter_count": 9,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "A Letter to God"
+          },
+          {
+            "number": 2,
+            "title": "Nelson Mandela: Long Walk to Freedom"
+          },
+          {
+            "number": 3,
+            "title": "Two Stories about Flying"
+          },
+          {
+            "number": 4,
+            "title": "From the Diary of Anne Frank"
+          },
+          {
+            "number": 5,
+            "title": "Glimpses of India"
+          },
+          {
+            "number": 6,
+            "title": "Mijbil the Otter"
+          },
+          {
+            "number": 7,
+            "title": "Madam Rides the Bus"
+          },
+          {
+            "number": 8,
+            "title": "The Sermon at Benaras"
+          },
+          {
+            "number": 9,
+            "title": "The Proposal"
+          }
+        ]
+      }
+    ],
+    "Social Science": [
+      {
+        "book_code": "jess1",
+        "book_title": "Contemporary India",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Resources and Development"
+          },
+          {
+            "number": 2,
+            "title": "Forest and Wildlife Resources"
+          },
+          {
+            "number": 3,
+            "title": "Water Resources"
+          },
+          {
+            "number": 4,
+            "title": "Agriculture"
+          },
+          {
+            "number": 5,
+            "title": "Minerals and Energy Resources"
+          },
+          {
+            "number": 6,
+            "title": "Manufacturing Industries"
+          },
+          {
+            "number": 7,
+            "title": "Lifelines of National Economy"
+          }
+        ]
+      },
+      {
+        "book_code": "jess2",
+        "book_title": "Understanding Economic Development",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          }
+        ]
+      },
+      {
+        "book_code": "jess3",
+        "book_title": "India and the Contemporary World-II",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          }
+        ]
+      },
+      {
+        "book_code": "jess4",
+        "book_title": "Democratic Politics",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Power-sharing"
+          },
+          {
+            "number": 2,
+            "title": "Federalism"
+          },
+          {
+            "number": 3,
+            "title": "Gender, Religion and Caste"
+          },
+          {
+            "number": 4,
+            "title": "Political Parties"
+          },
+          {
+            "number": 5,
+            "title": "Outcomes of Democracy"
+          }
+        ]
+      }
+    ]
+  },
+  "11": {
+    "Accountancy": [
+      {
+        "book_code": "keac1",
+        "book_title": "Financial Accounting-I",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction to Accounting"
+          },
+          {
+            "number": 2,
+            "title": "Theory Base of Accounting"
+          },
+          {
+            "number": 3,
+            "title": "Recording of Transactions - I"
+          },
+          {
+            "number": 4,
+            "title": "Recording of Transactions - II"
+          },
+          {
+            "number": 5,
+            "title": "Bank Reconciliation Statement"
+          },
+          {
+            "number": 6,
+            "title": "Trial Balance and Rectification of Errors"
+          },
+          {
+            "number": 7,
+            "title": "Depreciation, Provisions and Reserves"
+          }
+        ]
+      },
+      {
+        "book_code": "keac2",
+        "book_title": "Accountancy-II",
+        "chapter_count": 2,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          }
+        ]
+      }
+    ],
+    "Business Studies": [
+      {
+        "book_code": "kebs1",
+        "book_title": "Business Studies",
+        "chapter_count": 11,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Internal Trade"
+          },
+          {
+            "number": 11,
+            "title": "International Business"
+          }
+        ]
+      }
+    ],
+    "Chemistry": [
+      {
+        "book_code": "kech1",
+        "book_title": "Chemistry Part-I",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Some Basic Concepts of Chemistry"
+          },
+          {
+            "number": 2,
+            "title": "Structure of Atom"
+          },
+          {
+            "number": 3,
+            "title": "Classification of Elements and Periodicity in Properties"
+          },
+          {
+            "number": 4,
+            "title": "Chemical Bonding and Molecular Structure"
+          },
+          {
+            "number": 5,
+            "title": "Thermodynamics"
+          },
+          {
+            "number": 6,
+            "title": "Equilibrium"
+          }
+        ]
+      },
+      {
+        "book_code": "kech2",
+        "book_title": "Chemistry Part II",
+        "chapter_count": 3,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Some Basic Concepts of Chemistry"
+          },
+          {
+            "number": 2,
+            "title": "Structure of Atom"
+          },
+          {
+            "number": 3,
+            "title": "Classification of Elements and Periodicity in Properties"
+          }
+        ]
+      }
+    ],
+    "Mathematics": [
+      {
+        "book_code": "kemh1",
+        "book_title": "Mathematics",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Sets"
+          },
+          {
+            "number": 2,
+            "title": "Relations and Functions"
+          },
+          {
+            "number": 3,
+            "title": "Trigonometric Functions"
+          },
+          {
+            "number": 4,
+            "title": "Complex Numbers and Quadratic Equations"
+          },
+          {
+            "number": 5,
+            "title": "Linear Inequalities"
+          },
+          {
+            "number": 6,
+            "title": "Permutations and Combinations"
+          },
+          {
+            "number": 7,
+            "title": "Binomial Theorem"
+          },
+          {
+            "number": 8,
+            "title": "Sequences and Series"
+          },
+          {
+            "number": 9,
+            "title": "Straight Lines"
+          },
+          {
+            "number": 10,
+            "title": "Conic Sections"
+          },
+          {
+            "number": 11,
+            "title": "Introduction to Three Dimensional Geometry"
+          },
+          {
+            "number": 12,
+            "title": "Limits and Derivatives"
+          },
+          {
+            "number": 13,
+            "title": "Statistics"
+          },
+          {
+            "number": 14,
+            "title": "Probability"
+          }
+        ]
+      }
+    ],
+    "Biology": [
+      {
+        "book_code": "kebo1",
+        "book_title": "Biology",
+        "chapter_count": 19,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Living World"
+          },
+          {
+            "number": 2,
+            "title": "Biological Classification"
+          },
+          {
+            "number": 3,
+            "title": "Plant Kingdom"
+          },
+          {
+            "number": 4,
+            "title": "Animal Kingdom"
+          },
+          {
+            "number": 5,
+            "title": "Morphology of Flowering Plants"
+          },
+          {
+            "number": 6,
+            "title": "Anatomy of Flowering Plants"
+          },
+          {
+            "number": 7,
+            "title": "Structural Organisation in Animals"
+          },
+          {
+            "number": 8,
+            "title": "Cell : The Unit of Life"
+          },
+          {
+            "number": 9,
+            "title": "Biomolecules"
+          },
+          {
+            "number": 10,
+            "title": "Cell Cycle and Cell Division"
+          },
+          {
+            "number": 11,
+            "title": "Photosynthesis in Higher Plants"
+          },
+          {
+            "number": 12,
+            "title": "Respiration in Plants"
+          },
+          {
+            "number": 13,
+            "title": "Plant Growth and Development"
+          },
+          {
+            "number": 14,
+            "title": "Breathing and Exchange of Gases"
+          },
+          {
+            "number": 15,
+            "title": "Body Fluids and Circulation"
+          },
+          {
+            "number": 16,
+            "title": "Excretory Products and their Elimination"
+          },
+          {
+            "number": 17,
+            "title": "Locomotion and Movement"
+          },
+          {
+            "number": 18,
+            "title": "Neural Control and Coordination"
+          },
+          {
+            "number": 19,
+            "title": "Chemical Coordination and Integration"
+          }
+        ]
+      }
+    ],
+    "Psychology": [
+      {
+        "book_code": "kepy1",
+        "book_title": "Introduction to Psychology",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "What is Psychology?"
+          },
+          {
+            "number": 2,
+            "title": "Methods of Enquiry in Psychology"
+          },
+          {
+            "number": 3,
+            "title": "Human Development"
+          },
+          {
+            "number": 4,
+            "title": "Sensory, Attentional and Perceptual Processes"
+          },
+          {
+            "number": 5,
+            "title": "Learning"
+          },
+          {
+            "number": 6,
+            "title": "Human Memory"
+          },
+          {
+            "number": 7,
+            "title": "Thinking"
+          },
+          {
+            "number": 8,
+            "title": "Motivation and Emotion"
+          }
+        ]
+      }
+    ],
+    "Economics": [
+      {
+        "book_code": "keec1",
+        "book_title": "Indian Economic Development",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Indian Economy On The Eve Of Independence"
+          },
+          {
+            "number": 2,
+            "title": "Indian Economy 1950-1990"
+          },
+          {
+            "number": 3,
+            "title": "Liberalisation, Privatisation And Globalisation: An Appraisal"
+          },
+          {
+            "number": 4,
+            "title": "Human Capital Formation In India"
+          },
+          {
+            "number": 5,
+            "title": "Rural Development"
+          },
+          {
+            "number": 6,
+            "title": "Employment: Growth, Informalisation And Other Issues"
+          },
+          {
+            "number": 7,
+            "title": "Environment And Sustainable Development"
+          },
+          {
+            "number": 8,
+            "title": "Comparative Development Experiences Of"
+          }
+        ]
+      },
+      {
+        "book_code": "kest1",
+        "book_title": "Statistics for Economics",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction"
+          },
+          {
+            "number": 2,
+            "title": "Collection of Data"
+          },
+          {
+            "number": 3,
+            "title": "Organisation of Data"
+          },
+          {
+            "number": 4,
+            "title": "Presentation of Data"
+          },
+          {
+            "number": 5,
+            "title": "Measures of Central Tendency"
+          },
+          {
+            "number": 6,
+            "title": "Correlation"
+          },
+          {
+            "number": 7,
+            "title": "Index Numbers"
+          },
+          {
+            "number": 8,
+            "title": "Use of Statistical Tools"
+          }
+        ]
+      }
+    ],
+    "Geography": [
+      {
+        "book_code": "kegy2",
+        "book_title": "Fundamental of Physical Geography",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Geography as a Discipline"
+          },
+          {
+            "number": 2,
+            "title": "The Origin and Evolution of the Earth"
+          },
+          {
+            "number": 3,
+            "title": "Interior of the Earth"
+          },
+          {
+            "number": 4,
+            "title": "Distribution of Oceans and Continents"
+          },
+          {
+            "number": 5,
+            "title": "Geomorphic Processes"
+          },
+          {
+            "number": 6,
+            "title": "Landforms and their Evolution"
+          },
+          {
+            "number": 7,
+            "title": "Composition and Structure of Atmosphere"
+          },
+          {
+            "number": 8,
+            "title": "Solar Radiation, Heat Balance and Temperature"
+          },
+          {
+            "number": 9,
+            "title": "Atmospheric Circulation and Weather Systems"
+          },
+          {
+            "number": 10,
+            "title": "Water in the Atmosphere"
+          },
+          {
+            "number": 11,
+            "title": "World Climate and Climate Change"
+          },
+          {
+            "number": 12,
+            "title": "Water (Oceans)"
+          },
+          {
+            "number": 13,
+            "title": "Movements of Ocean Water"
+          },
+          {
+            "number": 14,
+            "title": "Biodiversity and Conservation"
+          }
+        ]
+      },
+      {
+        "book_code": "kegy3",
+        "book_title": "Pratical Work in Geography",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction to Maps"
+          },
+          {
+            "number": 2,
+            "title": "Map Scale"
+          },
+          {
+            "number": 3,
+            "title": "Latitude, Longitude and Time"
+          },
+          {
+            "number": 4,
+            "title": "Map Projections"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Introduction to Remote Sensing"
+          }
+        ]
+      },
+      {
+        "book_code": "kegy1",
+        "book_title": "India Physical Environment",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "India — Location"
+          },
+          {
+            "number": 2,
+            "title": "Structure and Physiography"
+          },
+          {
+            "number": 3,
+            "title": "Drainage System"
+          },
+          {
+            "number": 4,
+            "title": "Climate"
+          },
+          {
+            "number": 5,
+            "title": "Natural Vegetation"
+          },
+          {
+            "number": 6,
+            "title": "Natural Hazards and Disasters"
+          }
+        ]
+      }
+    ],
+    "Physics": [
+      {
+        "book_code": "keph1",
+        "book_title": "Physics Part-I",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "keph2",
+        "book_title": "Physics Part-II",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      }
+    ],
+    "Sociology": [
+      {
+        "book_code": "kesy1",
+        "book_title": "Introducing Sociology",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Sociology And Society"
+          },
+          {
+            "number": 2,
+            "title": "Terms, Concepts And Their Use In Sociology"
+          },
+          {
+            "number": 3,
+            "title": "Understanding Social Institutions"
+          },
+          {
+            "number": 4,
+            "title": "Culture And Socialisation"
+          },
+          {
+            "number": 5,
+            "title": "Doing Sociology: Research Methods"
+          }
+        ]
+      },
+      {
+        "book_code": "kesy2",
+        "book_title": "Understanding Society",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Social Structure, Stratification And"
+          },
+          {
+            "number": 2,
+            "title": "Social Change And Social Order"
+          },
+          {
+            "number": 3,
+            "title": "Environment And Society"
+          },
+          {
+            "number": 4,
+            "title": "Introducing Western Sociologists"
+          },
+          {
+            "number": 5,
+            "title": "Indian Sociologists"
+          }
+        ]
+      }
+    ],
+    "English": [
+      {
+        "book_code": "keww1",
+        "book_title": "Woven Words",
+        "chapter_count": 27,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Lament"
+          },
+          {
+            "number": 2,
+            "title": "A Pair of Mustachios"
+          },
+          {
+            "number": 3,
+            "title": "The Rocking-horse Winner"
+          },
+          {
+            "number": 4,
+            "title": "The Adventure of the Three Garridebs"
+          },
+          {
+            "number": 5,
+            "title": "Pappachi’s Moth"
+          },
+          {
+            "number": 6,
+            "title": "The Third and Final Continent"
+          },
+          {
+            "number": 7,
+            "title": "Glory at Twilight"
+          },
+          {
+            "number": 8,
+            "title": "The Luncheon"
+          },
+          {
+            "number": 9,
+            "title": "Refugee Blues"
+          },
+          {
+            "number": 10,
+            "title": "Felling of the Banyan Tree"
+          },
+          {
+            "number": 11,
+            "title": "Ode to a Nightingale"
+          },
+          {
+            "number": 12,
+            "title": "Ajamil and the Tigers"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          },
+          {
+            "number": 15,
+            "title": "Chapter 15"
+          },
+          {
+            "number": 16,
+            "title": "Chapter 16"
+          },
+          {
+            "number": 17,
+            "title": "Chapter 17"
+          },
+          {
+            "number": 18,
+            "title": "Chapter 18"
+          },
+          {
+            "number": 19,
+            "title": "Chapter 19"
+          },
+          {
+            "number": 20,
+            "title": "Chapter 20"
+          },
+          {
+            "number": 21,
+            "title": "Chapter 21"
+          },
+          {
+            "number": 22,
+            "title": "Chapter 22"
+          },
+          {
+            "number": 23,
+            "title": "Chapter 23"
+          },
+          {
+            "number": 24,
+            "title": "Chapter 24"
+          },
+          {
+            "number": 25,
+            "title": "Chapter 25"
+          },
+          {
+            "number": 26,
+            "title": "Chapter 26"
+          },
+          {
+            "number": 27,
+            "title": "Chapter 27"
+          }
+        ]
+      },
+      {
+        "book_code": "kehb1",
+        "book_title": "Hornbill",
+        "chapter_count": 14,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Portrait of a Lady"
+          },
+          {
+            "number": 2,
+            "title": "We’re Not Afraid to Die"
+          },
+          {
+            "number": 3,
+            "title": "Discovering Tut: the"
+          },
+          {
+            "number": 4,
+            "title": "The Ailing Planet: the"
+          },
+          {
+            "number": 5,
+            "title": "The Adventure"
+          },
+          {
+            "number": 6,
+            "title": "Silk Road"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          }
+        ]
+      },
+      {
+        "book_code": "kesp1",
+        "book_title": "Snapshots Suppl.Reader English",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Summer of the Beautiful"
+          },
+          {
+            "number": 2,
+            "title": "The Address"
+          },
+          {
+            "number": 3,
+            "title": "Mother’s Day"
+          },
+          {
+            "number": 4,
+            "title": "Birth"
+          },
+          {
+            "number": 5,
+            "title": "The Tale of Melon City"
+          }
+        ]
+      }
+    ],
+    "Political Science": [
+      {
+        "book_code": "keps1",
+        "book_title": "Political Theory",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Political Theory: An Introduction"
+          },
+          {
+            "number": 2,
+            "title": "Freedom"
+          },
+          {
+            "number": 3,
+            "title": "Equality"
+          },
+          {
+            "number": 4,
+            "title": "Social Justice"
+          },
+          {
+            "number": 5,
+            "title": "Rights"
+          },
+          {
+            "number": 6,
+            "title": "Citizenship"
+          },
+          {
+            "number": 7,
+            "title": "Nationalism"
+          },
+          {
+            "number": 8,
+            "title": "Secularism"
+          }
+        ]
+      },
+      {
+        "book_code": "keps2",
+        "book_title": "India Constitution at Work",
+        "chapter_count": 10,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Constitution"
+          },
+          {
+            "number": 2,
+            "title": "Rights In The Indian"
+          },
+          {
+            "number": 3,
+            "title": "Election And"
+          },
+          {
+            "number": 4,
+            "title": "Executive"
+          },
+          {
+            "number": 5,
+            "title": "Legislature"
+          },
+          {
+            "number": 6,
+            "title": "Judiciary"
+          },
+          {
+            "number": 7,
+            "title": "Federalism"
+          },
+          {
+            "number": 8,
+            "title": "Local"
+          },
+          {
+            "number": 9,
+            "title": "Constitution As A"
+          },
+          {
+            "number": 10,
+            "title": "The Philosophy Of"
+          }
+        ]
+      }
+    ],
+    "History": [
+      {
+        "book_code": "kehs1",
+        "book_title": "Themes in World History",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Writing and City Life ________________________"
+          },
+          {
+            "number": 2,
+            "title": "An Empire Across Three Continents _______"
+          },
+          {
+            "number": 3,
+            "title": "Nomadic Empires __________________________"
+          },
+          {
+            "number": 4,
+            "title": "The Three Orders___________________________"
+          },
+          {
+            "number": 5,
+            "title": "Changing Cultural Traditions____________"
+          },
+          {
+            "number": 6,
+            "title": "Displacing Indigenous Peoples ___________"
+          },
+          {
+            "number": 7,
+            "title": "Paths to Modernisation __________________"
+          }
+        ]
+      }
+    ],
+    "Informatics Practices": [
+      {
+        "book_code": "keip1",
+        "book_title": "Informatics Practices",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Computer System"
+          },
+          {
+            "number": 2,
+            "title": "Emerging Trends"
+          },
+          {
+            "number": 3,
+            "title": "Brief Overview of Python"
+          },
+          {
+            "number": 4,
+            "title": "Working with Lists and Dictionaries"
+          },
+          {
+            "number": 5,
+            "title": "Understanding Data"
+          },
+          {
+            "number": 6,
+            "title": "Introduction to NumPy"
+          },
+          {
+            "number": 7,
+            "title": "Database Concepts"
+          },
+          {
+            "number": 8,
+            "title": "Introduction to Structured Query Language (SQL)"
+          }
+        ]
+      }
+    ],
+    "Biotechnology": [
+      {
+        "book_code": "kebt1",
+        "book_title": "Biotechnology",
+        "chapter_count": 12,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction"
+          },
+          {
+            "number": 2,
+            "title": "Cellular Organelles"
+          },
+          {
+            "number": 3,
+            "title": "Biomolecules"
+          },
+          {
+            "number": 4,
+            "title": "Enzymes and Bioenergetics"
+          },
+          {
+            "number": 5,
+            "title": "Cellular Processes"
+          },
+          {
+            "number": 6,
+            "title": "Basic Principles of Inheritance"
+          },
+          {
+            "number": 7,
+            "title": "Basic Processes"
+          },
+          {
+            "number": 8,
+            "title": "Genetic Disorder"
+          },
+          {
+            "number": 9,
+            "title": "Introduction to Bioinformatics"
+          },
+          {
+            "number": 10,
+            "title": "Protein Informatics and Cheminformatics"
+          },
+          {
+            "number": 11,
+            "title": "Programming and Systems Biology"
+          },
+          {
+            "number": 12,
+            "title": "Tools and Techniques"
+          }
+        ]
+      }
+    ],
+    "Computer Science": [
+      {
+        "book_code": "kecs1",
+        "book_title": "Computer Science",
+        "chapter_count": 11,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Computer System"
+          },
+          {
+            "number": 2,
+            "title": "Encoding Schemes and Number System"
+          },
+          {
+            "number": 3,
+            "title": "Emerging Trends"
+          },
+          {
+            "number": 4,
+            "title": "Introduction to Problem Solving"
+          },
+          {
+            "number": 5,
+            "title": "Getting Started with Python"
+          },
+          {
+            "number": 6,
+            "title": "Flow of Control"
+          },
+          {
+            "number": 7,
+            "title": "Functions"
+          },
+          {
+            "number": 8,
+            "title": "Strings"
+          },
+          {
+            "number": 9,
+            "title": "Lists"
+          },
+          {
+            "number": 10,
+            "title": "Tuples and Dictionaries"
+          },
+          {
+            "number": 11,
+            "title": "Societal Impact"
+          }
+        ]
+      }
+    ]
+  },
+  "12": {
+    "Accountancy": [
+      {
+        "book_code": "leac1",
+        "book_title": "Accountancy-I",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Accounting for Partnership: Basic Concepts"
+          },
+          {
+            "number": 2,
+            "title": "Reconstitution of a Partnership Firm – Admission"
+          },
+          {
+            "number": 3,
+            "title": "Reconstitution of a Partnership Firm –"
+          },
+          {
+            "number": 4,
+            "title": "Dissolution of Partnership Firm"
+          }
+        ]
+      },
+      {
+        "book_code": "leac2",
+        "book_title": "Accountancy Part-II",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Accounting for Share Capital"
+          },
+          {
+            "number": 2,
+            "title": "Issue and Redemption of Debentures"
+          },
+          {
+            "number": 3,
+            "title": "Financial Statements of a Company"
+          },
+          {
+            "number": 4,
+            "title": "Analysis of Financial Statements"
+          },
+          {
+            "number": 5,
+            "title": "Accounting Ratios"
+          },
+          {
+            "number": 6,
+            "title": "Cash Flow Statement"
+          }
+        ]
+      },
+      {
+        "book_code": "leca1",
+        "book_title": "Computerised Accounting System",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          }
+        ]
+      }
+    ],
+    "Mathematics": [
+      {
+        "book_code": "lemh1",
+        "book_title": "Mathematics Part-I",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Relations and Functions"
+          },
+          {
+            "number": 2,
+            "title": "Inverse Trigonometric Functions"
+          },
+          {
+            "number": 3,
+            "title": "Matrices"
+          },
+          {
+            "number": 4,
+            "title": "Determinants"
+          },
+          {
+            "number": 5,
+            "title": "Continuity and Differentiability"
+          },
+          {
+            "number": 6,
+            "title": "Application of Derivatives"
+          }
+        ]
+      },
+      {
+        "book_code": "lemh2",
+        "book_title": "Mathematics Part-II",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Integrals"
+          }
+        ]
+      }
+    ],
+    "Physics": [
+      {
+        "book_code": "leph1",
+        "book_title": "Physics Part-I",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Electric Charges And Fields"
+          },
+          {
+            "number": 2,
+            "title": "Electrostatic Potential And Capacitance"
+          },
+          {
+            "number": 3,
+            "title": "Current Electricity"
+          },
+          {
+            "number": 4,
+            "title": "Moving Charges And Magnetism"
+          },
+          {
+            "number": 5,
+            "title": "Magnetism And Matter"
+          },
+          {
+            "number": 6,
+            "title": "Electromagnetic Induction"
+          },
+          {
+            "number": 7,
+            "title": "Alternating Current"
+          },
+          {
+            "number": 8,
+            "title": "Electromagnetic Waves"
+          }
+        ]
+      },
+      {
+        "book_code": "leph2",
+        "book_title": "Physics Part-II",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          }
+        ]
+      }
+    ],
+    "English": [
+      {
+        "book_code": "lekl1",
+        "book_title": "Kaliedoscope",
+        "chapter_count": 21,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "I Sell my Dreams"
+          },
+          {
+            "number": 2,
+            "title": "Eveline"
+          },
+          {
+            "number": 3,
+            "title": "A Wedding in Brownsville"
+          },
+          {
+            "number": 4,
+            "title": "Tomorrow"
+          },
+          {
+            "number": 5,
+            "title": "One Centimetre"
+          },
+          {
+            "number": 6,
+            "title": "The Wild Swans at Coole"
+          },
+          {
+            "number": 7,
+            "title": "Time and Time Again"
+          },
+          {
+            "number": 8,
+            "title": "Blood"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          },
+          {
+            "number": 14,
+            "title": "Chapter 14"
+          },
+          {
+            "number": 15,
+            "title": "Chapter 15"
+          },
+          {
+            "number": 16,
+            "title": "Chapter 16"
+          },
+          {
+            "number": 17,
+            "title": "Chapter 17"
+          },
+          {
+            "number": 18,
+            "title": "Chapter 18"
+          },
+          {
+            "number": 19,
+            "title": "Chapter 19"
+          },
+          {
+            "number": 20,
+            "title": "Chapter 20"
+          },
+          {
+            "number": 21,
+            "title": "Chapter 21"
+          }
+        ]
+      },
+      {
+        "book_code": "lefl1",
+        "book_title": "Flamingo",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The Last Lesson"
+          },
+          {
+            "number": 2,
+            "title": "Lost Spring"
+          },
+          {
+            "number": 3,
+            "title": "Deep Water"
+          },
+          {
+            "number": 4,
+            "title": "The Rattrap"
+          },
+          {
+            "number": 5,
+            "title": "Indigo"
+          },
+          {
+            "number": 6,
+            "title": "Poets and Pancakes"
+          },
+          {
+            "number": 7,
+            "title": "The Interview"
+          },
+          {
+            "number": 8,
+            "title": "Going Places"
+          },
+          {
+            "number": 9,
+            "title": "Chapter 9"
+          },
+          {
+            "number": 10,
+            "title": "Chapter 10"
+          },
+          {
+            "number": 11,
+            "title": "Chapter 11"
+          },
+          {
+            "number": 12,
+            "title": "Chapter 12"
+          },
+          {
+            "number": 13,
+            "title": "Chapter 13"
+          }
+        ]
+      },
+      {
+        "book_code": "levt1",
+        "book_title": "Vistas",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          }
+        ]
+      }
+    ],
+    "Biotechnology": [
+      {
+        "book_code": "lebt1",
+        "book_title": "Biotechnology",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "An Overview of Recombinant DNA Technology"
+          },
+          {
+            "number": 2,
+            "title": "Host–Vector System"
+          },
+          {
+            "number": 3,
+            "title": "Gene Cloning"
+          },
+          {
+            "number": 4,
+            "title": "Applications of Recombinant DNA Technology"
+          },
+          {
+            "number": 5,
+            "title": "Genome Technology and Engineering"
+          },
+          {
+            "number": 6,
+            "title": "Microbial Culture"
+          },
+          {
+            "number": 7,
+            "title": "Plant Tissue Culture"
+          },
+          {
+            "number": 8,
+            "title": "Animal Cell Culture"
+          },
+          {
+            "number": 9,
+            "title": "Stem Cell Culture and Organ Culture"
+          },
+          {
+            "number": 10,
+            "title": "Bioprocessing and Biomanufacturing"
+          },
+          {
+            "number": 11,
+            "title": "Bioremediation"
+          },
+          {
+            "number": 12,
+            "title": "Recent Innovations in Biotechnology"
+          },
+          {
+            "number": 13,
+            "title": "Entrepreneurship"
+          }
+        ]
+      }
+    ],
+    "Biology": [
+      {
+        "book_code": "lebo1",
+        "book_title": "Biology",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Sexual Reproduction in Flowering Plants"
+          },
+          {
+            "number": 2,
+            "title": "Human Reproduction"
+          },
+          {
+            "number": 3,
+            "title": "Reproductive Health"
+          },
+          {
+            "number": 4,
+            "title": "Principles of Inheritance and Variation"
+          },
+          {
+            "number": 5,
+            "title": "Molecular Basis of Inheritance"
+          },
+          {
+            "number": 6,
+            "title": "Evolution"
+          },
+          {
+            "number": 7,
+            "title": "Human Health and Disease"
+          },
+          {
+            "number": 8,
+            "title": "Microbes in Human Welfare"
+          },
+          {
+            "number": 9,
+            "title": "Biotechnology : Principles and Processes"
+          },
+          {
+            "number": 10,
+            "title": "Biotechnology and its Applications"
+          },
+          {
+            "number": 11,
+            "title": "Organisms and Populations"
+          },
+          {
+            "number": 12,
+            "title": "Ecosystem"
+          },
+          {
+            "number": 13,
+            "title": "Biodiversity and Conservation"
+          }
+        ]
+      }
+    ],
+    "History": [
+      {
+        "book_code": "lehs1",
+        "book_title": "Themes in Indian History-I",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          }
+        ]
+      },
+      {
+        "book_code": "lehs2",
+        "book_title": "Themes in Indian History-II",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Bricks, Beads And Bones"
+          },
+          {
+            "number": 2,
+            "title": "Kings, Farmers And Towns"
+          },
+          {
+            "number": 3,
+            "title": "Kinship, Caste And Class"
+          },
+          {
+            "number": 4,
+            "title": "Thinkers, Beliefs And Buildings"
+          }
+        ]
+      },
+      {
+        "book_code": "lehs3",
+        "book_title": "Themes in Indian History-III",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Bricks, Beads And Bones"
+          },
+          {
+            "number": 2,
+            "title": "Kings, Farmers And Towns"
+          },
+          {
+            "number": 3,
+            "title": "Kinship, Caste And Class"
+          },
+          {
+            "number": 4,
+            "title": "Thinkers, Beliefs And Buildings"
+          }
+        ]
+      }
+    ],
+    "Geography": [
+      {
+        "book_code": "legy1",
+        "book_title": "Fundamentals of Human Geography",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "© Government of India, Copyright 2006"
+          },
+          {
+            "number": 2,
+            "title": "The responsibility for the correctness of internal details rests with the publisher"
+          },
+          {
+            "number": 3,
+            "title": "The territorial waters of India extend into the sea to a distance of twelve nautical"
+          },
+          {
+            "number": 4,
+            "title": "The administrative headquarters of Chandigarh, Haryana and Punjab are at"
+          },
+          {
+            "number": 5,
+            "title": "The interstate boundaries amongst Arunachal Pradesh, Assam and Meghalaya"
+          },
+          {
+            "number": 6,
+            "title": "The external boundaries and coastlines of India agree with the Record/Master"
+          },
+          {
+            "number": 7,
+            "title": "The state boundaries between Uttaranchal and Uttar Pradesh, Bihar and"
+          },
+          {
+            "number": 8,
+            "title": "The spellings of names in this map have been taken from various sources"
+          }
+        ]
+      },
+      {
+        "book_code": "legy3",
+        "book_title": "Practical Work in Geography Part II",
+        "chapter_count": 4,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Data – Its Source and Compilation"
+          },
+          {
+            "number": 2,
+            "title": "Data Processing"
+          },
+          {
+            "number": 3,
+            "title": "Graphical Representation of Data"
+          },
+          {
+            "number": 4,
+            "title": "Spatial Information Technology"
+          }
+        ]
+      },
+      {
+        "book_code": "legy2",
+        "book_title": "India -People And Economy",
+        "chapter_count": 9,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Population : Distribution, Density, Growth and Composition"
+          },
+          {
+            "number": 2,
+            "title": "Human Settlements"
+          },
+          {
+            "number": 3,
+            "title": "Land Resources and Agriculture"
+          },
+          {
+            "number": 4,
+            "title": "Water Resources"
+          },
+          {
+            "number": 5,
+            "title": "Mineral and Energy Resources"
+          },
+          {
+            "number": 6,
+            "title": "Planning and Sustainable Development in Indian Context"
+          },
+          {
+            "number": 7,
+            "title": "Transport and Communication"
+          },
+          {
+            "number": 8,
+            "title": "International Trade"
+          },
+          {
+            "number": 9,
+            "title": "Geographical Perspective on Selected Issues and Problems"
+          }
+        ]
+      }
+    ],
+    "Psychology": [
+      {
+        "book_code": "lepy1",
+        "book_title": "Psychology",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      }
+    ],
+    "Sociology": [
+      {
+        "book_code": "lesy1",
+        "book_title": "Indian Society",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          }
+        ]
+      },
+      {
+        "book_code": "lesy2",
+        "book_title": "Social Change and Development in India",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          },
+          {
+            "number": 6,
+            "title": "Chapter 6"
+          },
+          {
+            "number": 7,
+            "title": "Chapter 7"
+          },
+          {
+            "number": 8,
+            "title": "Chapter 8"
+          }
+        ]
+      }
+    ],
+    "Chemistry": [
+      {
+        "book_code": "lech1",
+        "book_title": "Chemistry-I",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Solutions"
+          },
+          {
+            "number": 2,
+            "title": "Electrochemistry"
+          },
+          {
+            "number": 3,
+            "title": "Chemical Kinetics"
+          },
+          {
+            "number": 4,
+            "title": "The d-and f-Block Elements"
+          },
+          {
+            "number": 5,
+            "title": "Coordination Compounds"
+          }
+        ]
+      },
+      {
+        "book_code": "lech2",
+        "book_title": "Chemistry-II",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Chapter 1"
+          },
+          {
+            "number": 2,
+            "title": "Chapter 2"
+          },
+          {
+            "number": 3,
+            "title": "Chapter 3"
+          },
+          {
+            "number": 4,
+            "title": "Chapter 4"
+          },
+          {
+            "number": 5,
+            "title": "Chapter 5"
+          }
+        ]
+      }
+    ],
+    "Political Science": [
+      {
+        "book_code": "leps1",
+        "book_title": "Contemporary World Politics",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "The End of Bipolarity"
+          },
+          {
+            "number": 2,
+            "title": "Contemporary Centres of Power"
+          },
+          {
+            "number": 3,
+            "title": "Contemporary South Asia"
+          },
+          {
+            "number": 4,
+            "title": "International Organisations"
+          },
+          {
+            "number": 5,
+            "title": "Security in the Contemporary World"
+          },
+          {
+            "number": 6,
+            "title": "Environment and Natural Resources"
+          },
+          {
+            "number": 7,
+            "title": "Globalisation"
+          }
+        ]
+      },
+      {
+        "book_code": "leps2",
+        "book_title": "Politics in India Since Independence",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Challenges of nation building"
+          },
+          {
+            "number": 2,
+            "title": "Era of one-party dominance"
+          },
+          {
+            "number": 3,
+            "title": "Politics of planned development"
+          },
+          {
+            "number": 4,
+            "title": "India’s external relations"
+          },
+          {
+            "number": 5,
+            "title": "Challenges to and restoration of the congress system"
+          },
+          {
+            "number": 6,
+            "title": "The crisis of democratic order"
+          },
+          {
+            "number": 7,
+            "title": "Regional aspirations"
+          },
+          {
+            "number": 8,
+            "title": "Recent developments in indian politics"
+          }
+        ]
+      }
+    ],
+    "Economics": [
+      {
+        "book_code": "leec2",
+        "book_title": "Introductory Microeconomics",
+        "chapter_count": 5,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction"
+          },
+          {
+            "number": 2,
+            "title": "Theory Of Consumer Behaviour"
+          },
+          {
+            "number": 3,
+            "title": "Production And Costs"
+          },
+          {
+            "number": 4,
+            "title": "The Theory Of The Firm Under Perfect Competition"
+          },
+          {
+            "number": 5,
+            "title": "Market Equilibrium"
+          }
+        ]
+      },
+      {
+        "book_code": "leec1",
+        "book_title": "Introductory Macroeconomics",
+        "chapter_count": 6,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Introduction"
+          },
+          {
+            "number": 2,
+            "title": "National Income Accounting"
+          },
+          {
+            "number": 3,
+            "title": "Money And Banking"
+          },
+          {
+            "number": 4,
+            "title": "Determination Of Income And Employment"
+          },
+          {
+            "number": 5,
+            "title": "Government Budget And The Economy"
+          },
+          {
+            "number": 6,
+            "title": "Open Economy Macroeconomics"
+          }
+        ]
+      }
+    ],
+    "Business Studies": [
+      {
+        "book_code": "lebs1",
+        "book_title": "Business Studies-I",
+        "chapter_count": 8,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Nature and Significance of Management"
+          },
+          {
+            "number": 2,
+            "title": "Principles of Management"
+          },
+          {
+            "number": 3,
+            "title": "Business Environment"
+          },
+          {
+            "number": 4,
+            "title": "Planning"
+          },
+          {
+            "number": 5,
+            "title": "Organising"
+          },
+          {
+            "number": 6,
+            "title": "Staffing"
+          },
+          {
+            "number": 7,
+            "title": "Directing"
+          },
+          {
+            "number": 8,
+            "title": "Controlling"
+          }
+        ]
+      },
+      {
+        "book_code": "lebs2",
+        "book_title": "Business Studies-II",
+        "chapter_count": 3,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Nature and Significance of Management"
+          },
+          {
+            "number": 2,
+            "title": "Principles of Management"
+          },
+          {
+            "number": 3,
+            "title": "Business Environment"
+          }
+        ]
+      }
+    ],
+    "Computer Science": [
+      {
+        "book_code": "lecs1",
+        "book_title": "Computer Science",
+        "chapter_count": 13,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Exception Handling in Python"
+          },
+          {
+            "number": 2,
+            "title": "File Handling in Python"
+          },
+          {
+            "number": 3,
+            "title": "Stack"
+          },
+          {
+            "number": 4,
+            "title": "Queue"
+          },
+          {
+            "number": 5,
+            "title": "Sorting"
+          },
+          {
+            "number": 6,
+            "title": "Searching"
+          },
+          {
+            "number": 7,
+            "title": "Understanding Data"
+          },
+          {
+            "number": 8,
+            "title": "Database Concepts"
+          },
+          {
+            "number": 9,
+            "title": "Structured Query Language (SQL)"
+          },
+          {
+            "number": 10,
+            "title": "Computer Networks"
+          },
+          {
+            "number": 11,
+            "title": "Data Communication"
+          },
+          {
+            "number": 12,
+            "title": "Security Aspects"
+          },
+          {
+            "number": 13,
+            "title": "Project Based Learning"
+          }
+        ]
+      }
+    ],
+    "Informatics Practices": [
+      {
+        "book_code": "leip1",
+        "book_title": "Informatics Practices",
+        "chapter_count": 7,
+        "chapters": [
+          {
+            "number": 1,
+            "title": "Querying and SQL Functions"
+          },
+          {
+            "number": 2,
+            "title": "Data Handling using Pandas - I"
+          },
+          {
+            "number": 3,
+            "title": "Data Handling using Pandas - II"
+          },
+          {
+            "number": 4,
+            "title": "Plotting Data using Matplotlib"
+          },
+          {
+            "number": 5,
+            "title": "Internet and Web"
+          },
+          {
+            "number": 6,
+            "title": "Societal Impacts"
+          },
+          {
+            "number": 7,
+            "title": "Project Based Learning"
+          }
+        ]
+      }
+    ]
+  }
+}

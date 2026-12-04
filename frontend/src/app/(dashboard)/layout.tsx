@@ -51,8 +51,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
-    mode,
-    setMode,
+    studioTrack,
+    setStudioTrack,
     language,
     setLanguage,
     outputKind,
@@ -144,26 +144,38 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col p-3 sm:p-5">
         {/* Top Floating Glass Navbar */}
         <header className="glass-nav mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-          {/* Segmented Mode Switch Pill */}
+          {/* Segmented 3-Track Audience Switch Pill */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-slate-100/90 p-1">
+            <div className="inline-flex flex-wrap rounded-xl bg-slate-100/90 p-1">
               <button
                 type="button"
-                onClick={() => setMode("school_cbse")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  mode === "school_cbse"
+                onClick={() => setStudioTrack("school_student")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                  studioTrack === "school_student"
                     ? "bg-violet-600 text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <School className="h-3.5 w-3.5" />
-                School CBSE
+                School (6–12)
               </button>
               <button
                 type="button"
-                onClick={() => setMode("college_ug")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  mode === "college_ug"
+                onClick={() => setStudioTrack("teacher")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                  studioTrack === "teacher"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                Teacher (School / Coaching)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioTrack("college_student")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                  studioTrack === "college_student"
                     ? "bg-sky-600 text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}

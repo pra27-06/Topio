@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
 from pathlib import Path
+from typing import Optional
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
-from app.schemas.ingestion import IngestResponse
+from app.schemas.ingestion import (
+    IngestResponse,
+    NcertCatalogResponse,
+    NcertIngestRequest,
+)
+from app.services.ncert_service import get_ncert_catalog, ingest_ncert_chapters
 from app.services.pdf_ingest.diagram_cropper import crop_diagrams_from_pdfs
 from app.services.pdf_ingest.extractor import extract_multiple_pdfs
 
@@ -68,3 +75,26 @@ async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
         available_pdf_diagrams=prompt_diagrams,
         combined_text_for_prompt=combined_text,
     )
+
+
+@router.get("/ncert/catalog", response_model=NcertCatalogResponse, status_code=status.HTTP_200_OK)
+async def fetch_ncert_catalog(
+    class_level: Optional[int] = Query(default=None, ge=6, le=12),
+) -> NcertCatalogResponse:
+    """Return official NCERT Classes 6-12 subjects, books, and chapters."""
+    return get_ncert_catalog(class_level=class_level)
+
+
+@router.post("/ncert/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)
+async def ingest_ncert_selected_chapters(req: NcertIngestRequest) -> IngestResponse:
+    """Fetch 1-N selected NCERT official chapter PDFs and extract text & diagrams."""
+    try:
+        return await asyncio.to_thread(
+            ingest_ncert_chapters,
+            class_level=req.class_level,
+            subject=req.subject,
+            book_code=req.book_code,
+            chapter_numbers=req.chapter_numbers,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

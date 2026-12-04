@@ -42,12 +42,15 @@ export function OutputConfigPanel({
   loadingStage,
   onGenerate,
 }: OutputConfigPanelProps) {
-  const { mode, outputKind, setOutputKind } = useWorkspace();
+  const { mode, studioTrack, outputKind, setOutputKind } = useWorkspace();
 
   const schoolOutputs: { kind: OutputKind; label: string }[] = [
     { kind: "school_notes", label: "Notes & PPT" },
     { kind: "cheat_sheet", label: "9:16 Cheat Sheet" },
-    { kind: "cbse_paper", label: "CBSE Paper" },
+    {
+      kind: "cbse_paper",
+      label: studioTrack === "teacher" ? "Question Paper (5–100M)" : "CBSE Paper",
+    },
   ];
 
   const collegeOutputs: { kind: OutputKind; label: string }[] = [
