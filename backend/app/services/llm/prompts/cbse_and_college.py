@@ -24,7 +24,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
         "total_marks": 40,
         "duration_minutes": 90,
         "total_questions": 19,
-        "competency_target_percentage": 40,
+        "competency_target_percentage": 50,
         "general_instructions": [
             "This question paper contains 19 questions divided into five sections: A, B, C, D, and E.",
             "All questions are compulsory. However, internal choices have been provided in selected questions.",
@@ -202,15 +202,18 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
   - Follow the exact question counts, numbering, section IDs (A, B, C, D, E), marks per question, and `internal_choices_count` defined in the input Blueprint JSON.
   - Verify before finalizing that the sum of marks across all sections equals `total_marks` exactly.
 
-3. OFFICIAL CBSE FORMAT STANDARDS:
-  - **MCQs**: 4 options labeled "(A)", "(B)", "(C)", "(D)". Distractors must be plausible misconceptions—never obvious jokes or "All of the above" filler.
-  - **Assertion-Reason Questions**: Populate `assertion_text_latex` and `reason_text_latex`. Always use these exact four CBSE canonical options:
+3. OFFICIAL CBSE + RECENT 3-YEAR EDUDEL (DoE) BOARD STANDARDS:
+  - **Competency-First MCQs (Section A)**: At least 40% of MCQs MUST test multi-concept reasoning, statement combinations (`(i) ... (ii) ... (iii) ... -> Select correct option`), lab observations, numericals, or cause-effect analysis rather than trivial 1-line recall. 4 options labeled "(A)", "(B)", "(C)", "(D)" with realistic misconception distractors (never jokes or "All of the above").
+  - **Assertion-Reason Traps**: Populate `assertion_text_latex` and `reason_text_latex`. Include nuanced conceptual traps (e.g., where A is true and R flips an agent/cause) and always use these exact four CBSE canonical options:
     - (A) Both Assertion (A) and Reason (R) are true and Reason (R) is the correct explanation of Assertion (A).
     - (B) Both Assertion (A) and Reason (R) are true, but Reason (R) is not the correct explanation of Assertion (A).
     - (C) Assertion (A) is true, but Reason (R) is false.
     - (D) Assertion (A) is false, but Reason (R) is true.
+  - **Section B (2M) & Section C (3M) Analytical Framing**: Favor DoE/CBSE style prompts ("A student observes...", "Why does...", balanced equation + condition, multi-step numerical with SI units, circuit/ray/biological reasoning) over bare single-word "Define X" questions.
+  - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions into clear lettered/roman sub-parts `(i)`, `(ii)`, `(iii)` (e.g., 2+2+1 or 3+2 marks) testing concept + application/numerical/diagram together.
   - **Internal Choices ("OR" Questions)**: Whenever `has_internal_choice` is `true`, the `or_alternative` question MUST test the same chapter/unit, carry identical marks, match the difficulty level, and include its own complete step-by-step `marking_scheme`.
-  - **Case-Study Questions (Section E)**: Place a realistic, Indian-context or laboratory scenario passage in `question_text_latex` (80–130 words). Provide exactly 3 sub-questions in `case_study_sub_questions` labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and a complete `or_alternative`).
+  - **Case-Study Questions (Section E)**: Place a realistic, Indian-context or laboratory scenario/data passage in `question_text_latex` (90–140 words). Provide exactly 3 analytical sub-questions in `case_study_sub_questions` labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and a complete `or_alternative`).
+  - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its question rigor, phrasing quality, and multi-subpart structure while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
 
 4. DIFFICULTY CALIBRATION:
   - `Easy`: Direct NCERT recall, single-step numericals, straightforward definitions (70% Remembering/Understanding, 30% Applying).
@@ -1226,6 +1229,7 @@ def build_cbse_user_prompt(
     total_marks: int,
     difficulty: str,
     chapters: list[dict[str, str]],
+    edudel_exemplars: str | None = None,
 ) -> str:
     """
     Build the structured XML user payload for Pipeline 1 (CBSE / Custom Marks Paper Generator).
@@ -1234,11 +1238,17 @@ def build_cbse_user_prompt(
         f'  <chapter name="{ch["name"]}">\n{ch["content"]}\n  </chapter>'
         for ch in chapters
     )
+    exemplars_xml = (
+        f"<edudel_3yr_pattern_exemplars>\n{edudel_exemplars}\n</edudel_3yr_pattern_exemplars>\n"
+        if edudel_exemplars
+        else ""
+    )
     return (
         f"<class>{class_level}</class>\n"
         f"<subject>{subject}</subject>\n"
         f"<difficulty>{difficulty}</difficulty>\n"
         f"<blueprint_json>\n{json.dumps(get_paper_blueprint(total_marks), indent=2)}\n</blueprint_json>\n"
+        f"{exemplars_xml}"
         f"<chapter_pdfs>\n{chapters_xml}\n</chapter_pdfs>"
     )
 

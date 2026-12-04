@@ -12,6 +12,7 @@ fast student revision:
 from __future__ import annotations
 
 from pathlib import Path
+import math
 from typing import Optional
 
 from PIL import Image
@@ -19,6 +20,8 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.oxml import parse_xml
 from pptx.util import Inches, Pt
 
 from app.schemas.college_notes import CollegeNotesDocument, ComparisonTable
@@ -81,6 +84,51 @@ def _add_card_shape(
     return shape
 
 
+def _clear_tf_margins(tf) -> None:
+    """Remove default 0.1in/0.05in textbox padding so text indents align cleanly inside cards."""
+    tf.margin_left = Inches(0)
+    tf.margin_right = Inches(0)
+    tf.margin_top = Inches(0)
+    tf.margin_bottom = Inches(0)
+
+
+def _apply_hanging_indent(paragraph, *, indent_in: float = 0.28) -> None:
+    """Apply clean DrawingML hanging indentation so wrapped lines align beneath text start."""
+    emu = int(indent_in * 914400)
+    pPr = paragraph._p.get_or_add_pPr()
+    pPr.set("marL", str(emu))
+    pPr.set("indent", str(-emu))
+    for old in pPr.findall(qn("a:tabLst")):
+        pPr.remove(old)
+    pPr.append(parse_xml(f'<a:tabLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:tab pos="{emu}"/></a:tabLst>'))
+
+
+def _estimate_bullets_card_height(
+    bullets: list[str],
+    *,
+    width: float,
+    font_pt: int,
+    has_title: bool,
+    max_height: float,
+    min_height: float = 2.0,
+) -> float:
+    """Compute a tight, practical card height around bullet text to avoid wasted vertical space."""
+    chars_per_line = max(28, int((width - 0.65) * (10.5 if font_pt <= 15 else 9.2)))
+    line_h_in = (font_pt / 72.0) * 1.32
+    total_lines = 0
+    count = 0
+    for b in bullets[:8]:
+        clean = latex_to_readable_text(b)
+        if not clean:
+            continue
+        count += 1
+        total_lines += max(1, math.ceil(len(clean) / chars_per_line))
+    spacing_in = max(0, count - 1) * (0.10 if count <= 5 else 0.07)
+    header_in = 0.36 if has_title else 0.0
+    needed = 0.28 + header_in + total_lines * line_h_in + spacing_in + 0.14
+    return round(min(max_height, max(min_height, needed)), 2)
+
+
 def _add_header_bar(
     slide,
     title_text: str,
@@ -88,23 +136,24 @@ def _add_header_bar(
     theme: ThemeTokens,
     slide_num: Optional[int] = None,
 ) -> None:
-    badge_box = slide.shapes.add_textbox(Inches(0.55), Inches(0.22), Inches(10.8), Inches(0.32))
+    badge_box = slide.shapes.add_textbox(Inches(0.5), Inches(0.18), Inches(11.1), Inches(0.28))
     tf_b = badge_box.text_frame
+    _clear_tf_margins(tf_b)
     tf_b.word_wrap = True
     p_b = tf_b.paragraphs[0]
     r_b = p_b.add_run()
     r_b.text = latex_to_readable_text(subtitle_badge).upper()
-    r_b.font.size = Pt(11)
+    r_b.font.size = Pt(10.5)
     r_b.font.bold = True
     r_b.font.color.rgb = _rgb(theme.pptx_secondary)
 
     if slide_num is not None:
         num_pill = _add_card_shape(
             slide,
-            left=12.15,
-            top=0.22,
-            width=0.62,
-            height=0.38,
+            left=12.22,
+            top=0.20,
+            width=0.60,
+            height=0.34,
             fill_rgb=_blend_light(theme.pptx_accent, 0.82),
             border_rgb=_rgb(theme.pptx_accent),
         )
@@ -112,21 +161,22 @@ def _add_header_bar(
         p_n.alignment = PP_ALIGN.CENTER
         r_n = p_n.add_run()
         r_n.text = f"{slide_num:02d}"
-        r_n.font.size = Pt(12)
+        r_n.font.size = Pt(11.5)
         r_n.font.bold = True
         r_n.font.color.rgb = _rgb(theme.pptx_accent)
 
-    title_box = slide.shapes.add_textbox(Inches(0.55), Inches(0.52), Inches(11.4), Inches(0.62))
+    title_box = slide.shapes.add_textbox(Inches(0.5), Inches(0.46), Inches(11.5), Inches(0.56))
     tf_t = title_box.text_frame
+    _clear_tf_margins(tf_t)
     tf_t.word_wrap = True
     p_t = tf_t.paragraphs[0]
     r_t = p_t.add_run()
     r_t.text = latex_to_readable_text(title_text)
-    r_t.font.size = Pt(max(24, theme.pptx_title_font_pt))
+    r_t.font.size = Pt(max(23, theme.pptx_title_font_pt))
     r_t.font.bold = True
     r_t.font.color.rgb = _rgb(theme.pptx_text)
 
-    line = slide.shapes.add_shape(1, Inches(0.55), Inches(1.16), Inches(12.22), Inches(0.035))
+    line = slide.shapes.add_shape(1, Inches(0.5), Inches(1.08), Inches(12.32), Inches(0.03))
     line.fill.solid()
     line.fill.fore_color.rgb = _rgb(theme.pptx_accent)
     line.line.fill.background()
@@ -142,15 +192,32 @@ def _add_bullets_card(
     width: float,
     height: float,
     font_pt: Optional[int] = None,
-    prefix: str = "✓  ",
+    prefix: str = "✓",
     card_title: Optional[str] = None,
-) -> None:
+    hug_content: bool = True,
+) -> float:
+    base_pt = font_pt or max(16, theme.pptx_body_font_pt)
+    if len(bullets) >= 6:
+        base_pt = min(base_pt, 15)
+
+    actual_h = (
+        _estimate_bullets_card_height(
+            bullets,
+            width=width,
+            font_pt=base_pt,
+            has_title=bool(card_title),
+            max_height=height,
+        )
+        if hug_content
+        else height
+    )
+
     _add_card_shape(
         slide,
         left=left,
         top=top,
         width=width,
-        height=height,
+        height=actual_h,
         fill_rgb=_rgb(theme.pptx_card_bg),
         border_rgb=_rgb(theme.pptx_border),
     )
@@ -158,42 +225,59 @@ def _add_bullets_card(
     inner_top = top + 0.14
     if card_title:
         hdr = slide.shapes.add_textbox(
-            Inches(left + 0.2), Inches(inner_top), Inches(width - 0.4), Inches(0.35)
+            Inches(left + 0.22), Inches(inner_top), Inches(width - 0.44), Inches(0.32)
         )
+        _clear_tf_margins(hdr.text_frame)
         p_h = hdr.text_frame.paragraphs[0]
         r_h = p_h.add_run()
         r_h.text = latex_to_readable_text(card_title).upper()
-        r_h.font.size = Pt(12)
+        r_h.font.size = Pt(11.5)
         r_h.font.bold = True
         r_h.font.color.rgb = _rgb(theme.pptx_accent)
-        inner_top += 0.38
+        inner_top += 0.34
 
     box = slide.shapes.add_textbox(
-        Inches(left + 0.18),
+        Inches(left + 0.22),
         Inches(inner_top),
-        Inches(width - 0.36),
-        Inches(max(0.5, height - (inner_top - top) - 0.12)),
+        Inches(width - 0.44),
+        Inches(max(0.5, actual_h - (inner_top - top) - 0.10)),
     )
     tf = box.text_frame
+    _clear_tf_margins(tf)
     tf.word_wrap = True
-    base_pt = font_pt or max(16, theme.pptx_body_font_pt)
-    if len(bullets) >= 6:
-        base_pt = min(base_pt, 15)
 
+    clean_prefix = prefix.strip()
     for idx, raw_text in enumerate(bullets[:8]):
         clean = latex_to_readable_text(raw_text)
         if not clean:
             continue
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
-        p.space_after = Pt(8 if len(bullets) <= 5 else 5)
-        if clean.startswith(("✓", "☐", "•", "Q", "Ans:")):
+        p.space_after = Pt(6 if len(bullets) <= 5 else 4)
+        p.line_spacing = 1.18
+        if clean.startswith(("✓", "☐", "•")):
+            marker = clean[0]
+            body = clean[1:].lstrip()
+            _apply_hanging_indent(p, indent_in=0.26)
+            r_pre = p.add_run()
+            r_pre.text = f"{marker}\t"
+            r_pre.font.size = Pt(base_pt)
+            r_pre.font.bold = True
+            r_pre.font.color.rgb = _rgb(theme.pptx_secondary)
+
+            run = p.add_run()
+            run.text = body
+            run.font.size = Pt(base_pt)
+            run.font.color.rgb = _rgb(theme.pptx_text)
+        elif clean.startswith(("Q", "Ans:", "Problem:", "Given:", "Final Answer:")):
+            _apply_hanging_indent(p, indent_in=0.18)
             run = p.add_run()
             run.text = clean
             run.font.size = Pt(base_pt)
             run.font.color.rgb = _rgb(theme.pptx_text)
         else:
+            _apply_hanging_indent(p, indent_in=0.28)
             r_pre = p.add_run()
-            r_pre.text = prefix
+            r_pre.text = f"{clean_prefix}\t"
             r_pre.font.size = Pt(base_pt)
             r_pre.font.bold = True
             r_pre.font.color.rgb = _rgb(theme.pptx_secondary)
@@ -202,6 +286,8 @@ def _add_bullets_card(
             run.text = clean
             run.font.size = Pt(base_pt)
             run.font.color.rgb = _rgb(theme.pptx_text)
+
+    return actual_h
 
 
 def _add_equation_card(
@@ -534,43 +620,46 @@ def _add_qa_slides(
         for q_label, q_text, a_text in chunk:
             _add_card_shape(
                 slide,
-                left=0.55,
+                left=0.5,
                 top=top_y,
-                width=12.22,
+                width=12.32,
                 height=card_h,
                 fill_rgb=_rgb(theme.pptx_card_bg),
                 border_rgb=_rgb(theme.pptx_border),
             )
             tb = slide.shapes.add_textbox(
-                Inches(0.75), Inches(top_y + 0.08), Inches(11.82), Inches(card_h - 0.16)
+                Inches(0.72), Inches(top_y + 0.10), Inches(11.88), Inches(card_h - 0.18)
             )
             tf = tb.text_frame
+            _clear_tf_margins(tf)
             tf.word_wrap = True
             p_q = tf.paragraphs[0]
-            p_q.space_after = Pt(4)
+            p_q.space_after = Pt(3)
+            _apply_hanging_indent(p_q, indent_in=0.22)
             r_lbl = p_q.add_run()
             r_lbl.text = f"{q_label}: "
-            r_lbl.font.size = Pt(15 if n <= 3 else 13)
+            r_lbl.font.size = Pt(14.5 if n <= 3 else 13)
             r_lbl.font.bold = True
             r_lbl.font.color.rgb = _rgb(theme.pptx_accent)
 
             r_qt = p_q.add_run()
             r_qt.text = latex_to_readable_text(q_text)
-            r_qt.font.size = Pt(15 if n <= 3 else 13)
+            r_qt.font.size = Pt(14.5 if n <= 3 else 13)
             r_qt.font.bold = True
             r_qt.font.color.rgb = _rgb(theme.pptx_text)
 
             if a_text:
                 p_a = tf.add_paragraph()
+                _apply_hanging_indent(p_a, indent_in=0.22)
                 r_al = p_a.add_run()
-                r_al.text = "Answer: "
-                r_al.font.size = Pt(14 if n <= 3 else 12)
+                r_al.text = "Ans: "
+                r_al.font.size = Pt(13.5 if n <= 3 else 12)
                 r_al.font.bold = True
                 r_al.font.color.rgb = _rgb(theme.pptx_secondary)
 
                 r_at = p_a.add_run()
                 r_at.text = latex_to_readable_text(a_text)
-                r_at.font.size = Pt(14 if n <= 3 else 12)
+                r_at.font.size = Pt(13.5 if n <= 3 else 12)
                 r_at.font.color.rgb = _rgb(theme.pptx_text)
 
             top_y += card_h + card_gap
@@ -818,28 +907,29 @@ def _render_school_deck(
                 bullets = [sub.beginner_explanation]
 
             has_formula = bool(sub.formulas)
-            bullet_h = 4.22 if has_formula else 5.65
-            bullet_w = 7.25 if sub_diags else 12.22
+            max_bullet_h = 4.35 if has_formula else 5.85
+            bullet_w = 7.35 if sub_diags else 12.32
 
-            _add_bullets_card(
+            used_h = _add_bullets_card(
                 slide,
                 bullets,
                 theme,
-                left=0.55,
-                top=1.35,
+                left=0.5,
+                top=1.24,
                 width=bullet_w,
-                height=bullet_h,
+                height=max_bullet_h,
                 font_pt=17 if is_rich_chapter else theme.pptx_body_font_pt,
+                hug_content=not bool(sub_diags),
             )
 
             if sub_diags:
                 _add_picture_fitted(
                     slide,
                     sub_diags[0][0],
-                    box_left=8.02,
-                    box_top=1.35,
-                    box_width=4.75,
-                    box_height=bullet_h,
+                    box_left=8.05,
+                    box_top=1.24,
+                    box_width=4.77,
+                    box_height=max_bullet_h,
                     caption=sub_diags[0][1],
                     theme=theme,
                     with_card=True,
@@ -847,16 +937,17 @@ def _render_school_deck(
 
             if has_formula:
                 f0 = sub.formulas[0]
+                eq_top = min(5.78, 1.24 + (used_h if not sub_diags else max_bullet_h) + 0.16)
                 _add_equation_card(
                     slide,
                     label=f0.label,
                     latex=f0.latex,
                     eq_dir=eq_dir,
                     theme=theme,
-                    left=0.55,
-                    top=5.72,
-                    width=12.22 if not sub_diags else 7.25,
-                    height=1.28,
+                    left=0.5,
+                    top=eq_top,
+                    width=12.32 if not sub_diags else 7.35,
+                    height=1.24,
                 )
                 for fb in sub.formulas:
                     var_txt = "; ".join(f"{v.symbol_latex}: {v.meaning}" for v in fb.variables[:3])
@@ -1014,14 +1105,14 @@ def _render_school_deck(
             slide_num=slide_num if is_rich_chapter else None,
         )
         slide_num += 1
-        _add_bullets_card(
+        used_h = _add_bullets_card(
             slide,
             sum_slide.bullet_points,
             theme,
-            left=0.55,
-            top=1.38,
-            width=12.22,
-            height=4.1 if sum_slide.must_remember_formula_latex else 5.6,
+            left=0.5,
+            top=1.24,
+            width=12.32,
+            height=4.3 if sum_slide.must_remember_formula_latex else 5.85,
             font_pt=16,
         )
         if sum_slide.must_remember_formula_latex:
@@ -1031,10 +1122,10 @@ def _render_school_deck(
                 latex=sum_slide.must_remember_formula_latex,
                 eq_dir=eq_dir,
                 theme=theme,
-                left=0.55,
-                top=5.65,
-                width=12.22,
-                height=1.3,
+                left=0.5,
+                top=min(5.75, 1.24 + used_h + 0.16),
+                width=12.32,
+                height=1.24,
             )
 
     if is_rich_chapter and common_warnings:
@@ -1172,44 +1263,46 @@ def _render_college_deck(
             diag_caption = diag_ref.caption if diag_ref else None
 
             has_eq = bool(s_spec.featured_equation_latex)
-            bullet_h = 4.2 if has_eq else 5.65
-            bullet_w = 7.25 if diag_path else 12.22
+            max_bullet_h = 4.35 if has_eq else 5.85
+            bullet_w = 7.35 if diag_path else 12.32
 
-            _add_bullets_card(
+            used_h = _add_bullets_card(
                 slide,
                 s_spec.bullets,
                 theme,
-                left=0.55,
-                top=1.35,
+                left=0.5,
+                top=1.24,
                 width=bullet_w,
-                height=bullet_h,
+                height=max_bullet_h,
                 font_pt=16 if is_rich_college else theme.pptx_body_font_pt,
+                hug_content=not bool(diag_path),
             )
 
             if diag_path:
                 _add_picture_fitted(
                     slide,
                     diag_path,
-                    box_left=8.02,
-                    box_top=1.35,
-                    box_width=4.75,
-                    box_height=bullet_h,
+                    box_left=8.05,
+                    box_top=1.24,
+                    box_width=4.77,
+                    box_height=max_bullet_h,
                     caption=diag_caption,
                     theme=theme,
                     with_card=True,
                 )
 
             if has_eq and s_spec.featured_equation_latex:
+                eq_top = min(5.78, 1.24 + (used_h if not diag_path else max_bullet_h) + 0.16)
                 _add_equation_card(
                     slide,
                     label="Featured Equation / Derivation Step",
                     latex=s_spec.featured_equation_latex,
                     eq_dir=eq_dir,
                     theme=theme,
-                    left=0.55,
-                    top=5.72,
-                    width=12.22 if not diag_path else 7.25,
-                    height=1.28,
+                    left=0.5,
+                    top=eq_top,
+                    width=12.32 if not diag_path else 7.35,
+                    height=1.24,
                 )
 
         # Ensure any comparison_tables not explicitly referenced by ppt_slides still render!

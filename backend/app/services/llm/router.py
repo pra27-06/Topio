@@ -24,6 +24,7 @@ from pydantic import ValidationError
 from app.core.config import Settings, get_settings
 from app.schemas.common import ClassBand, LLMModelName, OutputKind
 from app.schemas.envelope import DocumentUnion
+from app.services.edudel_service import fetch_edudel_pattern_context
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
 from app.services.llm.validators import (
@@ -181,12 +182,18 @@ class LLMRouter:
                 if req.class_level is not None
                 else "College / University (UG)"
             )
+            edudel_exemplars = (
+                fetch_edudel_pattern_context(class_level=req.class_level, subject=req.subject)
+                if req.class_level is not None
+                else None
+            )
             doc = await self._get_gemini().generate_cbse_paper(
                 class_level=effective_class_level,
                 subject=req.subject,
                 total_marks=req.total_marks,
                 difficulty=req.difficulty,
                 chapters=req.chapters,
+                edudel_exemplars=edudel_exemplars,
                 repair_errors=repair_errors,
             )
             return doc, validate_cbse_paper_blueprint(doc, expected_total_marks=req.total_marks)
