@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BookOpen,
   Building2,
   Coins,
   FolderClock,
@@ -76,6 +75,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     await signOut();
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("topio_skip_intro_once", "1");
+    }
     router.push("/");
   }
 
@@ -85,15 +87,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
       {/* Slim Left Sidebar */}
       <aside className="flex w-full shrink-0 flex-row items-center justify-between border-b border-white/70 bg-white/65 px-4 py-3 backdrop-blur-md lg:w-60 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
-        <Link href="/" className="flex items-center gap-2.5 lg:mb-8">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-sky-500 text-white shadow-sm">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-base font-extrabold tracking-tight text-slate-900">Topio</div>
-            <div className="hidden text-[11px] font-medium text-slate-500 lg:block">
-              Exam-Ready AI Studio
-            </div>
+        <Link href="/" className="flex flex-col items-start gap-1 lg:mb-8">
+          <img
+            src="/topio-logo.png"
+            alt="Topio"
+            className="h-11 w-auto object-contain drop-shadow-xs"
+          />
+          <div className="hidden text-[11px] font-semibold text-slate-500 lg:block">
+            Exam-Ready AI Studio
           </div>
         </Link>
 

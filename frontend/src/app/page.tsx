@@ -2,9 +2,7 @@
 
 import {
   ArrowRight,
-  BookOpen,
   CheckCircle2,
-  ClipboardList,
   FileCheck2,
   GraduationCap,
   Layers,
@@ -16,20 +14,37 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AuthEntryForm } from "@/components/auth/AuthEntryForm";
 import { StudyCanvasEngine } from "@/components/landing/StudyCanvasEngine";
+import { TopioIntroSplash } from "@/components/landing/TopioIntroSplash";
 import { type AccountRole, useWorkspace } from "@/components/workspace/WorkspaceProvider";
 
 export default function EntryLandingPage() {
   const { isAuthenticated, userEmail, userName, accountRole, quota } = useWorkspace();
 
+  const [showIntro, setShowIntro] = useState(true);
+  const [introKey, setIntroKey] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"signin" | "signup">("signup");
   const [modalRole, setModalRole] = useState<AccountRole>("student");
   const [activeArtifactIdx, setActiveArtifactIdx] = useState(0);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (window.sessionStorage.getItem("topio_skip_intro_once") === "1") {
+        window.sessionStorage.removeItem("topio_skip_intro_once");
+        setShowIntro(false);
+      }
+    }
+  }, []);
+
+  function replayIntro() {
+    setIntroKey((prev) => prev + 1);
+    setShowIntro(true);
+  }
 
   function openAuthModal(tab: "signin" | "signup", role: AccountRole = "student") {
     setModalTab(tab);
@@ -95,6 +110,11 @@ export default function EntryLandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip text-slate-900">
+      {/* Magical Opening Logo + Education Hat + Pencil + Student Boy Choreography */}
+      {showIntro && (
+        <TopioIntroSplash key={introKey} onComplete={() => setShowIntro(false)} />
+      )}
+
       {/* 100% Original Notebook + Fanned Pages + Ink-Ribbon Scroll Animation */}
       <StudyCanvasEngine onProgress={setScrollProgress} />
 
@@ -104,8 +124,12 @@ export default function EntryLandingPage() {
           <div className="glass-card animate-enter-up w-full max-w-md border-white bg-white/95 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-sky-600 text-white shadow-sm">
-                  <BookOpen className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-100 bg-white shadow-xs">
+                  <img
+                    src="/topio-icon.png"
+                    alt="Topio emblem"
+                    className="h-8 w-8 object-contain"
+                  />
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">Welcome to Topio</h2>
@@ -134,16 +158,15 @@ export default function EntryLandingPage() {
       {/* Top Glass Header */}
       <header className="glass-nav sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-sky-500 text-white shadow-sm">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-base font-extrabold tracking-tight text-slate-900">Topio</div>
-              <div className="text-[10px] font-semibold text-slate-500">
-                Exam-Ready Study &amp; Teaching Studio
-              </div>
-            </div>
+          <Link href="/" className="flex items-center gap-3">
+            <img
+              src="/topio-logo.png"
+              alt="Topio"
+              className="h-11 w-auto object-contain drop-shadow-xs"
+            />
+            <span className="hidden border-l border-slate-200 pl-3 text-[11px] font-semibold text-slate-500 lg:inline">
+              Exam-Ready Study &amp; Teaching Studio
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-bold text-slate-600 md:flex">
@@ -159,6 +182,14 @@ export default function EntryLandingPage() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={replayIntro}
+              className="hidden items-center gap-1 rounded-xl border border-violet-200/80 bg-white/80 px-2.5 py-2 text-[11px] font-bold text-violet-700 transition hover:bg-white sm:inline-flex"
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>Replay Intro</span>
+            </button>
             {isAuthenticated ? (
               <Link
                 href="/studio"
@@ -493,9 +524,13 @@ export default function EntryLandingPage() {
 
       <footer className="relative z-10 border-t border-white/70 bg-white/75 py-6 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:px-6">
-          <div className="flex items-center gap-2 font-bold text-slate-800">
-            <ClipboardList className="h-4 w-4 text-violet-600" />
-            <span>Topio · Student &amp; Teacher AI Studio</span>
+          <div className="flex items-center gap-2.5 font-bold text-slate-700">
+            <img
+              src="/topio-logo.png"
+              alt="Topio"
+              className="h-7 w-auto object-contain"
+            />
+            <span>· Student &amp; Teacher AI Studio</span>
           </div>
           <div className="flex items-center gap-4 font-semibold">
             <Link href="/studio" className="hover:text-violet-700">
