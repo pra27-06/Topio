@@ -139,6 +139,7 @@ def extract_pdf_bytes(pdf_bytes: bytes, filename: str, pdf_index: int) -> Extrac
         )
     finally:
         doc.close()
+        fitz.TOOLS.store_shrink(100)
 
 
 def extract_multiple_pdfs(
@@ -148,7 +149,7 @@ def extract_multiple_pdfs(
     if not files:
         raise ValueError("At least one PDF file is required.")
 
-    workers = min(4, len(files))
+    workers = min(2, len(files))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             documents = list(
