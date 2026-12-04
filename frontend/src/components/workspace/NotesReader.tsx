@@ -91,14 +91,51 @@ export function NotesReader({
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [collegeTab, setCollegeTab] = useState<"notes" | "questions">("notes");
   const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
+  const [textScale, setTextScale] = useState<"normal" | "large" | "xlarge">("normal");
+
+  const scaleToolbar = (
+    <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/90 p-0.5 text-[11px] font-bold">
+      <span className="px-1.5 text-[10px] font-bold text-slate-400">Size</span>
+      {(
+        [
+          { key: "normal", label: "A" },
+          { key: "large", label: "A+" },
+          { key: "xlarge", label: "A++" },
+        ] as const
+      ).map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          onClick={() => setTextScale(item.key)}
+          className={`rounded-lg px-2 py-0.5 transition ${
+            textScale === item.key
+              ? "bg-violet-600 text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const scaleClass =
+    textScale === "xlarge"
+      ? "space-y-5 [&_.text-xs]:text-sm [&_.text-sm]:text-base [&_.text-base]:text-lg"
+      : textScale === "large"
+        ? "space-y-5 [&_.text-xs]:text-[13px] [&_.text-sm]:text-[15px] [&_.text-base]:text-[17px]"
+        : "space-y-5";
 
   if (doc.doc_type === "school_notes") {
     return (
-      <div className="space-y-5">
+      <div className={scaleClass}>
         <div className="border-b border-slate-200/80 pb-4">
-          <span className="inline-block rounded-full bg-violet-100 px-3 py-0.5 text-[11px] font-bold text-violet-800">
-            CBSE Class {doc.class_level} · {doc.subject} · {doc.language}
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-block rounded-full bg-violet-100 px-3 py-0.5 text-[11px] font-bold text-violet-800">
+              CBSE Class {doc.class_level} · {doc.subject} · {doc.language}
+            </span>
+            {scaleToolbar}
+          </div>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
             {doc.chapter_title}
           </h1>
@@ -413,12 +450,15 @@ export function NotesReader({
   );
 
   return (
-    <div className="space-y-5">
+    <div className={scaleClass}>
       <div className="border-b border-slate-200/80 pb-4">
-        <span className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-[11px] font-bold text-sky-800">
-          College / B.Tech · {doc.module_metadata.subject_domain} ·{" "}
-          {doc.module_metadata.language_mode}
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-[11px] font-bold text-sky-800">
+            College / B.Tech · {doc.module_metadata.subject_domain} ·{" "}
+            {doc.module_metadata.language_mode}
+          </span>
+          {scaleToolbar}
+        </div>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
           {doc.module_metadata.unit_title}
         </h1>

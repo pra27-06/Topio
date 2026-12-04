@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export type AccountRole = "student" | "teacher";
 export type StudioTrack = "school_student" | "teacher" | "college_student";
+export type OutputViewMode = "notes" | "ppt";
 
 interface LocalAccountRecord {
   email: string;
@@ -35,6 +36,10 @@ interface WorkspaceContextValue {
   setLanguage: (lang: OutputLanguage) => void;
   outputKind: OutputKind;
   setOutputKind: (kind: OutputKind) => void;
+  outputView: OutputViewMode;
+  setOutputView: (view: OutputViewMode) => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
   quota: QuotaResponse;
   backendOnline: boolean;
   authConfigured: boolean;
@@ -94,6 +99,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [studioTrack, setStudioTrackState] = useState<StudioTrack>("school_student");
   const [language, setLanguage] = useState<OutputLanguage>("Hinglish");
   const [outputKind, setOutputKind] = useState<OutputKind>("school_notes");
+  const [outputView, setOutputView] = useState<OutputViewMode>("notes");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [quota, setQuota] = useState<QuotaResponse>(DEFAULT_QUOTA);
   const [backendOnline, setBackendOnline] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -400,6 +407,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setLanguage,
         outputKind,
         setOutputKind,
+        outputView,
+        setOutputView,
+        searchQuery,
+        setSearchQuery,
         quota,
         backendOnline,
         authConfigured,

@@ -47,7 +47,7 @@ export function MultiPdfDropzone({
   syllabusText,
   setSyllabusText,
 }: MultiPdfDropzoneProps) {
-  const { mode, studioTrack } = useWorkspace();
+  const { mode, studioTrack, searchQuery } = useWorkspace();
   const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -189,67 +189,99 @@ export function MultiPdfDropzone({
   }
 
   return (
-    <div className="glass-card p-4">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">1. Source Input</h2>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+          <UploadCloud className="h-4 w-4 text-violet-600" />
+          <span>Select Your Source</span>
+        </div>
         {ingestResult && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+          <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800">
             <ImageIcon className="h-3 w-3" />
-            {ingestResult.diagrams.length} Diagrams
+            {ingestResult.documents.length} PDF · {ingestResult.diagrams.length} Diagrams
           </span>
         )}
       </div>
 
-      {/* Mode-Aware Source Tabs: NCERT Chapters (School & Teacher only) | Upload PDFs | Written Syllabus */}
-      <div
-        className={`mb-3 grid gap-1 rounded-xl bg-slate-100/90 p-1 ${
-          canUseNcert ? "grid-cols-3" : "grid-cols-2"
-        }`}
-      >
+      {/* Bento Source Tiles matching Topio Studio */}
+      <div className={`grid gap-2.5 ${canUseNcert ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {canUseNcert && (
           <button
             type="button"
             onClick={() => setSourceTab("ncert")}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+            className={`group flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
               sourceTab === "ncert"
-                ? "bg-white text-violet-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "border-violet-500 bg-violet-50/75 ring-2 ring-violet-200/80 shadow-xs"
+                : "border-slate-200/90 bg-white/90 hover:border-violet-300 hover:bg-violet-50/35"
             }`}
           >
-            <BookOpen className="h-3.5 w-3.5 shrink-0" />
-            NCERT Books
+            <span
+              className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                sourceTab === "ncert"
+                  ? "bg-gradient-to-br from-violet-600 to-pink-500 text-white"
+                  : "bg-violet-100 text-violet-700"
+              }`}
+            >
+              <BookOpen className="h-4 w-4" />
+            </span>
+            <span className="text-xs font-extrabold text-slate-900">NCERT Textbook</span>
+            <span className="mt-0.5 text-[10px] font-medium text-slate-500">Classes 6–12</span>
           </button>
         )}
+
         <button
           type="button"
           onClick={() => setSourceTab("pdf")}
-          className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+          className={`group relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
             sourceTab === "pdf"
-              ? "bg-white text-violet-900 shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-violet-500 bg-violet-50/75 ring-2 ring-violet-200/80 shadow-xs"
+              : "border-slate-200/90 bg-white/90 hover:border-violet-300 hover:bg-violet-50/35"
           }`}
         >
-          <UploadCloud className="h-3.5 w-3.5 shrink-0" />
-          Upload PDFs
-          {hasPdfs && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+          {hasPdfs && (
+            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500" />
+          )}
+          <span
+            className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              sourceTab === "pdf"
+                ? "bg-gradient-to-br from-violet-600 to-sky-500 text-white"
+                : "bg-sky-100 text-sky-700"
+            }`}
+          >
+            <UploadCloud className="h-4 w-4" />
+          </span>
+          <span className="text-xs font-extrabold text-slate-900">Upload PDFs</span>
+          <span className="mt-0.5 text-[10px] font-medium text-slate-500">Up to 10 files</span>
         </button>
+
         <button
           type="button"
           onClick={() => setSourceTab("syllabus")}
-          className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+          className={`group relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
             sourceTab === "syllabus"
-              ? "bg-white text-sky-900 shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-sky-500 bg-sky-50/75 ring-2 ring-sky-200/80 shadow-xs"
+              : "border-slate-200/90 bg-white/90 hover:border-sky-300 hover:bg-sky-50/35"
           }`}
         >
-          <ClipboardList className="h-3.5 w-3.5 shrink-0" />
-          Syllabus
-          {hasSyllabus && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+          {hasSyllabus && (
+            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500" />
+          )}
+          <span
+            className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              sourceTab === "syllabus"
+                ? "bg-gradient-to-br from-sky-600 to-indigo-500 text-white"
+                : "bg-indigo-100 text-indigo-700"
+            }`}
+          >
+            <ClipboardList className="h-4 w-4" />
+          </span>
+          <span className="text-xs font-extrabold text-slate-900">Paste Syllabus</span>
+          <span className="mt-0.5 text-[10px] font-medium text-slate-500">Write topics here</span>
         </button>
       </div>
 
       {sourceTab === "ncert" && canUseNcert ? (
-        <div className="space-y-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white/85 p-3.5">
           {/* Class Selector */}
           <div>
             <label className="mb-1 block text-[11px] font-bold text-slate-700">
@@ -355,8 +387,18 @@ export function MultiPdfDropzone({
                     </div>
                   </div>
 
-                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white/80 p-1.5">
-                    {activeBook.chapters.map((ch) => {
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white/90 p-1.5">
+                    {activeBook.chapters
+                      .filter((ch) => {
+                        const q = searchQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          ch.title.toLowerCase().includes(q) ||
+                          `ch ${ch.number}`.includes(q) ||
+                          String(ch.number) === q
+                        );
+                      })
+                      .map((ch) => {
                       const checked = selectedChapters.includes(ch.number);
                       return (
                         <button

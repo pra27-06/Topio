@@ -1,8 +1,10 @@
 "use client";
 
-import { Building2, Check, ImagePlus, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Building2, Check, Crown, ImagePlus, Save, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState, type ChangeEvent } from "react";
 
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import {
   DEFAULT_BRANDING,
   loadBrandingConfig,
@@ -12,6 +14,7 @@ import type { BrandingConfig } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/client";
 
 export default function BrandingStudioPage() {
+  const { accountRole } = useWorkspace();
   const [config, setConfig] = useState<BrandingConfig>(DEFAULT_BRANDING);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [watermarkOn, setWatermarkOn] = useState(true);
@@ -75,6 +78,40 @@ export default function BrandingStudioPage() {
 
     setSavedBanner(true);
     window.setTimeout(() => setSavedBanner(false), 2500);
+  }
+
+  if (accountRole === "student") {
+    return (
+      <div className="mx-auto max-w-xl py-8">
+        <div className="glass-card space-y-4 p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+            <Crown className="h-6 w-6" />
+          </div>
+          <h1 className="text-lg font-extrabold text-slate-900">
+            Student Accounts Use Upgradation Only
+          </h1>
+          <p className="text-xs leading-relaxed text-slate-600">
+            Institute branding is exclusively for Teacher &amp; Coaching accounts. As a Student, you can manage plans in Upgradation or head straight to Generate Studio.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <Link
+              href="/upgrade"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-600"
+            >
+              <Crown className="h-3.5 w-3.5" />
+              Open Upgradation
+            </Link>
+            <Link
+              href="/studio"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Studio
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

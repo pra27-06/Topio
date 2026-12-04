@@ -539,8 +539,13 @@ export default function EntryLandingPage() {
             <Link href="/history" className="hover:text-violet-700">
               Library
             </Link>
-            <Link href="/branding" className="hover:text-violet-700">
-              Branding
+            {accountRole === "teacher" && (
+              <Link href="/branding" className="hover:text-violet-700">
+                Branding
+              </Link>
+            )}
+            <Link href="/upgrade" className="hover:text-amber-700">
+              Upgrade
             </Link>
           </div>
         </div>
