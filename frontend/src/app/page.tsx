@@ -333,8 +333,8 @@ export default function EntryLandingPage() {
         </section>
 
         {/* ================= 2. SCROLL-GLIDING STUDY DECK SHOWCASE (100% ORIGINAL) ================= */}
-        <section id="showcase" className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <section id="showcase" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-violet-700">
                 Scroll &amp; Watch Your Notes Unfold
@@ -352,7 +352,7 @@ export default function EntryLandingPage() {
           </div>
 
           {/* Scroll-driven horizontal glide track */}
-          <div className="overflow-hidden rounded-3xl border border-white/80 bg-white/45 p-4 backdrop-blur-md">
+          <div className="overflow-hidden rounded-3xl border border-white/70 bg-white/25 p-4 backdrop-blur-sm">
             <div
               className="grid gap-4 transition-transform duration-150 ease-out md:grid-cols-2 lg:grid-cols-4"
               style={{ transform: `translate3d(${Math.max(-48, railShiftPx * 0.16)}px, 0, 0)` }}
@@ -387,7 +387,7 @@ export default function EntryLandingPage() {
                 return (
                   <div
                     key={item.title}
-                    className="glass-card animate-float-slow p-5 transition duration-300 hover:-translate-y-1.5 hover:shadow-xl"
+                    className="glass-card animate-float-slow bg-white/70 p-5 backdrop-blur-md transition duration-300 hover:-translate-y-1.5 hover:shadow-xl"
                     style={{ animationDelay: `${idx * 0.4}s` }}
                   >
                     <div
@@ -405,8 +405,8 @@ export default function EntryLandingPage() {
         </section>
 
         {/* ================= 3. TEACHER VS STUDENT ACCOUNTS ================= */}
-        <section id="roles" className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <div className="mb-10 text-center">
+        <section id="roles" className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+          <div className="mb-14 text-center">
             <span className="font-mono text-xs font-bold uppercase tracking-wider text-sky-700">
               Role-Tailored Workspaces
             </span>
@@ -420,7 +420,7 @@ export default function EntryLandingPage() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <div className="glass-card border-sky-200/90 bg-white/88 p-6 transition hover:-translate-y-1 hover:shadow-xl">
+            <div className="glass-card border-sky-200/90 bg-white/72 p-6 backdrop-blur-md transition hover:-translate-y-1 hover:shadow-xl">
               <div className="flex items-center justify-between">
                 <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
                   <GraduationCap className="h-6 w-6" />
@@ -457,7 +457,7 @@ export default function EntryLandingPage() {
               </button>
             </div>
 
-            <div className="glass-card border-violet-200/90 bg-white/88 p-6 transition hover:-translate-y-1 hover:shadow-xl">
+            <div className="glass-card border-violet-200/90 bg-white/72 p-6 backdrop-blur-md transition hover:-translate-y-1 hover:shadow-xl">
               <div className="flex items-center justify-between">
                 <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
                   <School className="h-6 w-6" />

@@ -94,11 +94,21 @@ const FLOATING_NOTES: FloatingNote[] = [
   },
 ];
 
+function clamp01(v: number) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function easeInOut(x: number) {
+  const c = clamp01(x);
+  return c * c * (3 - 2 * c);
+}
+
 /**
  * Original EdTech-native scroll-driven background canvas:
  * - Soft pastel notebook graph paper grid drifting gently with scroll
- * - Unfolding 3D fanned textbook pages / ruled flashcards
- * - Flowing ink-highlighter ribbon + DNA / trigonometric waves & floating STEM sketches
+ * - 4-Act Scroll Story: A student arrives with a closed notebook, flips it open,
+ *   syncs their pages into the Topio app on their desk tablet, and masters their exam prep
+ * - Flowing ink-highlighter ribbon + floating parallax STEM flashcards
  */
 export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -167,50 +177,319 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       ctx.closePath();
     }
 
-    function drawFannedTextbookPages(cx: number, cy: number, p: number, t: number) {
+    function drawStudentStudyStory(cx: number, cy: number, p: number, t: number, w: number) {
       if (!ctx) return;
-      const pageCount = 7;
-      const fanSpread = 0.42 + Math.sin(p * Math.PI) * 0.65;
-      const pageW = Math.min(220, window.innerWidth * 0.18);
-      const pageH = pageW * 1.28;
+
+      // Story progress arcs across scroll 0.0 -> 1.0
+      const arriveP = easeInOut(clamp01(p / 0.18 + 0.35)); // visibly present on Hero too!
+      const bookOpenP = easeInOut((p - 0.18) / 0.34); // 0 -> 1: cover flips open
+      const appSyncP = easeInOut((p - 0.48) / 0.3); // 0 -> 1: tablet/Topio app activates
+      const masteryP = easeInOut((p - 0.76) / 0.22); // 0 -> 1: completed exam-ready state
+
+      const s = Math.min(1.08, Math.max(0.6, w / 1180));
+      const swayX = mouseRef.current.x * 10;
+      const bobY = Math.sin(t * 1.1) * 3;
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.sin(p * Math.PI * 2) * 0.08 + mouseRef.current.x * 0.04);
+      ctx.translate(cx + swayX, cy + 12 * s + bobY);
+      ctx.scale(s, s);
+      // Balanced storybook presence behind frosted glass cards
+      ctx.globalAlpha = 0.78;
 
-      for (let i = 0; i < pageCount; i++) {
-        const norm = i / (pageCount - 1) - 0.5;
-        const angle = norm * fanSpread + Math.sin(t * 0.7 + i * 0.45) * 0.03;
-        const lift = Math.abs(norm) * 16;
+      // --- 1. Cozy Pastel Desk Surface & Ambient Lamp Aura ---
+      const deskGrad = ctx.createRadialGradient(0, 65, 20, 0, 75, 290);
+      deskGrad.addColorStop(0, "rgba(167, 139, 250, 0.24)");
+      deskGrad.addColorStop(0.55, "rgba(56, 189, 248, 0.14)");
+      deskGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = deskGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 72, 295, 115, 0, 0, Math.PI * 2);
+      ctx.fill();
 
+      // Desk tabletop plank
+      drawRoundedRect(-245, 76, 490, 26, 13);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(139, 92, 246, 0.24)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // --- 2. Student Character (Seated Behind Desk, leaning slightly as notebook opens) ---
+      const leanAngle = bookOpenP * 0.06 - masteryP * 0.05;
+      const studentLift = (1 - arriveP) * 16;
+
+      ctx.save();
+      ctx.translate(-8, -14 + studentLift);
+      ctx.rotate(leanAngle);
+
+      // Hoodie / Torso
+      drawRoundedRect(-56, -12, 112, 102, 34);
+      ctx.fillStyle = "rgba(124, 58, 237, 0.78)";
+      ctx.fill();
+
+      // Soft Collar / Hoodie Highlight
+      drawRoundedRect(-30, -8, 60, 24, 12);
+      ctx.fillStyle = "rgba(167, 139, 250, 0.55)";
+      ctx.fill();
+
+      // Sky-blue satchel strap across shoulder
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-34, -6);
+      ctx.lineTo(10, 78);
+      ctx.stroke();
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(0, -52, 40, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(253, 224, 198, 0.96)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(244, 114, 182, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Cute Rosy Cheeks
+      ctx.fillStyle = "rgba(251, 113, 133, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(-22, -44, 7, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(22, -44, 7, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes (looking slightly down at notebook -> then smiling at screen!)
+      const eyeLookY = -54 + bookOpenP * 3 - masteryP * 2;
+      const eyeLookX = appSyncP * 3;
+      ctx.fillStyle = "#1E1B4B";
+      ctx.beginPath();
+      ctx.arc(-14 + eyeLookX, eyeLookY, 4.5, 0, Math.PI * 2);
+      ctx.arc(14 + eyeLookX, eyeLookY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(-12.5 + eyeLookX, eyeLookY - 1.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(15.5 + eyeLookX, eyeLookY - 1.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Smile grows happier as Topio helps!
+      ctx.strokeStyle = "#9A3412";
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-10, -40);
+      ctx.quadraticCurveTo(0, -33 + masteryP * 4, 10, -40);
+      ctx.stroke();
+
+      // Hair tuft
+      ctx.fillStyle = "#312E81";
+      ctx.beginPath();
+      ctx.moveTo(-39, -58);
+      ctx.bezierCurveTo(-40, -92, -10, -102, 8, -96);
+      ctx.bezierCurveTo(26, -102, 43, -84, 39, -58);
+      ctx.bezierCurveTo(28, -72, 12, -72, 0, -74);
+      ctx.bezierCurveTo(-14, -70, -26, -70, -39, -58);
+      ctx.closePath();
+      ctx.fill();
+
+      // "Aha!" Study Spark / Lightbulb Aura above student once studying with Topio
+      if (appSyncP > 0.15) {
         ctx.save();
-        ctx.rotate(angle);
-        ctx.translate(0, -lift);
-
-        drawRoundedRect(-pageW / 2, -pageH / 2, pageW, pageH, 14);
-        ctx.fillStyle =
-          i % 2 === 0 ? "rgba(255, 255, 255, 0.52)" : "rgba(245, 243, 255, 0.46)";
+        ctx.translate(48, -102 - masteryP * 6);
+        ctx.globalAlpha = 0.85 * clamp01((appSyncP - 0.15) * 1.4);
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
         ctx.fill();
-        ctx.strokeStyle =
-          i === Math.floor(pageCount / 2)
-            ? "rgba(124, 58, 237, 0.25)"
-            : "rgba(148, 163, 184, 0.22)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#FBBF24";
+        ctx.fill();
+        ctx.fillStyle = "#64748B";
+        ctx.fillRect(-3.5, 8, 7, 4);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // --- 3. Interactive Notebook on Desk (Closed at p=0 -> Flips Wide Open as p increases!) ---
+      const nbCenterX = -46 * bookOpenP - 18 * appSyncP;
+      const nbY = 58;
+      const halfW = 86;
+      const nbH = 62;
+
+      ctx.save();
+      ctx.translate(nbCenterX, nbY);
+
+      // Base right-hand pad (back cover + crisp white pages)
+      drawRoundedRect(-2, -nbH / 2, halfW + 4, nbH, 9);
+      ctx.fillStyle = "rgba(139, 92, 246, 0.25)";
+      ctx.fill();
+
+      drawRoundedRect(0, -nbH / 2 + 2, halfW, nbH - 4, 7);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Right page ruled lines + diagram draw in once opened
+      if (bookOpenP > 0.45) {
+        const rightContentP = clamp01((bookOpenP - 0.45) / 0.45);
+        ctx.save();
+        ctx.globalAlpha = rightContentP;
+        ctx.strokeStyle = "rgba(124, 58, 237, 0.28)";
+        ctx.lineWidth = 1.2;
+        for (let r = 0; r < 4; r++) {
+          const ly = -nbH / 2 + 12 + r * 11;
+          ctx.beginPath();
+          ctx.moveTo(10, ly);
+          ctx.lineTo(10 + (halfW - 22) * rightContentP * (r === 3 ? 0.65 : 1), ly);
+          ctx.stroke();
+        }
+        // Highlight bar on right page
+        drawRoundedRect(10, 12, (halfW - 24) * rightContentP, 9, 3);
+        ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Hinged Top Cover / Flipped Left Page around spine x = 0
+      const hingeCos = Math.cos(bookOpenP * Math.PI); // +1 closed (right) -> -1 open (left)
+      ctx.save();
+      ctx.scale(hingeCos, 1);
+
+      if (hingeCos >= 0) {
+        // Front cover facing viewer before opening past 90deg
+        drawRoundedRect(0, -nbH / 2, halfW + 2, nbH, 9);
+        const coverGrad = ctx.createLinearGradient(0, -nbH / 2, halfW, nbH / 2);
+        coverGrad.addColorStop(0, "#8B5CF6");
+        coverGrad.addColorStop(1, "#38BDF8");
+        ctx.fillStyle = coverGrad;
+        ctx.fill();
+
+        // Cute white bookmark stripe + chevron mark on closed notebook cover
+        ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.fillRect(10, -nbH / 2, 7, nbH);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(34, -2);
+        ctx.lineTo(48, -12);
+        ctx.lineTo(62, -2);
+        ctx.stroke();
+      } else {
+        // Flipped open left page (note scaleX is negative, draw cleanly in [0..halfW] mirrored!)
+        drawRoundedRect(0, -nbH / 2 + 2, halfW, nbH - 4, 7);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.97)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(139, 92, 246, 0.38)";
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
-        // Subtle notebook ruled lines on visible outer pages
-        if (i === 0 || i === pageCount - 1 || i === Math.floor(pageCount / 2)) {
-          ctx.strokeStyle = "rgba(124, 58, 237, 0.12)";
-          ctx.lineWidth = 1;
-          for (let lineY = -pageH / 2 + 28; lineY < pageH / 2 - 22; lineY += 18) {
-            ctx.beginPath();
-            ctx.moveTo(-pageW / 2 + 18, lineY);
-            ctx.lineTo(pageW / 2 - 18, lineY);
-            ctx.stroke();
-          }
+        // Ruled lines on left opened page
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.3)";
+        ctx.lineWidth = 1.2;
+        for (let r = 0; r < 4; r++) {
+          const ly = -nbH / 2 + 12 + r * 11;
+          ctx.beginPath();
+          ctx.moveTo(10, ly);
+          ctx.lineTo(halfW - 14, ly);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Spiral binding rings along the notebook spine (x = 0)
+      for (let ry = -nbH / 2 + 9; ry <= nbH / 2 - 9; ry += 11) {
+        drawRoundedRect(-5, ry - 2, 10, 4, 2);
+        ctx.fillStyle = "#64748B";
+        ctx.fill();
+      }
+
+      // Student Hands Resting / Turning Cover -> Writing
+      const handOffset = (1 - bookOpenP) * 26;
+      ctx.fillStyle = "rgba(253, 210, 178, 0.98)";
+      ctx.beginPath();
+      ctx.arc(-18 - 20 * bookOpenP, 26, 8.5, 0, Math.PI * 2); // left hand stabilizing
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(38 + handOffset * 0.4, 22 - Math.sin(bookOpenP * Math.PI) * 14, 8.5, 0, Math.PI * 2); // right hand
+      ctx.fill();
+      ctx.restore();
+
+      // --- 4. Topio Study App Tablet Appearing Beside Notebook as User Scrolls ---
+      if (appSyncP > 0.02) {
+        ctx.save();
+        const tabX = 114;
+        const tabY = 44 + (1 - appSyncP) * 38;
+        ctx.translate(tabX, tabY);
+        ctx.rotate(-0.08 * appSyncP);
+        ctx.globalAlpha = clamp01(appSyncP * 1.25);
+
+        // Tablet Frame
+        drawRoundedRect(-50, -38, 100, 74, 12);
+        ctx.fillStyle = "#1E1B4B";
+        ctx.fill();
+        drawRoundedRect(-45, -33, 90, 64, 8);
+        ctx.fillStyle = "#F8FAFF";
+        ctx.fill();
+
+        // Topio App Header Bar inside Tablet
+        drawRoundedRect(-45, -33, 90, 14, 6);
+        const uiHead = ctx.createLinearGradient(-45, -33, 45, -33);
+        uiHead.addColorStop(0, "#7C3AED");
+        uiHead.addColorStop(1, "#0EA5E9");
+        ctx.fillStyle = uiHead;
+        ctx.fill();
+
+        // Two-Half Cheat Sheet + Test Cards inside Tablet Screen
+        drawRoundedRect(-40, -14, 38, 38, 4);
+        ctx.fillStyle = "rgba(139, 92, 246, 0.16)";
+        ctx.fill();
+        drawRoundedRect(2, -14, 38, 38, 4);
+        ctx.fillStyle = "rgba(244, 114, 182, 0.18)";
+        ctx.fill();
+
+        // Sync magic beam particles flowing from open notebook -> Topio Tablet
+        for (let d = 0; d < 5; d++) {
+          const phase = ((t * 0.8 + d * 0.22) % 1);
+          const bx = -105 + phase * 82;
+          const by = 14 - Math.sin(phase * Math.PI) * 32;
+          ctx.beginPath();
+          ctx.arc(bx, by, 3.2 - phase * 1.2, 0, Math.PI * 2);
+          ctx.fillStyle = d % 2 === 0 ? "rgba(139, 92, 246, 0.72)" : "rgba(56, 189, 248, 0.72)";
+          ctx.fill();
         }
         ctx.restore();
       }
+
+      // --- 5. Exam-Ready Completion Badges Orbiting Gently at Scroll End ---
+      if (masteryP > 0.05) {
+        const pills = [
+          { x: -158, y: -54, label: "Notes ✓", color: "#7C3AED" },
+          { x: 152, y: -42, label: "9:16 ✓", color: "#DB2777" },
+          { x: 136, y: -96, label: "Exam Ready", color: "#0284C7" },
+        ];
+        pills.forEach((pill, pi) => {
+          ctx.save();
+          ctx.globalAlpha = masteryP * 0.88;
+          ctx.translate(pill.x, pill.y + Math.sin(t * 1.6 + pi) * 4);
+          drawRoundedRect(-38, -12, 76, 24, 12);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.fill();
+          ctx.strokeStyle = `${pill.color}55`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = pill.color;
+          ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(pill.label, 0, 1);
+          ctx.restore();
+        });
+      }
+
       ctx.restore();
     }
 
@@ -376,12 +655,13 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       }
       ctx.restore();
 
-      // 4. Centerpiece Fanned 3D Open Notebook Pages (opens wider as you scroll!)
-      drawFannedTextbookPages(
-        w * 0.5 + mouseRef.current.x * 14,
-        h * (0.5 + Math.cos(p * Math.PI * 1.5) * 0.06),
+      // 4. Interactive 4-Act Student Studying Story (Closed Notebook -> Open Spread -> Topio App)
+      drawStudentStudyStory(
+        w * 0.5,
+        h * (0.43 + Math.cos(p * Math.PI * 1.4) * 0.04),
         p,
         t,
+        w,
       );
 
       // 5. Parallax Floating Flashcards, Graphs & Formula Sketches
