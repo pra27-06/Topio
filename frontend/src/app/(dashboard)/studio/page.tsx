@@ -25,7 +25,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import { MathText } from "@/components/workspace/MathText";
 import { MultiPdfDropzone } from "@/components/workspace/MultiPdfDropzone";
@@ -40,6 +41,7 @@ import {
   loadBrandingConfig,
   QuotaExceededError,
   resolveExportUrl,
+  saveActiveTestSeries,
   type GenerateResponse,
   type IngestResponse,
 } from "@/lib/api-client";
@@ -95,6 +97,20 @@ export default function WorkspacePage() {
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [lastCheatSheet, setLastCheatSheet] = useState<CheatSheetDocument | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [savedBranding, setSavedBranding] = useState(DEFAULT_BRANDING);
+  const [applyTestBranding, setApplyTestBranding] = useState(true);
+
+  useEffect(() => {
+    const loaded = loadBrandingConfig();
+    setSavedBranding(loaded);
+    setApplyTestBranding(loaded.enabled);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("format") === "question_paper") {
+        setOutputKind("cbse_paper");
+      }
+    }
+  }, [setOutputKind]);
 
   const trimmedSyllabus = syllabusText.trim();
   const hasSyllabus = trimmedSyllabus.length >= 10;
@@ -138,7 +154,11 @@ export default function WorkspacePage() {
     setLoadingStage("Checking hash cache & quota...");
 
     try {
-      const branding = accountRole === "teacher" ? loadBrandingConfig() : DEFAULT_BRANDING;
+      // Institute branding & optional logo connect ONLY to Teacher Question Papers / Test Series
+      const branding =
+        accountRole === "teacher" && targetKind === "cbse_paper" && applyTestBranding
+          ? loadBrandingConfig()
+          : DEFAULT_BRANDING;
       const stageTimer = window.setTimeout(() => {
         setLoadingStage("Generating & rendering PDF/PPTX...");
       }, 900);
@@ -169,7 +189,7 @@ export default function WorkspacePage() {
         combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
       }
 
-      const res = await generateOutput({
+      const payloadWithoutBranding = {
         mode,
         class_level: mode === "school_cbse" ? classLevel : null,
         subject: subject.trim() || "General Studies",
@@ -181,6 +201,10 @@ export default function WorkspacePage() {
         chapters,
         combined_text: combinedParts.join("\n\n"),
         ingestion_diagrams: ingestResult?.diagrams ?? [],
+      };
+
+      const res = await generateOutput({
+        ...payloadWithoutBranding,
         branding,
       });
 
@@ -188,6 +212,13 @@ export default function WorkspacePage() {
       setResult(res);
       if (res.payload.document.doc_type === "cheat_sheet") {
         setLastCheatSheet(res.payload.document);
+      } else if (res.payload.document.doc_type === "cbse_paper") {
+        saveActiveTestSeries({
+          saved_at: new Date().toISOString(),
+          request_payload: payloadWithoutBranding,
+          paper: res.payload.document,
+          exports: res.exports,
+        });
       }
       if (!res.cache_hit) {
         setQuotaRemaining(res.quota_remaining, res.daily_limit);
@@ -277,6 +308,15 @@ export default function WorkspacePage() {
                 Save Cheat Sheet PNG
                 <Download className="h-3 w-3" />
               </a>
+            )}
+            {activeDoc.doc_type === "cbse_paper" && accountRole === "teacher" && (
+              <Link
+                href="/branding"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-800 transition hover:bg-indigo-100"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                Stamp Institute Name / Branding →
+              </Link>
             )}
           </div>
         )}
@@ -760,63 +800,94 @@ export default function WorkspacePage() {
             </div>
 
             {outputKind === "cbse_paper" && (
-              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-sky-200 bg-sky-50/55 p-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-sky-950">
-                    Paper Marks (Preset or Custom 5–100)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {([10, 20, 40, 80] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setTotalMarks(m)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                          totalMarks === m
-                            ? "bg-sky-600 text-white"
-                            : "bg-white text-slate-700 hover:bg-sky-100"
-                        }`}
-                      >
-                        {m}M
-                      </button>
-                    ))}
-                    <input
-                      type="number"
-                      min={5}
-                      max={100}
-                      value={totalMarks}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
-                        if (!Number.isNaN(val)) {
-                          setTotalMarks(Math.min(100, Math.max(5, val)));
-                        }
-                      }}
-                      className="w-16 rounded-lg border border-sky-200 bg-white px-2 py-1 text-xs font-bold text-slate-900 outline-none"
-                    />
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-sky-200 bg-sky-50/55 p-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-sky-950">
+                      Paper Marks (Preset or Custom 5–100)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {([10, 20, 40, 80] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setTotalMarks(m)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                            totalMarks === m
+                              ? "bg-sky-600 text-white"
+                              : "bg-white text-slate-700 hover:bg-sky-100"
+                          }`}
+                        >
+                          {m}M
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min={5}
+                        max={100}
+                        value={totalMarks}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(val)) {
+                            setTotalMarks(Math.min(100, Math.max(5, val)));
+                          }
+                        }}
+                        className="w-16 rounded-lg border border-sky-200 bg-white px-2 py-1 text-xs font-bold text-slate-900 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-sky-950">
+                      Difficulty Calibration
+                    </label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["Easy", "Medium", "Board-Level"] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDifficulty(d)}
+                          className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                            difficulty === d
+                              ? "bg-sky-600 text-white"
+                              : "bg-white text-slate-700 hover:bg-sky-100"
+                          }`}
+                        >
+                          {mode === "college_ug" && d === "Board-Level" ? "University" : d}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-sky-950">
-                    Difficulty Calibration
-                  </label>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(["Easy", "Medium", "Board-Level"] as const).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDifficulty(d)}
-                        className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
-                          difficulty === d
-                            ? "bg-sky-600 text-white"
-                            : "bg-white text-slate-700 hover:bg-sky-100"
-                        }`}
-                      >
-                        {mode === "college_ug" && d === "Board-Level" ? "University" : d}
-                      </button>
-                    ))}
+                {accountRole === "teacher" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-3 py-2 text-[11px]">
+                    <label className="flex cursor-pointer items-center gap-2 font-bold text-indigo-950">
+                      <input
+                        type="checkbox"
+                        checked={applyTestBranding}
+                        onChange={(e) => setApplyTestBranding(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-indigo-600"
+                      />
+                      <span>
+                        Connect Institute Test Series Branding
+                        {savedBranding.enabled
+                          ? ` (${savedBranding.institute_name || "Custom"} · ${
+                              savedBranding.include_logo && savedBranding.logo_data_url
+                                ? "Logo + Header"
+                                : "Text Header"
+                            })`
+                          : " (Configure name/logo)"}
+                      </span>
+                    </label>
+                    <Link
+                      href="/branding"
+                      className="font-extrabold text-indigo-700 hover:underline"
+                    >
+                      Edit Logo / Branding →
+                    </Link>
                   </div>
-                </div>
+                )}
               </div>
             )}
 

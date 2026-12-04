@@ -1,5 +1,6 @@
 import type {
   BrandingConfig,
+  CbseQuestionPaperDocument,
   DiagramAsset,
   GenerationMode,
   OutputKind,
@@ -314,13 +315,55 @@ export function resolveDiagramImageUrl(
 
 const BRANDING_STORAGE_KEY = "topio_institute_branding_v1";
 const HISTORY_STORAGE_KEY = "topio_generation_history_v1";
+const ACTIVE_TEST_SERIES_KEY = "topio_active_test_series_v1";
+
+export interface ActiveTestSeriesRecord {
+  saved_at: string;
+  request_payload: Omit<GenerateRequestPayload, "branding">;
+  paper: CbseQuestionPaperDocument;
+  exports: ExportUrls;
+}
+
+export function saveActiveTestSeries(record: ActiveTestSeriesRecord): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ACTIVE_TEST_SERIES_KEY, JSON.stringify(record));
+  } catch {
+    // Fallback if combined_text exceeds localStorage quota: cache-hit re-stamp uses input_pdf_hashes
+    try {
+      const compact: ActiveTestSeriesRecord = {
+        ...record,
+        request_payload: {
+          ...record.request_payload,
+          combined_text: undefined,
+          chapters: record.request_payload.chapters.map((c) => ({ name: c.name, content: "" })),
+        },
+      };
+      window.localStorage.setItem(ACTIVE_TEST_SERIES_KEY, JSON.stringify(compact));
+    } catch {
+      // ignore storage quota overflow
+    }
+  }
+}
+
+export function loadActiveTestSeries(): ActiveTestSeriesRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_TEST_SERIES_KEY);
+    return raw ? (JSON.parse(raw) as ActiveTestSeriesRecord) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const DEFAULT_BRANDING: BrandingConfig = {
   enabled: false,
   institute_name: "",
   header_text: "",
   watermark_text: "",
+  include_logo: false,
   logo_storage_path: null,
+  logo_data_url: null,
 };
 
 export function loadBrandingConfig(): BrandingConfig {

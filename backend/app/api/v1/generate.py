@@ -17,6 +17,7 @@ from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
 from app.schemas.common import (
+    BrandingConfig,
     ClassBand,
     DiagramAsset,
     GenerationMode,
@@ -67,6 +68,13 @@ def _resolve_class_band(mode: GenerationMode, class_level: int | None) -> ClassB
     if class_level is not None and class_level <= 8:
         return ClassBand.CLASSES_6_8
     return ClassBand.CLASSES_9_12
+
+
+def _scope_branding(output_kind: OutputKind, branding: BrandingConfig) -> BrandingConfig:
+    """Attach institute branding exclusively to Test Series / Question Papers (`cbse_paper`)."""
+    if output_kind != OutputKind.CBSE_PAPER:
+        return BrandingConfig(enabled=False)
+    return branding
 
 
 def _extract_document_title(doc: DocumentUnion, fallback: str) -> str:
@@ -133,7 +141,7 @@ async def generate_study_material(
         payload = TopioRenderPayload(
             meta=meta,
             theme=class_band,
-            branding=req.branding,
+            branding=_scope_branding(req.output_kind, req.branding),
             diagrams=cached_diagrams,
             document=cached_doc,
         )
@@ -239,7 +247,7 @@ async def generate_study_material(
     payload = TopioRenderPayload(
         meta=meta,
         theme=class_band,
-        branding=req.branding,
+        branding=_scope_branding(req.output_kind, req.branding),
         diagrams=resolved.diagrams,
         document=resolved.document,
     )

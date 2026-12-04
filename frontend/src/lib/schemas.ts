@@ -88,7 +88,9 @@ export interface BrandingConfig {
   institute_name: string | null;
   header_text: string | null;
   watermark_text: string | null;
+  include_logo?: boolean;
   logo_storage_path: string | null;
+  logo_data_url?: string | null;
 }
 
 // --- School Mode A Notes (OpenAI gpt-4o-mini) ---

@@ -60,17 +60,30 @@ export function PaperReader({
         )}
 
         <div className="relative z-10">
-          {branding.enabled && (branding.institute_name || branding.header_text) && (
+          {branding.enabled &&
+            (branding.institute_name ||
+              branding.header_text ||
+              (branding.include_logo && branding.logo_data_url)) && (
             <div className="mb-4 flex items-center justify-between rounded-xl border border-violet-200 border-l-4 border-l-violet-700 bg-white px-4 py-2.5">
-              <div>
-                {branding.institute_name && (
-                  <div className="text-sm font-extrabold text-violet-900">
-                    {branding.institute_name}
-                  </div>
+              <div className="flex items-center gap-3">
+                {branding.include_logo && branding.logo_data_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={branding.logo_data_url}
+                    alt="Institute Logo"
+                    className="h-10 w-auto max-w-[90px] object-contain"
+                  />
                 )}
-                {branding.header_text && (
-                  <div className="text-[11px] text-slate-500">{branding.header_text}</div>
-                )}
+                <div>
+                  {branding.institute_name && (
+                    <div className="text-sm font-extrabold text-violet-900">
+                      {branding.institute_name}
+                    </div>
+                  )}
+                  {branding.header_text && (
+                    <div className="text-[11px] text-slate-500">{branding.header_text}</div>
+                  )}
+                </div>
               </div>
               <span className="text-[11px] font-bold text-slate-500">
                 {doc.paper_metadata.difficulty}

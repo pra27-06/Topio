@@ -272,8 +272,11 @@ async def render_pdf_and_png(
 
     katex_css_uri, katex_js_uri, katex_autorender_uri = _katex_uris()
     logo_uri: str | None = None
-    if payload.branding.enabled:
-        if logo_file_path and logo_file_path.exists():
+    if payload.branding.enabled and payload.branding.include_logo:
+        raw_data_url = (payload.branding.logo_data_url or "").strip()
+        if re.match(r"^data:image/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$", raw_data_url):
+            logo_uri = raw_data_url
+        elif logo_file_path and logo_file_path.exists():
             logo_uri = logo_file_path.resolve().as_uri()
         elif payload.branding.logo_storage_path:
             lp = Path(payload.branding.logo_storage_path)

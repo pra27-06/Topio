@@ -144,4 +144,6 @@ class BrandingConfig(StrictBaseModel):
     institute_name: Optional[str] = None
     header_text: Optional[str] = None
     watermark_text: Optional[str] = None
+    include_logo: bool = False
     logo_storage_path: Optional[str] = None
+    logo_data_url: Optional[str] = Field(default=None, max_length=600_000)
