@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import re
 from collections import Counter
@@ -24,8 +25,8 @@ _MAX_PAGE_COVERAGE = 0.80
 _MAX_ASPECT_RATIO = 5.5
 _VECTOR_CLUSTER_GAP_PT = 16.0
 _CROP_PADDING_PT = 8.0
-_MAX_DIAGRAMS_PER_PDF = 20
-_RENDER_MATRIX = fitz.Matrix(2.5, 2.5)
+_MAX_DIAGRAMS_PER_PDF = 16
+_RENDER_MATRIX = fitz.Matrix(1.6, 1.6)
 
 
 def _rect_area(r: fitz.Rect) -> float:
@@ -263,6 +264,7 @@ def crop_diagrams_from_pdf(
     pdf_index: int,
     output_dir: Path,
     storage_prefix: str = "extracted-diagrams",
+    max_diagrams: int = _MAX_DIAGRAMS_PER_PDF,
 ) -> list[DiagramAsset]:
     """Extract high-DPI PNG crops of genuine educational diagrams (skipping mascots & icons)."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -293,9 +295,9 @@ def crop_diagrams_from_pdf(
                 candidates.append((priority, page_idx, rect, caption, has_explicit_label))
 
         # Keep top educational diagrams (explicitly captioned figures first, then largest area)
-        if len(candidates) > _MAX_DIAGRAMS_PER_PDF:
+        if len(candidates) > max_diagrams:
             candidates.sort(key=lambda c: (-c[0], -_rect_area(c[2])))
-            candidates = candidates[:_MAX_DIAGRAMS_PER_PDF]
+            candidates = candidates[:max_diagrams]
             candidates.sort(key=lambda c: (c[1], round(c[2].y0, 1), round(c[2].x0, 1)))
 
         assets: list[DiagramAsset] = []
@@ -356,16 +358,35 @@ def crop_diagrams_from_pdfs(
     output_dir: Path,
     storage_prefix: str = "extracted-diagrams",
 ) -> tuple[list[DiagramAsset], list[PromptDiagramItem]]:
-    """Extract diagrams across 1-N PDFs and build `<available_pdf_diagrams>` prompt items."""
-    all_assets: list[DiagramAsset] = []
-    for pdf_index, (_filename, pdf_bytes) in enumerate(files):
-        all_assets.extend(
-            crop_diagrams_from_pdf(
-                pdf_bytes=pdf_bytes,
-                pdf_index=pdf_index,
-                output_dir=output_dir,
-                storage_prefix=storage_prefix,
+    """Extract diagrams across 1-N PDFs in parallel and build `<available_pdf_diagrams>` prompt items."""
+    if not files:
+        return [], []
+
+    per_pdf_limit = _MAX_DIAGRAMS_PER_PDF if len(files) == 1 else max(4, min(10, 24 // len(files)))
+    workers = min(4, len(files))
+
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            nested = list(
+                pool.map(
+                    lambda item: crop_diagrams_from_pdf(
+                        pdf_bytes=item[1][1],
+                        pdf_index=item[0],
+                        output_dir=output_dir,
+                        storage_prefix=storage_prefix,
+                        max_diagrams=per_pdf_limit,
+                    ),
+                    enumerate(files),
+                )
             )
+        all_assets = [asset for sub in nested for asset in sub]
+    else:
+        all_assets = crop_diagrams_from_pdf(
+            pdf_bytes=files[0][1],
+            pdf_index=0,
+            output_dir=output_dir,
+            storage_prefix=storage_prefix,
+            max_diagrams=per_pdf_limit,
         )
 
     prompt_items = [

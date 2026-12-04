@@ -82,9 +82,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     await signOut();
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("topio_skip_intro_once", "1");
-    }
     router.push("/");
   }
 

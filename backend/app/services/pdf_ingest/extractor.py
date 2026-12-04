@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import re
 from pathlib import Path
@@ -107,7 +108,8 @@ def extract_pdf_bytes(pdf_bytes: bytes, filename: str, pdf_index: int) -> Extrac
         for idx in range(doc.page_count):
             page = doc.load_page(idx)
             cleaned = _clean_page_text(page.get_text("text"))
-            headings = _extract_headings_from_page(page)
+            # Only page 0 headings are needed to infer chapter_title; avoids heavy dict parsing per page
+            headings = _extract_headings_from_page(page) if idx == 0 else []
             page_num = idx + 1
             pages.append(
                 ExtractedPage(
@@ -146,10 +148,22 @@ def extract_multiple_pdfs(
     if not files:
         raise ValueError("At least one PDF file is required.")
 
-    documents = [
-        extract_pdf_bytes(pdf_bytes=content, filename=name, pdf_index=idx)
-        for idx, (name, content) in enumerate(files)
-    ]
+    workers = min(4, len(files))
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            documents = list(
+                pool.map(
+                    lambda item: extract_pdf_bytes(
+                        pdf_bytes=item[1][1], filename=item[1][0], pdf_index=item[0]
+                    ),
+                    enumerate(files),
+                )
+            )
+    else:
+        documents = [
+            extract_pdf_bytes(pdf_bytes=content, filename=name, pdf_index=idx)
+            for idx, (name, content) in enumerate(files)
+        ]
     combined_hash = compute_combined_hash([d.sha256_hash for d in documents])
     combined_text = "\n\n".join(
         f"=== SOURCE PDF {d.pdf_index + 1}: {d.chapter_title} ({d.filename}) ===\n{d.full_text}"

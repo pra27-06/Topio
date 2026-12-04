@@ -173,39 +173,62 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     let rafId = 0;
-    const start = performance.now();
-    const totalMs = 3750;
 
-    const tick = (now: number) => {
-      const ms = now - start;
-      setElapsedMs(ms);
+    // Wait briefly for the 3 intro logo PNGs to decode over CDN before ticking 3.75s,
+    // so the intro animation never finishes invisibly while assets are still downloading.
+    const preloadSources = ["/topio-hat-wings.png", "/topio-t-stem.png", "/topio-opio-word.png"];
+    const waitForAsset = (src: string) =>
+      new Promise<void>((resolve) => {
+        const img = new window.Image();
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+        img.src = src;
+        if (img.complete) resolve();
+      });
 
-      // Sound 1: Last portion of the thin pencil glide (~2120ms)
-      if (ms >= 2120 && !pencilSoundPlayedRef.current) {
-        pencilSoundPlayedRef.current = true;
-        if (soundEnabledRef.current) {
-          playPencilFinishSound(audioCtxRef.current);
+    const timeoutGuard = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 1200);
+    });
+
+    void Promise.race([Promise.all(preloadSources.map(waitForAsset)), timeoutGuard]).then(() => {
+      if (cancelled) return;
+      const start = performance.now();
+      const totalMs = 3850;
+
+      const tick = (now: number) => {
+        const ms = now - start;
+        setElapsedMs(ms);
+
+        // Sound 1: Last portion of the thin pencil glide (~2120ms)
+        if (ms >= 2120 && !pencilSoundPlayedRef.current) {
+          pencilSoundPlayedRef.current = true;
+          if (soundEnabledRef.current) {
+            playPencilFinishSound(audioCtxRef.current);
+          }
         }
-      }
 
-      // Sound 2: Magical chord right as "Topio" + little boy complete (~2450ms)
-      if (ms >= 2450 && !magicSoundPlayedRef.current) {
-        magicSoundPlayedRef.current = true;
-        if (soundEnabledRef.current) {
-          playMagicalCompletionSound(audioCtxRef.current);
+        // Sound 2: Magical chord right as "Topio" + little boy complete (~2450ms)
+        if (ms >= 2450 && !magicSoundPlayedRef.current) {
+          magicSoundPlayedRef.current = true;
+          if (soundEnabledRef.current) {
+            playMagicalCompletionSound(audioCtxRef.current);
+          }
         }
-      }
 
-      if (ms < totalMs) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        finishIntro();
-      }
-    };
+        if (ms < totalMs) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          finishIntro();
+        }
+      };
 
-    rafId = window.requestAnimationFrame(tick);
+      rafId = window.requestAnimationFrame(tick);
+    });
+
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
     };
   }, [finishIntro]);
