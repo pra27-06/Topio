@@ -167,6 +167,11 @@ def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
     else:
         drawings = page.get_drawings()
 
+    # Dense halftone/textured vector backgrounds (>3,500 primitives) slow weak CPUs 10x without adding diagrams
+    if len(drawings) > 3500:
+        del drawings
+        return []
+
     kept: list[dict] = []
     for d in drawings:
         rt = d.get("rect")
