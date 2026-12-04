@@ -214,7 +214,7 @@ def _render_html_sync(
         browser = pw.chromium.launch(headless=True)
         try:
             context = browser.new_context(
-                viewport={"width": 540, "height": 960}
+                viewport={"width": 794, "height": 1123}
                 if is_cheat_sheet
                 else {"width": 1024, "height": 1448},
                 device_scale_factor=2 if is_cheat_sheet else 1,
@@ -227,12 +227,12 @@ def _render_html_sync(
             if is_cheat_sheet:
                 page.pdf(
                     path=str(pdf_path),
-                    width="540px",
-                    height="960px",
+                    width="794px",
+                    height="1123px",
                     print_background=True,
                     margin={"top": "0px", "right": "0px", "bottom": "0px", "left": "0px"},
                 )
-                png_path = output_dir / "cheat_sheet_9_16.png"
+                png_path = output_dir / "cheat_sheet_a4.png"
                 page.screenshot(path=str(png_path), full_page=False)
             else:
                 page.pdf(

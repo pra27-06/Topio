@@ -3,7 +3,7 @@ import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Topio — Exam-Ready Notes, 9:16 Cheat Sheets & CBSE Papers",
+  title: "Topio — Exam-Ready Notes, A4 Cheat Sheets & CBSE Papers",
   description:
     "AI-powered EdTech SaaS for Indian students and coaching institutes. Upload textbook or syllabus PDFs and get print-ready study material on Try #1.",
 };

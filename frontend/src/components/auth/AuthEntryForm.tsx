@@ -147,7 +147,7 @@ export function AuthEntryForm({
               <div className="mt-2 text-xs font-extrabold text-slate-900">Student Account</div>
               {!compact && (
                 <p className="mt-0.5 text-[10px] leading-snug text-slate-500">
-                  Notes, 9:16 sheets, syllabus tests &amp; important Qs
+                  Notes, A4 sheets, syllabus tests &amp; important Qs
                 </p>
               )}
             </button>

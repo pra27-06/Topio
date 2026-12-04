@@ -188,7 +188,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             {/* Segmented Language Toggle Pill */}
             {isCheatSheet ? (
               <div
-                title="9:16 Cheat Sheets are always generated in Simple English for maximum clarity."
+                title="A4 Vertical Cheat Sheets are always generated in Simple English for maximum clarity."
                 className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3 py-1.5 text-xs font-bold text-pink-800"
               >
                 <Lock className="h-3.5 w-3.5" />

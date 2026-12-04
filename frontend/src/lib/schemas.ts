@@ -287,7 +287,7 @@ export interface CollegeNotesDocument {
   possible_university_exam_questions: UniversityExamQuestion[];
 }
 
-// --- 9:16 Simple English Cheat Sheet (OpenAI gpt-4o-mini) ---
+// --- A4 Vertical Simple English Cheat Sheet ---
 export interface CheatFormulaCard {
   name: string;
   latex: string;
@@ -307,7 +307,7 @@ export interface CheatTopicRevision {
 
 export interface CheatSheetDocument {
   doc_type: "cheat_sheet";
-  aspect_ratio: "9:16";
+  aspect_ratio: "A4" | "9:16";
   language: "Simple English";
   export_formats: ("pdf" | "png")[];
   title: string;

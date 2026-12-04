@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileText, Image as ImageIcon, Presentation, Smartphone } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, Image as ImageIcon, Presentation } from "lucide-react";
 
 import { MathText } from "@/components/workspace/MathText";
 import { resolveExportUrl, type ExportUrls } from "@/lib/api-client";
@@ -86,32 +86,32 @@ export function ExportAndPreviewPanel({
             }`}
           >
             <span className="inline-flex items-center gap-2">
-              <ImageIcon className="h-4 w-4" /> Save 9:16 PNG
+              <ImageIcon className="h-4 w-4" /> Save A4 Sheet PNG
             </span>
             <Download className="h-3.5 w-3.5" />
           </a>
         </div>
       </div>
 
-      {/* Floating 9:16 Phone Frame Preview */}
+      {/* Floating A4 Vertical Revision Poster Preview */}
       <div className="glass-card border-pink-200/80 bg-[#FCE7F3]/55 p-4">
         <div className="mb-2.5 flex items-center justify-between">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-pink-950">
-            <Smartphone className="h-4 w-4 text-pink-600" />
-            9:16 Cheat Sheet Frame
+            <FileSpreadsheet className="h-4 w-4 text-pink-600" />
+            A4 Vertical Poster
           </div>
           <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-pink-800">
-            Simple English
+            Full Page A4
           </span>
         </div>
 
-        <div className="mx-auto aspect-[9/16] w-full max-w-[270px] overflow-y-auto rounded-[24px] border-4 border-slate-900 bg-white p-3 text-[10px] leading-snug text-slate-800 shadow-lg">
+        <div className="mx-auto aspect-[210/297] w-full max-w-[290px] overflow-y-auto rounded-2xl border-2 border-slate-300 bg-white p-2.5 text-[10px] leading-snug text-slate-800 shadow-lg">
           {pngHref ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={pngHref}
-              alt="9:16 Cheat Sheet Preview"
-              className="h-full w-full rounded-xl object-contain"
+              alt="A4 Vertical Cheat Sheet Preview"
+              className="h-full w-full rounded-lg object-contain"
             />
           ) : cheatSheetDoc ? (
             <div className="space-y-2">
@@ -168,9 +168,9 @@ export function ExportAndPreviewPanel({
             </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-slate-500">
-              <Smartphone className="h-8 w-8 text-pink-300" />
+              <FileSpreadsheet className="h-8 w-8 text-pink-300" />
               <p className="px-2 text-[11px] font-medium">
-                Mobile-ready 1-page 9:16 infographic in Simple English.
+                Full-page vertical A4 colorful revision poster in Simple English.
               </p>
               <button
                 type="button"
@@ -182,7 +182,7 @@ export function ExportAndPreviewPanel({
                     : "cursor-not-allowed bg-slate-300"
                 }`}
               >
-                Generate 9:16 Sheet
+                Generate A4 Cheat Sheet
               </button>
             </div>
           )}

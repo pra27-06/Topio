@@ -468,7 +468,7 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       if (masteryP > 0.05) {
         const pills = [
           { x: -158, y: -54, label: "Notes ✓", color: "#7C3AED" },
-          { x: 152, y: -42, label: "9:16 ✓", color: "#DB2777" },
+          { x: 152, y: -42, label: "A4 Sheet ✓", color: "#DB2777" },
           { x: 136, y: -96, label: "Exam Ready", color: "#0284C7" },
         ];
         pills.forEach((pill, pi) => {

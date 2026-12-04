@@ -271,10 +271,10 @@ export default function WorkspacePage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="text-base font-extrabold text-pink-950">
-                            {activeDoc.title} — Deep 1-Page 9:16 Cheat Sheet
+                            {activeDoc.title} — Full-Page A4 Vertical Cheat Sheet
                           </h3>
                           <p className="mt-0.5 text-xs text-pink-800">
-                            Every chapter topic packed onto one Simple English revision poster. Download PDF or High-DPI PNG on the right.
+                            Every chapter topic packed onto one vertical A4 colorful revision poster. Download A4 PDF or High-DPI PNG on the right.
                           </p>
                         </div>
                         {activeDoc.topic_revisions && activeDoc.topic_revisions.length > 0 && (
@@ -293,8 +293,8 @@ export default function WorkspacePage() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={cheatPngUrl}
-                            alt={`${activeDoc.title} 9:16 Cheat Sheet`}
-                            className="max-h-[780px] w-auto rounded-xl border border-slate-300 bg-white shadow-md"
+                            alt={`${activeDoc.title} A4 Cheat Sheet`}
+                            className="max-h-[820px] w-auto rounded-xl border border-slate-300 bg-white shadow-md"
                           />
                         </div>
                       );
@@ -344,17 +344,17 @@ export default function WorkspacePage() {
                   Zero-Prompt Study Material Workspace
                 </h2>
                 <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
-                  Upload 1 or more textbook or syllabus PDFs on the left, pick{" "}
-                  <strong>School CBSE (Classes 6–12)</strong> or{" "}
-                  <strong>College (UG / B.Tech)</strong> in the top bar, and get print-ready
-                  notes, editable PPTX slides, 9:16 cheat sheets, or CBSE papers on Try #1.
+                  Pick NCERT chapters or upload PDFs/syllabus on the left, choose{" "}
+                  <strong>School (6–12)</strong>, <strong>Teacher</strong>, or{" "}
+                  <strong>College</strong> in the top bar, and get print-ready notes, editable PPTX
+                  slides, vertical A4 cheat sheets, or custom test papers on Try #1.
                 </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column — 9:16 Mobile Preview & One-Click Exports */}
+        {/* Right Column — A4 Cheat Sheet Preview & One-Click Exports */}
         <div className="xl:col-span-3">
           <ExportAndPreviewPanel
             exports={result?.exports ?? null}

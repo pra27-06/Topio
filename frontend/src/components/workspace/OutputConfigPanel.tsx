@@ -46,7 +46,7 @@ export function OutputConfigPanel({
 
   const schoolOutputs: { kind: OutputKind; label: string }[] = [
     { kind: "school_notes", label: "Notes & PPT" },
-    { kind: "cheat_sheet", label: "9:16 Cheat Sheet" },
+    { kind: "cheat_sheet", label: "A4 Cheat Sheet" },
     {
       kind: "cbse_paper",
       label: studioTrack === "teacher" ? "Question Paper (5–100M)" : "CBSE Paper",
@@ -55,7 +55,7 @@ export function OutputConfigPanel({
 
   const collegeOutputs: { kind: OutputKind; label: string }[] = [
     { kind: "college_notes", label: "Notes & PPT" },
-    { kind: "cheat_sheet", label: "9:16 Cheat Sheet" },
+    { kind: "cheat_sheet", label: "A4 Cheat Sheet" },
     { kind: "cbse_paper", label: "Test Paper" },
   ];
 

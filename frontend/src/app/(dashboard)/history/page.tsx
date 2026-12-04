@@ -24,7 +24,7 @@ export default function LibraryHistoryPage() {
               Generation Library &amp; Cached Exports
             </h1>
             <p className="text-xs text-slate-500">
-              Re-download your generated PDFs, editable PPTX decks, and 9:16 Cheat Sheets
+              Re-download your generated PDFs, editable PPTX decks, and A4 Cheat Sheets
             </p>
           </div>
         </div>
@@ -94,7 +94,7 @@ export default function LibraryHistoryPage() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-pink-700"
                     >
-                      <ImageIcon className="h-3.5 w-3.5" /> 9:16 PNG <Download className="h-3 w-3" />
+                      <ImageIcon className="h-3.5 w-3.5" /> A4 PNG <Download className="h-3 w-3" />
                     </a>
                   )}
                 </div>

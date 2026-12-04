@@ -81,15 +81,15 @@ export default function EntryLandingPage() {
       ],
     },
     {
-      badge: "FORMAT 03 · 9:16 POCKET SHEET",
-      title: "Two-Half Revision Poster",
-      subtitle: "1080×1920 High-DPI PNG & PDF",
+      badge: "FORMAT 03 · VERTICAL A4 POSTER",
+      title: "Full-Page A4 Revision Poster",
+      subtitle: "Printable 210×297mm High-DPI PNG & PDF",
       accent: "border-pink-300 bg-pink-50/90 text-pink-900",
       pill: "bg-pink-600 text-white",
       lines: [
-        "Left Half: Topics 1–N/2 + visual diagrams + key equations",
-        "Right Half: Topics N/2+1–N + tables + board exam traps",
-        "Every single chapter topic auto-fitted onto 1 single page",
+        "Every chapter topic packed cleanly edge-to-edge on Vertical A4",
+        "Color-coded pastel Bento cards with flowcharts, tables & diagrams",
+        "Dedicated Key Takeaways checklist + Quick Revision prompt box",
       ],
     },
     {
@@ -250,7 +250,7 @@ export default function EntryLandingPage() {
                 Drop textbook PDFs or paste your written syllabus. Instantly generate{" "}
                 <strong>Hinglish / English Notes</strong>,{" "}
                 <strong>Simple English Exam PPTs</strong>,{" "}
-                <strong>Two-Half 9:16 Cheat Sheets</strong>, and{" "}
+                <strong>Full-Page A4 Cheat Sheets</strong>, and{" "}
                 <strong>Custom 5–100 Mark Test Papers</strong>.
               </p>
 
@@ -372,8 +372,8 @@ export default function EntryLandingPage() {
                 },
                 {
                   icon: Smartphone,
-                  title: "Two-Half 9:16 Sheet",
-                  desc: "Full chapter compressed cleanly into Left & Right revision halves on 1 mobile/print poster.",
+                  title: "Vertical A4 Cheat Sheet",
+                  desc: "Full chapter packed edge-to-edge into colorful A4 Bento cards on 1 print/PNG poster.",
                   color: "bg-pink-100 text-pink-700",
                 },
                 {
@@ -431,8 +431,8 @@ export default function EntryLandingPage() {
               </div>
               <h3 className="mt-4 text-xl font-extrabold text-slate-900">Student Account</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Revise an entire chapter in minutes with friendly Hinglish explanations, visual
-                9:16 two-half sheets, and syllabus-strict important question banks.
+                Revise an entire chapter in minutes with friendly Hinglish explanations, visual A4
+                vertical cheat sheets, and syllabus-strict important question banks.
               </p>
               <ul className="mt-4 space-y-2 text-xs font-semibold text-slate-700">
                 <li className="flex items-center gap-2">
@@ -445,7 +445,7 @@ export default function EntryLandingPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-sky-600" />
-                  Pocket-ready 9:16 Cheat Sheets with diagrams &amp; formulas
+                  Full-Page Vertical A4 Cheat Sheets with diagrams &amp; formulas
                 </li>
               </ul>
               <button
@@ -510,7 +510,7 @@ export default function EntryLandingPage() {
               },
               {
                 title: "Dual Language Intelligence",
-                desc: "Understand tough topics comfortably in Hinglish Notes while exporting clean Simple English PPT slides and 9:16 Cheat Sheets ready to write in exams.",
+                desc: "Understand tough topics comfortably in Hinglish Notes while exporting clean Simple English PPT slides and Vertical A4 Cheat Sheets ready to write in exams.",
               },
             ].map((feat) => (
               <div key={feat.title} className="glass-card bg-white/82 p-5">

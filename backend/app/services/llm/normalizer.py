@@ -391,7 +391,7 @@ def _clean_readable_flow(val: Any, *, max_len: int = 200) -> str | None:
 def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
     out = dict(data)
     out["doc_type"] = "cheat_sheet"
-    out["aspect_ratio"] = "9:16"
+    out["aspect_ratio"] = "A4"
     out["language"] = "Simple English"
     out["export_formats"] = ["pdf", "png"]
     out["title"] = _to_str(out.get("title"), max_len=120, default="Quick Revision Cheat Sheet")

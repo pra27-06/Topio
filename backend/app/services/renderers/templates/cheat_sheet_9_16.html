@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>{{ doc.title }}</title>
+  <title>{{ doc.title }} — A4 Complete Revision Sheet</title>
   {% if katex_css_uri %}
   <link rel="stylesheet" href="{{ katex_css_uri }}" />
   {% endif %}
   <style>
     @page {
-      size: 540px 960px;
+      size: 794px 1123px;
       margin: 0;
     }
 
@@ -19,27 +19,25 @@
     html, body {
       margin: 0;
       padding: 0;
-      width: 540px;
-      height: 960px;
+      width: 794px;
+      height: 1123px;
       overflow: hidden;
-      background: #FFFFFF;
-      color: {{ theme.pdf_text }};
+      background: #F4F7FE;
+      color: #1E293B;
       font-family: "Liberation Sans", "Noto Sans", "Segoe UI", Arial, sans-serif;
-      font-size: 7.1pt;
-      line-height: 1.22;
+      font-size: 8.8pt;
+      line-height: 1.28;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
 
-    .sheet-canvas {
+    .poster-page {
       position: relative;
-      width: 540px;
-      height: 960px;
-      padding: 8px 10px 6px 10px;
+      width: 794px;
+      height: 1123px;
       display: flex;
       flex-direction: column;
-      border: 2px solid {{ theme.pdf_accent }};
-      background: #FFFFFF;
+      background: linear-gradient(180deg, #F6F8FF 0%, #FFFFFF 50%, #F5F7FF 100%);
       overflow: hidden;
     }
 
@@ -47,211 +45,347 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      transform: translate(-50%, -50%) rotate(-32deg);
-      font-size: 26pt;
-      font-weight: 700;
-      color: rgba(15, 23, 42, 0.04);
+      transform: translate(-50%, -50%) rotate(-30deg);
+      font-size: 38pt;
+      font-weight: 800;
+      color: rgba(30, 46, 77, 0.04);
       white-space: nowrap;
       pointer-events: none;
       z-index: 0;
     }
 
-    .sheet-header {
+    /* Deep Navy Hero Header matching reference sheet */
+    .poster-header {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       flex-shrink: 0;
-      border-bottom: 2px solid {{ theme.pdf_accent }};
-      padding-bottom: 4px;
-      margin-bottom: 5px;
+      background: linear-gradient(95deg, #1B2A49 0%, #243963 60%, #1D2D4E 100%);
+      color: #FFFFFF;
+      padding: 10px 16px 9px 16px;
       display: flex;
+      align-items: center;
       justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid #7C3AED;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .header-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 6.8pt;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #E0E7FF;
+      white-space: nowrap;
+    }
+
+    .header-center {
+      flex: 1 1 auto;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .poster-title {
+      margin: 0;
+      font-size: 16pt;
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.2px;
+      color: #FFFFFF;
+    }
+
+    .poster-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 8.4pt;
+      font-weight: 500;
+      font-style: italic;
+      color: #CBD5E1;
+    }
+
+    .header-right {
+      display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
+      text-align: right;
+      font-size: 6.7pt;
+      line-height: 1.25;
+      color: #DBEAFE;
+      font-weight: 600;
     }
 
-    .sheet-badge {
-      font-size: 6.3pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: {{ theme.pdf_accent }};
-      letter-spacing: 0.4px;
-    }
-
-    .sheet-title {
-      font-size: 11.2pt;
-      font-weight: 800;
-      line-height: 1.15;
-      margin: 1px 0 0 0;
-      color: {{ theme.pdf_text }};
-    }
-
-    .sheet-body {
+    /* Full-Page Vertical Bento Grid Body */
+    .poster-body {
       position: relative;
       z-index: 1;
       flex: 1 1 auto;
       min-height: 0;
+      padding: 8px 10px;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
 
-    .sheet-scaler {
+    .poster-scaler {
+      width: 100%;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bento-columns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      align-items: start;
       width: 100%;
     }
 
-    /* Two Equal Vertical Halves separated by a crisp central divider */
-    .halves-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 10px;
-      align-items: stretch;
-      position: relative;
-    }
-
-    .half-col {
+    .bento-col {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 8px;
       min-width: 0;
     }
 
-    .half-col.left-half {
-      padding-right: 5px;
-      border-right: 1.5px dashed {{ theme.pdf_accent }};
-    }
-
-    .half-col.right-half {
-      padding-left: 0;
-    }
-
-    .half-banner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: {{ theme.pdf_accent }};
-      color: #FFFFFF;
-      font-size: 6.3pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.45px;
-      padding: 2.5px 6px;
-      border-radius: 3.5px;
-      flex-shrink: 0;
-    }
-
-    .section-card {
-      flex-shrink: 0;
-      border: 1px solid {{ theme.pdf_border }};
-      border-left: 3px solid {{ theme.pdf_accent }};
-      border-radius: 4px;
-      padding: 3.5px 5.5px;
+    /* Colorful Bento Cards */
+    .bento-card {
+      border-radius: 9px;
+      border: 1.4px solid #CBD5E1;
       background: #FFFFFF;
-      min-width: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      break-inside: avoid;
     }
 
-    .section-heading {
-      font-size: 6.6pt;
+    .bento-card-head {
+      padding: 5.5px 9px;
+      font-size: 9.2pt;
       font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-      color: {{ theme.pdf_accent }};
-      margin: 0 0 2.5px 0;
+      line-height: 1.18;
+      color: #1E293B;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: center;
-    }
-
-    .topic-card {
-      flex-shrink: 0;
-      border: 1px solid {{ theme.pdf_border }};
-      border-left: 3px solid {{ theme.pdf_accent }};
-      border-radius: 4px;
-      padding: 3.5px 5.5px;
-      background: #FAFCFF;
-      min-width: 0;
-    }
-
-    .topic-card-title {
-      display: flex;
-      align-items: center;
       gap: 4px;
-      font-size: 7.0pt;
-      font-weight: 800;
-      color: {{ theme.pdf_text }};
-      margin-bottom: 2px;
+    }
+
+    .bento-card-body {
+      padding: 7px 9px;
+      flex: 1 1 auto;
+    }
+
+    /* 5 Soft Pastel Card Themes matching reference sheet */
+    .pal-pink { border-color: #EC9EC0; background: #FFFAFC; }
+    .pal-pink .bento-card-head { background: #F9D2E2; color: #5B1939; border-bottom-color: #F2B5D0; }
+
+    .pal-blue { border-color: #84BCE3; background: #F8FCFF; }
+    .pal-blue .bento-card-head { background: #CBE6F8; color: #0F3557; border-bottom-color: #A7D4F2; }
+
+    .pal-lavender { border-color: #B6A1F4; background: #FAF9FF; }
+    .pal-lavender .bento-card-head { background: #E3DAFC; color: #361C75; border-bottom-color: #CEBFF9; }
+
+    .pal-mint { border-color: #7FD1A4; background: #F7FEFA; }
+    .pal-mint .bento-card-head { background: #CEEFDC; color: #11442B; border-bottom-color: #A9E2C2; }
+
+    .pal-peach { border-color: #F1B96D; background: #FFFCF6; }
+    .pal-peach .bento-card-head { background: #FEE5C4; color: #5C3408; border-bottom-color: #F9D29D; }
+
+    .pal-yellow { border-color: #F2C94C; background: #FFFDF0; }
+    .pal-yellow .bento-card-head { background: #FEF2B8; color: #5E4306; border-bottom-color: #F7E17F; }
+
+    .pal-indigo { border-color: #93A5F5; background: #F8FAFF; }
+    .pal-indigo .bento-card-head { background: #DCE4FE; color: #1E2E6E; border-bottom-color: #C2D0FC; }
+
+    /* Flowchart / Pathway Pills inside Topic Cards */
+    .flow-boxes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px;
+      margin-bottom: 4.5px;
+      padding: 3.5px 5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(100, 116, 139, 0.24);
+    }
+
+    .flow-node {
+      display: inline-block;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      color: #312E81;
+      font-size: 6.8pt;
+      font-weight: 700;
       line-height: 1.15;
     }
 
-    .topic-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 13px;
-      height: 13px;
-      padding: 0 3px;
-      border-radius: 3px;
-      background: {{ theme.pdf_accent }};
-      color: #FFFFFF;
-      font-size: 6.1pt;
+    .flow-arrow {
+      font-size: 7.2pt;
       font-weight: 800;
-      flex-shrink: 0;
+      color: #6366F1;
     }
 
-    .topic-flow {
-      font-size: 6.15pt;
-      font-weight: 700;
-      color: {{ theme.pdf_accent }};
-      background: {{ theme.pdf_accent_soft }};
-      border-radius: 3px;
-      padding: 1.5px 4px;
-      margin-bottom: 2px;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      line-height: 1.16;
-    }
-
-    .compact-list {
-      margin: 0;
-      padding-left: 11px;
-      font-size: 6.45pt;
+    /* Cozy Yellow Tip Box (matching lightbulb box in reference) */
+    .tip-callout {
+      margin-top: 4.5px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: #FEF9C3;
+      border: 1px solid #FDE047;
+      font-size: 6.9pt;
+      font-weight: 600;
+      color: #713F12;
       line-height: 1.18;
+    }
+
+    ul.clean-bullets {
+      margin: 0;
+      padding-left: 13px;
+      font-size: 8.0pt;
+      line-height: 1.28;
       overflow-wrap: anywhere;
       word-break: break-word;
     }
 
-    .compact-list li {
-      margin-bottom: 1.5px;
+    ul.clean-bullets li {
+      margin-bottom: 3px;
     }
 
-    .compact-list li:last-child {
+    ul.clean-bullets li:last-child {
       margin-bottom: 0;
     }
 
-    .formula-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
+    /* Checkmark Key Takeaways List */
+    .check-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-size: 8.0pt;
+      line-height: 1.26;
     }
 
-    .formula-mini {
-      border: 1px solid {{ theme.pdf_border }};
-      background: {{ theme.pdf_accent_soft }};
-      border-radius: 3.5px;
-      padding: 2.5px 5px;
-      font-size: 6.6pt;
-      min-width: 0;
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      margin-bottom: 3px;
+    }
+
+    .check-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #16A34A;
+      color: #FFFFFF;
+      font-size: 7pt;
+      font-weight: 900;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Numbered Quick Revision Prompts */
+    .num-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-size: 8.0pt;
+      line-height: 1.26;
+    }
+
+    .num-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      margin-bottom: 3px;
+    }
+
+    .num-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #4F46E5;
+      color: #FFFFFF;
+      font-size: 6.8pt;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Comparison / Property Tables */
+    table.bento-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.6pt;
+      line-height: 1.22;
+      table-layout: fixed;
+      background: #FFFFFF;
+      border-radius: 5px;
       overflow: hidden;
     }
 
-    .formula-name {
-      font-size: 6.6pt;
+    table.bento-table th, table.bento-table td {
+      border: 1px solid #CBD5E1;
+      padding: 3.5px 5px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    table.bento-table th {
+      background: #E2E8F0;
       font-weight: 800;
-      color: {{ theme.pdf_text }};
-      margin-bottom: 1px;
+      color: #0F172A;
+    }
+
+    /* Formulas */
+    .formula-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 4.5px;
+    }
+
+    .formula-box {
+      border: 1px solid #DDD6FE;
+      background: #FFFFFF;
+      border-radius: 5px;
+      padding: 4.5px 7px;
+      overflow: hidden;
+    }
+
+    .formula-title {
+      font-size: 7.8pt;
+      font-weight: 800;
+      color: #4C1D95;
+      margin-bottom: 1.5px;
     }
 
     .formula-math {
       width: 100%;
       overflow: hidden;
-      font-size: 6.9pt;
+      font-size: 8.2pt;
     }
 
     .formula-math .katex-display {
@@ -260,105 +394,73 @@
     }
 
     .formula-math .katex {
-      font-size: 0.92em !important;
+      font-size: 0.94em !important;
       display: inline-block;
       transform-origin: left center;
     }
 
-    .formula-cond {
-      font-size: 6.0pt;
-      color: {{ theme.pdf_muted_text }};
-      overflow-wrap: anywhere;
-      line-height: 1.14;
-    }
-
-    table.mini-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 6.25pt;
+    .formula-note {
+      font-size: 6.4pt;
+      color: #64748B;
       line-height: 1.15;
-      table-layout: fixed;
     }
 
-    table.mini-table th, table.mini-table td {
-      border: 1px solid {{ theme.pdf_border }};
-      padding: 2px 3px;
-      text-align: left;
-      vertical-align: top;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
-    table.mini-table th {
-      background: {{ theme.pdf_accent_soft }};
-      font-weight: 800;
-    }
-
-    .mini-diagrams-grid {
+    /* Visual Diagrams Showcase */
+    .diag-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-      gap: 4px;
-      align-items: start;
+      grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+      gap: 5px;
     }
 
-    .mini-diag-item {
+    .diag-box {
+      background: #FFFFFF;
+      border: 1px solid #A7F3D0;
+      border-radius: 6px;
+      padding: 3.5px;
       text-align: center;
-      min-width: 0;
-      background: #F8FAFC;
-      border: 1px solid {{ theme.pdf_border }};
-      border-radius: 3.5px;
-      padding: 2.5px;
     }
 
-    .mini-diag-item img {
-      max-height: 82px;
+    .diag-box img {
+      max-height: 92px;
       max-width: 100%;
       object-fit: contain;
-      border-radius: 2px;
-      background: #FFFFFF;
       display: block;
       margin: 0 auto;
+      border-radius: 3px;
     }
 
-    .mini-diag-cap {
-      font-size: 5.9pt;
-      font-weight: 600;
-      color: {{ theme.pdf_text }};
-      line-height: 1.12;
+    .diag-cap {
+      font-size: 6.4pt;
+      font-weight: 700;
+      color: #064E3B;
+      line-height: 1.14;
       margin-top: 2px;
       overflow-wrap: anywhere;
     }
 
-    .trap-card {
-      background: #FFFBEB;
-      border-color: #FCD34D;
-      border-left-color: #D97706;
-    }
-
-    .trap-card .section-heading {
-      color: #B45309;
-    }
-
-    .sheet-footer {
+    /* Bottom Navy Poster Footer */
+    .poster-footer {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       flex-shrink: 0;
-      margin-top: auto;
-      border-top: 1px solid {{ theme.pdf_border }};
-      padding-top: 3px;
+      background: linear-gradient(95deg, #1B2A49 0%, #243963 60%, #1D2D4E 100%);
+      color: #E2E8F0;
+      padding: 6px 16px;
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      font-size: 6.3pt;
-      color: {{ theme.pdf_muted_text }};
+      font-size: 7.4pt;
+      font-weight: 700;
+      letter-spacing: 0.25px;
+    }
+
+    .card-pool {
+      display: none;
     }
   </style>
 </head>
 <body>
   {% set topics = doc.topic_revisions or [] %}
-  {% set split_idx = (topics|length + 1) // 2 %}
-  {% set left_topics = topics[:split_idx] %}
-  {% set right_topics = topics[split_idx:] %}
-
   {% set resolved_diags = namespace(items=[]) %}
   {% for md in (doc.mini_diagrams or []) %}
     {% set d_uri = resolve_diagram_uri(md) %}
@@ -366,209 +468,243 @@
       {% set _ = resolved_diags.items.append({'uri': d_uri, 'caption': md.caption}) %}
     {% endif %}
   {% endfor %}
-  {% set left_diags = resolved_diags.items[0::2] %}
-  {% set right_diags = resolved_diags.items[1::2] %}
 
-  <div id="sheetCanvas" class="sheet-canvas">
+  {% set palettes = ['pal-pink', 'pal-blue', 'pal-lavender', 'pal-mint', 'pal-peach'] %}
+
+  <div id="posterPage" class="poster-page">
     {% if branding.enabled and branding.watermark_text %}
     <div class="watermark">{{ branding.watermark_text }}</div>
     {% endif %}
 
-    <div id="sheetHeader" class="sheet-header">
-      <div style="min-width: 0;">
-        <div class="sheet-badge">
-          9:16 Two-Half Complete Revision Sheet · {{ doc.subject }} · Simple English
-          {% if topics %} · {{ topics|length }} Topics{% endif %}
-        </div>
-        <h1 class="sheet-title">{{ doc.title }}</h1>
+    <!-- Deep Navy Poster Header Banner -->
+    <header id="posterHeader" class="poster-header">
+      <div class="header-left">
+        {% if branding.enabled and logo_uri %}
+        <img src="{{ logo_uri }}" alt="Logo" style="max-height: 30px; max-width: 78px; object-fit: contain; background: rgba(255,255,255,0.92); padding: 2px 4px; border-radius: 5px;" />
+        {% else %}
+        <span class="header-pill">{{ doc.subject }} · A4 Poster</span>
+        {% endif %}
       </div>
-      {% if branding.enabled and logo_uri %}
-      <img src="{{ logo_uri }}" alt="Logo" style="max-height: 28px; max-width: 72px; object-fit: contain; flex-shrink: 0;" />
+
+      <div class="header-center">
+        <h1 class="poster-title">{{ doc.title }}</h1>
+        <p class="poster-subtitle">
+          (Complete Explanation + Key Points{% if topics %} · {{ topics|length }} Topics{% endif %} · Simple English)
+        </p>
+      </div>
+
+      <div class="header-right">
+        <div>
+          Revise Smart &rarr;<br />
+          Full Marks Ready &hearts;
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-Page 3-Column Bento Grid -->
+    <main id="posterBody" class="poster-body">
+      <div id="posterScaler" class="poster-scaler">
+        <div id="bentoColumns" class="bento-columns">
+          <div id="col0" class="bento-col"></div>
+          <div id="col1" class="bento-col"></div>
+          <div id="col2" class="bento-col"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Card Pool Distributed Automatically Across All 3 Balanced A4 Columns -->
+    <div id="cardPool" class="card-pool">
+      {% set card_no = namespace(val=1) %}
+
+      {% for tr in topics %}
+      {% set pal = palettes[loop.index0 % palettes|length] %}
+      <section class="bento-card {{ pal }}" data-priority="1">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. {{ tr.topic_name }}</span>
+        </div>
+        <div class="bento-card-body">
+          {% if tr.key_equation_or_flow %}
+          <div class="flow-boxes">
+            {% set parts = tr.key_equation_or_flow.replace('->', '→').split('→') %}
+            {% for step in parts %}
+              {% if not loop.first %}<span class="flow-arrow">&rarr;</span>{% endif %}
+              <span class="flow-node">{{ step.strip() }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <ul class="clean-bullets">
+            {% for pt in tr.summary_points %}
+            <li>{{ pt }}</li>
+            {% endfor %}
+          </ul>
+          {% if loop.first and doc.exam_traps_or_mnemonics %}
+          <div class="tip-callout">
+            &#128161; {{ doc.exam_traps_or_mnemonics[0] }}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endfor %}
+
+      {% if doc.quick_comparison_table %}
+      <section class="bento-card pal-mint" data-priority="2">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. {{ doc.quick_comparison_table.caption }}</span>
+        </div>
+        <div class="bento-card-body">
+          <table class="bento-table">
+            <thead>
+              <tr>
+                {% for h in doc.quick_comparison_table.headers %}
+                <th>{{ h }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in doc.quick_comparison_table.rows[:7] %}
+              <tr>
+                {% for cell in row %}
+                <td>{{ cell }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endif %}
+
+      {% if doc.extra_comparison_tables %}
+      {% for tbl in doc.extra_comparison_tables %}
+      <section class="bento-card pal-blue" data-priority="2">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. {{ tbl.caption }}</span>
+        </div>
+        <div class="bento-card-body">
+          <table class="bento-table">
+            <thead>
+              <tr>
+                {% for h in tbl.headers %}
+                <th>{{ h }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in tbl.rows[:6] %}
+              <tr>
+                {% for cell in row %}
+                <td>{{ cell }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endfor %}
+      {% endif %}
+
+      {% if doc.formula_cards %}
+      <section class="bento-card pal-lavender" data-priority="2">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Key Equations &amp; Formulas</span>
+        </div>
+        <div class="bento-card-body">
+          <div class="formula-grid">
+            {% for fc in doc.formula_cards %}
+            <div class="formula-box">
+              <div class="formula-title">{{ fc.name }}</div>
+              <div class="formula-math">{{ fc.latex | ensure_display_math }}</div>
+              <div class="formula-note">{{ fc.condition_or_unit }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endif %}
+
+      {% if doc.key_definitions %}
+      <section class="bento-card pal-peach" data-priority="3">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Important Terms &amp; Definitions</span>
+        </div>
+        <div class="bento-card-body">
+          <ul class="clean-bullets">
+            {% for d in doc.key_definitions %}
+            <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endif %}
+
+      {% if resolved_diags.items %}
+      <section class="bento-card pal-mint" data-priority="3">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Important Diagrams</span>
+        </div>
+        <div class="bento-card-body">
+          <div class="diag-grid">
+            {% for dg in resolved_diags.items %}
+            <div class="diag-box">
+              <img src="{{ dg.uri }}" alt="{{ dg.caption }}" />
+              <div class="diag-cap">{{ dg.caption }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endif %}
+
+      {% if doc.high_yield_points %}
+      <section class="bento-card pal-yellow" data-priority="4">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Key Takeaways</span>
+        </div>
+        <div class="bento-card-body">
+          <ul class="check-list">
+            {% for pt in doc.high_yield_points %}
+            <li>
+              <span class="check-badge">&#10003;</span>
+              <span>{{ pt }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
+      {% endif %}
+
+      {% if doc.exam_traps_or_mnemonics %}
+      <section class="bento-card pal-indigo" data-priority="4">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Quick Revision &amp; Exam Traps</span>
+        </div>
+        <div class="bento-card-body">
+          <ul class="num-list">
+            {% for tr in doc.exam_traps_or_mnemonics %}
+            <li>
+              <span class="num-pill">{{ loop.index }}</span>
+              <span>{{ tr }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
       {% endif %}
     </div>
 
-    <div id="sheetBody" class="sheet-body">
-      <div id="sheetScaler" class="sheet-scaler">
-        <div class="halves-grid">
-          <!-- ================= LEFT HALF ================= -->
-          <div class="half-col left-half">
-            <div class="half-banner">
-              <span>Half 1 · Core Topics &amp; Equations</span>
-              {% if left_topics %}<span>Topics 1–{{ left_topics|length }}</span>{% endif %}
-            </div>
-
-            {% for tr in left_topics %}
-            <div class="topic-card">
-              <div class="topic-card-title">
-                <span class="topic-num">{{ loop.index }}</span>
-                <span>{{ tr.topic_name }}</span>
-              </div>
-              {% if tr.key_equation_or_flow %}
-              <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
-              {% endif %}
-              <ul class="compact-list">
-                {% for pt in tr.summary_points %}
-                <li>{{ pt }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-            {% endfor %}
-
-            {% if left_diags %}
-            <div class="section-card">
-              <div class="section-heading">Visual Diagrams (Part 1)</div>
-              <div class="mini-diagrams-grid">
-                {% for dg in left_diags %}
-                <div class="mini-diag-item">
-                  <img src="{{ dg.uri }}" alt="{{ dg.caption }}" />
-                  <div class="mini-diag-cap">{{ dg.caption }}</div>
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-            {% endif %}
-
-            {% if doc.formula_cards %}
-            <div class="section-card">
-              <div class="section-heading">Key Equations &amp; Formulas</div>
-              <div class="formula-stack">
-                {% for fc in doc.formula_cards %}
-                <div class="formula-mini">
-                  <div class="formula-name">{{ fc.name }}</div>
-                  <div class="formula-math">{{ fc.latex | ensure_display_math }}</div>
-                  <div class="formula-cond">{{ fc.condition_or_unit }}</div>
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-            {% endif %}
-
-            <div class="section-card">
-              <div class="section-heading">Must-Know Definitions</div>
-              <ul class="compact-list">
-                {% for d in doc.key_definitions %}
-                <li><strong>{{ d.term }}:</strong> {{ d.concise_definition }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-          </div>
-
-          <!-- ================= RIGHT HALF ================= -->
-          <div class="half-col right-half">
-            <div class="half-banner">
-              <span>Half 2 · Processes, Tables &amp; Traps</span>
-              {% if right_topics %}<span>Topics {{ split_idx + 1 }}–{{ topics|length }}</span>{% endif %}
-            </div>
-
-            {% for tr in right_topics %}
-            <div class="topic-card">
-              <div class="topic-card-title">
-                <span class="topic-num">{{ split_idx + loop.index }}</span>
-                <span>{{ tr.topic_name }}</span>
-              </div>
-              {% if tr.key_equation_or_flow %}
-              <div class="topic-flow">{{ tr.key_equation_or_flow }}</div>
-              {% endif %}
-              <ul class="compact-list">
-                {% for pt in tr.summary_points %}
-                <li>{{ pt }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-            {% endfor %}
-
-            {% if right_diags %}
-            <div class="section-card">
-              <div class="section-heading">Visual Diagrams (Part 2)</div>
-              <div class="mini-diagrams-grid">
-                {% for dg in right_diags %}
-                <div class="mini-diag-item">
-                  <img src="{{ dg.uri }}" alt="{{ dg.caption }}" />
-                  <div class="mini-diag-cap">{{ dg.caption }}</div>
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-            {% endif %}
-
-            {% if doc.quick_comparison_table %}
-            <div class="section-card">
-              <div class="section-heading">{{ doc.quick_comparison_table.caption }}</div>
-              <table class="mini-table">
-                <thead>
-                  <tr>
-                    {% for h in doc.quick_comparison_table.headers %}
-                    <th>{{ h }}</th>
-                    {% endfor %}
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in doc.quick_comparison_table.rows[:6] %}
-                  <tr>
-                    {% for cell in row %}
-                    <td>{{ cell }}</td>
-                    {% endfor %}
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% endif %}
-
-            {% if doc.extra_comparison_tables %}
-            {% for tbl in doc.extra_comparison_tables %}
-            <div class="section-card">
-              <div class="section-heading">{{ tbl.caption }}</div>
-              <table class="mini-table">
-                <thead>
-                  <tr>
-                    {% for h in tbl.headers %}
-                    <th>{{ h }}</th>
-                    {% endfor %}
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in tbl.rows[:5] %}
-                  <tr>
-                    {% for cell in row %}
-                    <td>{{ cell }}</td>
-                    {% endfor %}
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% endfor %}
-            {% endif %}
-
-            <div class="section-card">
-              <div class="section-heading">High-Yield Exam Takeaways</div>
-              <ul class="compact-list">
-                {% for pt in doc.high_yield_points %}
-                <li>{{ pt }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-
-            {% if doc.exam_traps_or_mnemonics %}
-            <div class="section-card trap-card">
-              <div class="section-heading">Exam Traps &amp; Memory Hooks</div>
-              <ul class="compact-list">
-                {% for tr in doc.exam_traps_or_mnemonics %}
-                <li>{{ tr }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="sheetFooter" class="sheet-footer">
-      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio Complete Two-Half Revision Sheet{% endif %}</span>
-      <span>Simple English · Print &amp; Mobile 9:16 Ready</span>
-    </div>
+    <!-- Bottom Deep Navy Poster Footer -->
+    <footer id="posterFooter" class="poster-footer">
+      <span>{% if branding.enabled and branding.institute_name %}{{ branding.institute_name }}{% else %}Topio A4 Complete Revision Poster{% endif %}</span>
+      <span>Understand Every Topic &nbsp;&#10038;&nbsp; Revise Everything at a Glance &nbsp;&#10038;&nbsp; Score Full Marks &hearts;</span>
+    </footer>
   </div>
 
   {% if katex_js_uri and katex_autorender_uri %}
@@ -577,6 +713,7 @@
   {% endif %}
   <script>
     window.__katexReady = false;
+
     function fitFormulaBoxes() {
       var boxes = document.querySelectorAll(".formula-math");
       boxes.forEach(function (box) {
@@ -593,24 +730,77 @@
       });
     }
 
-    function fitSheetVertically() {
-      var canvas = document.getElementById("sheetCanvas");
-      var header = document.getElementById("sheetHeader");
-      var footer = document.getElementById("sheetFooter");
-      var body = document.getElementById("sheetBody");
-      var scaler = document.getElementById("sheetScaler");
-      if (!canvas || !header || !footer || !body || !scaler) return;
+    function distributeBentoCards() {
+      var pool = document.getElementById("cardPool");
+      var grid = document.getElementById("bentoColumns");
+      var cols = [
+        document.getElementById("col0"),
+        document.getElementById("col1"),
+        document.getElementById("col2")
+      ];
+      if (!pool || !grid || !cols[0] || !cols[1] || !cols[2]) return;
 
-      var cs = window.getComputedStyle(canvas);
-      var padY = parseFloat(cs.paddingTop || "0") + parseFloat(cs.paddingBottom || "0");
-      var headerH = header.getBoundingClientRect().height + parseFloat(window.getComputedStyle(header).marginBottom || "0");
-      var footerH = footer.getBoundingClientRect().height + 6;
-      var availableH = canvas.clientHeight - padY - headerH - footerH;
+      // Keep columns at natural intrinsic heights while balancing
+      grid.style.alignItems = "start";
+      var colHeights = [0, 0, 0];
+      var cards = Array.prototype.slice.call(pool.children);
 
+      cards.forEach(function (card, idx) {
+        var targetIdx = 0;
+        if (idx < 3) {
+          targetIdx = idx;
+        } else {
+          var minH = colHeights[0];
+          for (var i = 1; i < colHeights.length; i++) {
+            if (colHeights[i] < minH) {
+              minH = colHeights[i];
+              targetIdx = i;
+            }
+          }
+        }
+        cols[targetIdx].appendChild(card);
+        fitFormulaBoxes();
+        colHeights[targetIdx] = cols[targetIdx].scrollHeight;
+      });
+    }
+
+    function fitPosterVertically() {
+      var page = document.getElementById("posterPage");
+      var header = document.getElementById("posterHeader");
+      var footer = document.getElementById("posterFooter");
+      var body = document.getElementById("posterBody");
+      var scaler = document.getElementById("posterScaler");
+      var grid = document.getElementById("bentoColumns");
+      var cols = [
+        document.getElementById("col0"),
+        document.getElementById("col1"),
+        document.getElementById("col2")
+      ];
+      if (!page || !header || !footer || !body || !scaler || !grid) return;
+
+      var bcs = window.getComputedStyle(body);
+      var padY = parseFloat(bcs.paddingTop || "0") + parseFloat(bcs.paddingBottom || "0");
+      var availableH = page.clientHeight - header.getBoundingClientRect().height - footer.getBoundingClientRect().height - padY;
       var neededH = scaler.scrollHeight;
+
       if (availableH > 0 && neededH > availableH) {
-        var zoomRatio = Math.max(0.48, (availableH - 4) / neededH);
+        // Compress slightly via zoom if packed chapter exceeds 1 A4 sheet
+        var zoomRatio = Math.max(0.58, (availableH - 2) / neededH);
         scaler.style.zoom = zoomRatio.toFixed(3);
+      } else if (availableH > 0 && neededH > 0 && neededH < availableH * 0.98) {
+        // Scale gently + stretch column cards so the entire Vertical A4 sheet fills 100% edge-to-edge
+        var upZoom = Math.min(1.32, (availableH - 4) / neededH);
+        scaler.style.zoom = upZoom.toFixed(3);
+        scaler.style.height = (availableH / upZoom).toFixed(1) + "px";
+        grid.style.height = "100%";
+        grid.style.alignItems = "stretch";
+        cols.forEach(function (c) {
+          if (!c) return;
+          c.style.height = "100%";
+          Array.prototype.forEach.call(c.children, function (card) {
+            card.style.flex = "1 1 auto";
+          });
+        });
       }
     }
 
@@ -625,8 +815,9 @@
           strict: false
         });
       }
+      distributeBentoCards();
       fitFormulaBoxes();
-      fitSheetVertically();
+      fitPosterVertically();
       window.__katexReady = true;
     });
   </script>

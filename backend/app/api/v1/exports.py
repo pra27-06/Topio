@@ -77,16 +77,19 @@ def download_pptx(job_id: str):
 @router.get("/{job_id}/png")
 def download_png(job_id: str):
     _validate_job_id(job_id)
-    local_file = get_export_dir(job_id) / "cheat_sheet_9_16.png"
-    if local_file.exists():
-        return FileResponse(
-            path=local_file,
-            media_type="image/png",
-            filename=f"topio_{job_id}_9_16.png",
-        )
-    redirect = _try_signed_redirect(job_id, "cheat_sheet_9_16.png")
-    if redirect:
-        return redirect
+    export_dir = get_export_dir(job_id)
+    for fname in ("cheat_sheet_a4.png", "cheat_sheet_9_16.png"):
+        local_file = export_dir / fname
+        if local_file.exists():
+            return FileResponse(
+                path=local_file,
+                media_type="image/png",
+                filename=f"topio_{job_id}_A4.png",
+            )
+    for fname in ("cheat_sheet_a4.png", "cheat_sheet_9_16.png"):
+        redirect = _try_signed_redirect(job_id, fname)
+        if redirect:
+            return redirect
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PNG export not found.")
 
 

@@ -170,6 +170,6 @@ def validate_cheat_sheet(doc: CheatSheetDocument) -> list[str]:
     errors: list[str] = []
     if doc.language != "Simple English":
         errors.append("CheatSheetDocument.language must be 'Simple English'")
-    if doc.aspect_ratio != "9:16":
-        errors.append("CheatSheetDocument.aspect_ratio must be '9:16'")
+    if doc.aspect_ratio not in ("A4", "9:16"):
+        errors.append("CheatSheetDocument.aspect_ratio must be 'A4' or '9:16'")
     return errors

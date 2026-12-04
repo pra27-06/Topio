@@ -22,10 +22,10 @@ class CheatTopicRevision(StrictBaseModel):
 
 
 class CheatSheetDocument(StrictBaseModel):
-    """9:16 Vertical Mobile-Friendly Deep Revision Cheat Sheet — Always Simple English, PDF & PNG."""
+    """Vertical A4 Deep Revision Poster — Always Simple English, A4 PDF & High-DPI PNG."""
 
     doc_type: Literal["cheat_sheet"] = "cheat_sheet"
-    aspect_ratio: Literal["9:16"] = "9:16"
+    aspect_ratio: Literal["A4", "9:16"] = "A4"
     language: Literal["Simple English"] = "Simple English"
     export_formats: list[Literal["pdf", "png"]] = Field(default_factory=lambda: ["pdf", "png"])
     title: str = Field(..., min_length=3, max_length=120)
