@@ -48,8 +48,8 @@ function playPencilFinishSound(ctx: AudioContext | null) {
 
   const noiseGain = ctx.createGain();
   noiseGain.gain.setValueAtTime(0.001, now);
-  noiseGain.gain.linearRampToValueAtTime(0.07, now + 0.04);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+  noiseGain.gain.linearRampToValueAtTime(0.09, now + 0.04);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
 
   whiteNoise.connect(filter);
   filter.connect(noiseGain);
@@ -60,15 +60,15 @@ function playPencilFinishSound(ctx: AudioContext | null) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = "sine";
-  osc.frequency.setValueAtTime(1174.66, now + 0.12); // D6
+  osc.frequency.setValueAtTime(1174.66, now + 0.1); // D6
   osc.frequency.exponentialRampToValueAtTime(1318.51, now + 0.28); // E6
-  gain.gain.setValueAtTime(0.0001, now + 0.12);
-  gain.gain.linearRampToValueAtTime(0.08, now + 0.14);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+  gain.gain.setValueAtTime(0.0001, now + 0.1);
+  gain.gain.linearRampToValueAtTime(0.14, now + 0.13);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
   osc.connect(gain);
   gain.connect(ctx.destination);
-  osc.start(now + 0.12);
-  osc.stop(now + 0.48);
+  osc.start(now + 0.1);
+  osc.stop(now + 0.5);
 }
 
 function playMagicalCompletionSound(ctx: AudioContext | null) {
@@ -89,11 +89,11 @@ function playMagicalCompletionSound(ctx: AudioContext | null) {
     over.frequency.setValueAtTime(freq * 2, start);
 
     const overGain = ctx.createGain();
-    overGain.gain.setValueAtTime(0.22, start);
+    overGain.gain.setValueAtTime(0.28, start);
 
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.72);
+    gain.gain.linearRampToValueAtTime(0.17, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.78);
 
     osc.connect(gain);
     over.connect(overGain);
@@ -130,6 +130,8 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const pencilSoundPlayedRef = useRef(false);
   const magicSoundPlayedRef = useRef(false);
+  const missedPencilRef = useRef(false);
+  const missedMagicRef = useRef(false);
   const soundEnabledRef = useRef(true);
   const completedRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
@@ -137,28 +139,53 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
   soundEnabledRef.current = soundEnabled;
   onCompleteRef.current = onComplete;
 
+  const flushPendingSounds = useCallback((ctx: AudioContext | null) => {
+    if (!ctx || ctx.state !== "running" || !soundEnabledRef.current) return;
+    if (missedMagicRef.current && !magicSoundPlayedRef.current) {
+      missedMagicRef.current = false;
+      magicSoundPlayedRef.current = true;
+      missedPencilRef.current = false;
+      pencilSoundPlayedRef.current = true;
+      playMagicalCompletionSound(ctx);
+      return;
+    }
+    if (missedPencilRef.current && !pencilSoundPlayedRef.current) {
+      missedPencilRef.current = false;
+      pencilSoundPlayedRef.current = true;
+      playPencilFinishSound(ctx);
+    }
+  }, []);
+
   const unlockAudio = useCallback(() => {
     if (!audioCtxRef.current) {
       audioCtxRef.current = createAudioEngine();
     }
     const ctx = audioCtxRef.current;
-    if (ctx && ctx.state === "suspended") {
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
       ctx
         .resume()
-        .then(() => setAudioUnlocked(ctx.state === "running"))
+        .then(() => {
+          const running = ctx.state === "running";
+          setAudioUnlocked(running);
+          if (running) flushPendingSounds(ctx);
+        })
         .catch(() => {});
-    } else if (ctx && ctx.state === "running") {
+    } else if (ctx.state === "running") {
       setAudioUnlocked(true);
+      flushPendingSounds(ctx);
     }
-  }, []);
+  }, [flushPendingSounds]);
 
   useEffect(() => {
     unlockAudio();
     const handleUnlock = () => unlockAudio();
     window.addEventListener("pointerdown", handleUnlock, { passive: true });
+    window.addEventListener("touchstart", handleUnlock, { passive: true });
     window.addEventListener("keydown", handleUnlock, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", handleUnlock);
+      window.removeEventListener("touchstart", handleUnlock);
       window.removeEventListener("keydown", handleUnlock);
     };
   }, [unlockAudio]);
@@ -202,18 +229,26 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
         setElapsedMs(ms);
 
         // Sound 1: Last portion of the thin pencil glide (~2120ms)
-        if (ms >= 2120 && !pencilSoundPlayedRef.current) {
-          pencilSoundPlayedRef.current = true;
+        if (ms >= 2120 && !pencilSoundPlayedRef.current && !missedPencilRef.current) {
           if (soundEnabledRef.current) {
-            playPencilFinishSound(audioCtxRef.current);
+            if (audioCtxRef.current?.state === "running") {
+              pencilSoundPlayedRef.current = true;
+              playPencilFinishSound(audioCtxRef.current);
+            } else {
+              missedPencilRef.current = true;
+            }
           }
         }
 
         // Sound 2: Magical chord right as "Topio" + little boy complete (~2450ms)
-        if (ms >= 2450 && !magicSoundPlayedRef.current) {
-          magicSoundPlayedRef.current = true;
+        if (ms >= 2450 && !magicSoundPlayedRef.current && !missedMagicRef.current) {
           if (soundEnabledRef.current) {
-            playMagicalCompletionSound(audioCtxRef.current);
+            if (audioCtxRef.current?.state === "running") {
+              magicSoundPlayedRef.current = true;
+              playMagicalCompletionSound(audioCtxRef.current);
+            } else {
+              missedMagicRef.current = true;
+            }
           }
         }
 
@@ -295,10 +330,30 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            unlockAudio();
-            setSoundEnabled((prev) => !prev);
+            if (!audioCtxRef.current) {
+              audioCtxRef.current = createAudioEngine();
+            }
+            const ctx = audioCtxRef.current;
+            if (ctx && ctx.state === "suspended") {
+              void ctx.resume().then(() => {
+                setAudioUnlocked(ctx.state === "running");
+                if (soundEnabled && !magicSoundPlayedRef.current) {
+                  magicSoundPlayedRef.current = true;
+                  playMagicalCompletionSound(ctx);
+                }
+              });
+            }
+            if (!audioUnlocked && soundEnabled) {
+              setSoundEnabled(true);
+              if (ctx && ctx.state === "running" && !magicSoundPlayedRef.current) {
+                magicSoundPlayedRef.current = true;
+                playMagicalCompletionSound(ctx);
+              }
+            } else {
+              setSoundEnabled((prev) => !prev);
+            }
           }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-violet-200/80 bg-white/85 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs backdrop-blur-md transition hover:bg-white"
+          className="inline-flex items-center gap-1.5 rounded-full border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs backdrop-blur-md transition hover:bg-white"
         >
           {soundEnabled ? (
             <Volume2 className="h-3.5 w-3.5 text-violet-600" />
@@ -594,6 +649,20 @@ export function TopioIntroSplash({ onComplete }: TopioIntroSplashProps) {
         >
           Your Study Studio · Opening Account Portal...
         </p>
+
+        {soundEnabled && !audioUnlocked && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              unlockAudio();
+            }}
+            className="mt-3 inline-flex animate-pulse items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3.5 py-1 text-[11px] font-bold text-violet-700 shadow-xs transition hover:bg-violet-50"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            <span>Tap anywhere to hear magical chime</span>
+          </button>
+        )}
       </div>
     </div>
   );
