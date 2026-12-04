@@ -178,9 +178,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Right Main Area */}
-      <div className="flex flex-1 flex-col p-3 sm:p-5">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
         {/* Clean Minimal Top Bar (Search + Role Mode Pill — No Duplicate Credits) */}
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/80 px-3.5 py-2 shadow-xs backdrop-blur-md">
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-xs backdrop-blur-md">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-slate-400" />
             <input

@@ -76,3 +76,40 @@
 .animate-enter-up {
   animation: enterFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes girlBounceWave {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translateY(-5px) rotate(-1.5deg) scale(1.015);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.2deg) scale(1.02);
+  }
+  75% {
+    transform: translateY(-6px) rotate(-0.8deg) scale(1.01);
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2) rotate(16deg);
+  }
+}
+
+.animate-girl-lively {
+  transform-origin: bottom center;
+  animation: girlBounceWave 4.2s ease-in-out infinite;
+}
+
+.animate-sparkle-twinkle {
+  animation: sparkleTwinkle 2.6s ease-in-out infinite;
+}

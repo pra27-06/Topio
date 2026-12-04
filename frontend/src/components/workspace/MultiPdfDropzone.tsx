@@ -204,84 +204,84 @@ export function MultiPdfDropzone({
       </div>
 
       {/* Bento Source Tiles matching Topio Studio */}
-      <div className={`grid gap-2.5 ${canUseNcert ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
+      <div className={`grid gap-2 ${canUseNcert ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {canUseNcert && (
           <button
             type="button"
             onClick={() => setSourceTab("ncert")}
-            className={`group flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
+            className={`group flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
               sourceTab === "ncert"
                 ? "border-violet-500 bg-violet-50/75 ring-2 ring-violet-200/80 shadow-xs"
-                : "border-slate-200/90 bg-white/90 hover:border-violet-300 hover:bg-violet-50/35"
+                : "border-slate-200/90 bg-white hover:border-violet-300 hover:bg-violet-50/35"
             }`}
           >
             <span
-              className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              className={`mb-1 flex h-7 w-7 items-center justify-center rounded-lg transition ${
                 sourceTab === "ncert"
                   ? "bg-gradient-to-br from-violet-600 to-pink-500 text-white"
                   : "bg-violet-100 text-violet-700"
               }`}
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-3.5 w-3.5" />
             </span>
-            <span className="text-xs font-extrabold text-slate-900">NCERT Textbook</span>
-            <span className="mt-0.5 text-[10px] font-medium text-slate-500">Classes 6–12</span>
+            <span className="text-[11px] font-extrabold text-slate-900">NCERT Textbook</span>
+            <span className="text-[10px] font-medium text-slate-500">Classes 6–12</span>
           </button>
         )}
 
         <button
           type="button"
           onClick={() => setSourceTab("pdf")}
-          className={`group relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
+          className={`group relative flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
             sourceTab === "pdf"
               ? "border-violet-500 bg-violet-50/75 ring-2 ring-violet-200/80 shadow-xs"
-              : "border-slate-200/90 bg-white/90 hover:border-violet-300 hover:bg-violet-50/35"
+              : "border-slate-200/90 bg-white hover:border-violet-300 hover:bg-violet-50/35"
           }`}
         >
           {hasPdfs && (
-            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500" />
           )}
           <span
-            className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+            className={`mb-1 flex h-7 w-7 items-center justify-center rounded-lg transition ${
               sourceTab === "pdf"
                 ? "bg-gradient-to-br from-violet-600 to-sky-500 text-white"
                 : "bg-sky-100 text-sky-700"
             }`}
           >
-            <UploadCloud className="h-4 w-4" />
+            <UploadCloud className="h-3.5 w-3.5" />
           </span>
-          <span className="text-xs font-extrabold text-slate-900">Upload PDFs</span>
-          <span className="mt-0.5 text-[10px] font-medium text-slate-500">Up to 10 files</span>
+          <span className="text-[11px] font-extrabold text-slate-900">Upload PDFs</span>
+          <span className="text-[10px] font-medium text-slate-500">Up to 10 files</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSourceTab("syllabus")}
-          className={`group relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition ${
+          className={`group relative flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
             sourceTab === "syllabus"
               ? "border-sky-500 bg-sky-50/75 ring-2 ring-sky-200/80 shadow-xs"
-              : "border-slate-200/90 bg-white/90 hover:border-sky-300 hover:bg-sky-50/35"
+              : "border-slate-200/90 bg-white hover:border-sky-300 hover:bg-sky-50/35"
           }`}
         >
           {hasSyllabus && (
-            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500" />
           )}
           <span
-            className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition ${
+            className={`mb-1 flex h-7 w-7 items-center justify-center rounded-lg transition ${
               sourceTab === "syllabus"
                 ? "bg-gradient-to-br from-sky-600 to-indigo-500 text-white"
                 : "bg-indigo-100 text-indigo-700"
             }`}
           >
-            <ClipboardList className="h-4 w-4" />
+            <ClipboardList className="h-3.5 w-3.5" />
           </span>
-          <span className="text-xs font-extrabold text-slate-900">Paste Syllabus</span>
-          <span className="mt-0.5 text-[10px] font-medium text-slate-500">Write topics here</span>
+          <span className="text-[11px] font-extrabold text-slate-900">Paste Syllabus</span>
+          <span className="text-[10px] font-medium text-slate-500">Write topics here</span>
         </button>
       </div>
 
       {sourceTab === "ncert" && canUseNcert ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white/85 p-3.5">
+        <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/55 p-2.5">
           {/* Class Selector */}
           <div>
             <label className="mb-1 block text-[11px] font-bold text-slate-700">
@@ -387,7 +387,7 @@ export function MultiPdfDropzone({
                     </div>
                   </div>
 
-                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white/90 p-1.5">
+                  <div className="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-1.5">
                     {activeBook.chapters
                       .filter((ch) => {
                         const q = searchQuery.trim().toLowerCase();
