@@ -211,7 +211,15 @@ def _render_html_sync(
 
     png_path: Path | None = None
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+        browser = pw.chromium.launch(
+            headless=True,
+            args=[
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+            ],
+        )
         try:
             context = browser.new_context(
                 viewport={"width": 794, "height": 1123}
