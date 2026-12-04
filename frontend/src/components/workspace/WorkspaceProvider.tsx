@@ -150,8 +150,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (meta.account_role === "teacher" || meta.role === "institute_admin") {
         setAccountRoleState("teacher");
         setStudioTrackState("teacher");
+        setModeState("school_cbse");
       } else if (meta.account_role === "student" || meta.role === "student") {
         setAccountRoleState("student");
+        setStudioTrackState((prev) => (prev === "teacher" ? "school_student" : prev));
       }
     });
 
@@ -163,8 +165,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (meta.account_role === "teacher" || meta.role === "institute_admin") {
         setAccountRoleState("teacher");
         setStudioTrackState("teacher");
+        setModeState("school_cbse");
       } else {
         setAccountRoleState("student");
+        setStudioTrackState((prev) => (prev === "teacher" ? "school_student" : prev));
       }
       void refreshQuota();
     });
@@ -176,6 +180,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const setAccountRole = useCallback((role: AccountRole) => {
     setAccountRoleState(role);
+    if (role === "teacher") {
+      setStudioTrackState("teacher");
+      setModeState("school_cbse");
+    } else {
+      setStudioTrackState((prev) => (prev === "teacher" ? "school_student" : prev));
+    }
     if (typeof window !== "undefined") {
       try {
         const raw = window.localStorage.getItem(LOCAL_SESSION_KEY);
@@ -350,14 +360,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const setStudioTrack = useCallback(
     (track: StudioTrack) => {
-      setStudioTrackState(track);
-      if (track === "college_student") {
+      const scopedTrack: StudioTrack =
+        accountRole === "teacher"
+          ? "teacher"
+          : track === "teacher"
+            ? "school_student"
+            : track;
+      setStudioTrackState(scopedTrack);
+      if (scopedTrack === "college_student") {
         setMode("college_ug");
       } else {
         setMode("school_cbse");
       }
     },
-    [setMode],
+    [accountRole, setMode],
   );
 
   const setQuotaRemaining = useCallback(

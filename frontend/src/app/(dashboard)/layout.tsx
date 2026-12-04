@@ -144,46 +144,47 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col p-3 sm:p-5">
         {/* Top Floating Glass Navbar */}
         <header className="glass-nav mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-          {/* Segmented 3-Track Audience Switch Pill */}
+          {/* Role-scoped Track Selector: Student -> School/College (2); Teacher -> Teacher (1) */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex flex-wrap rounded-xl bg-slate-100/90 p-1">
-              <button
-                type="button"
-                onClick={() => setStudioTrack("school_student")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                  studioTrack === "school_student"
-                    ? "bg-violet-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <School className="h-3.5 w-3.5" />
-                School (6–12)
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioTrack("teacher")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                  studioTrack === "teacher"
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                Teacher (School / Coaching)
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioTrack("college_student")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                  studioTrack === "college_student"
-                    ? "bg-sky-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <GraduationCap className="h-3.5 w-3.5" />
-                College
-              </button>
-            </div>
+            {accountRole === "teacher" ? (
+              <div className="inline-flex flex-wrap rounded-xl bg-slate-100/90 p-1">
+                <button
+                  type="button"
+                  onClick={() => setStudioTrack("teacher")}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition"
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  Teacher (School / Coaching)
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex flex-wrap rounded-xl bg-slate-100/90 p-1">
+                <button
+                  type="button"
+                  onClick={() => setStudioTrack("school_student")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    studioTrack === "school_student"
+                      ? "bg-violet-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <School className="h-3.5 w-3.5" />
+                  School (6–12)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioTrack("college_student")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    studioTrack === "college_student"
+                      ? "bg-sky-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  College
+                </button>
+              </div>
+            )}
 
             {/* Segmented Language Toggle Pill */}
             {isCheatSheet ? (
