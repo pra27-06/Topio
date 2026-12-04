@@ -6,43 +6,99 @@ interface StudyCanvasEngineProps {
   onProgress?: (progress: number) => void;
 }
 
-interface FloatingGlyph {
-  x: number;
-  y: number;
-  z: number;
-  text: string;
-  color: string;
-  speed: number;
-  size: number;
+interface FloatingNote {
+  xFrac: number;
+  yFrac: number;
+  w: number;
+  h: number;
+  tilt: number;
+  depth: number;
+  tint: string;
+  accent: string;
+  formula: string;
+  kind: "card" | "chart" | "molecule";
 }
 
-const STUDY_GLYPHS = [
-  "E = mc²",
-  "CO₂ → O₂",
-  "∫ f(x)dx",
-  "H₂SO₄",
-  "a² + b² = c²",
-  "F = ma",
-  "sin²θ + cos²θ = 1",
-  "pH = 7",
-  "PV = nRT",
-  "ATP",
-  "π ≈ 3.14",
-  "ΔG = ΔH - TΔS",
-  "NaOH + HCl",
-  "V = IR",
-];
-
-const PALETTE = [
-  "rgba(124, 58, 237, 0.34)",
-  "rgba(14, 165, 233, 0.34)",
-  "rgba(236, 72, 153, 0.30)",
-  "rgba(79, 70, 229, 0.32)",
+const FLOATING_NOTES: FloatingNote[] = [
+  {
+    xFrac: 0.12,
+    yFrac: 0.24,
+    w: 112,
+    h: 138,
+    tilt: -0.14,
+    depth: 0.9,
+    tint: "rgba(255, 255, 255, 0.78)",
+    accent: "#7C3AED",
+    formula: "E = mc²",
+    kind: "card",
+  },
+  {
+    xFrac: 0.88,
+    yFrac: 0.2,
+    w: 122,
+    h: 92,
+    tilt: 0.12,
+    depth: 1.15,
+    tint: "rgba(240, 249, 255, 0.82)",
+    accent: "#0284C7",
+    formula: "CO₂ → O₂",
+    kind: "chart",
+  },
+  {
+    xFrac: 0.08,
+    yFrac: 0.72,
+    w: 108,
+    h: 108,
+    tilt: 0.16,
+    depth: 0.75,
+    tint: "rgba(253, 242, 248, 0.80)",
+    accent: "#DB2777",
+    formula: "H₂SO₄",
+    kind: "molecule",
+  },
+  {
+    xFrac: 0.91,
+    yFrac: 0.68,
+    w: 118,
+    h: 142,
+    tilt: -0.11,
+    depth: 1.0,
+    tint: "rgba(245, 243, 255, 0.80)",
+    accent: "#4F46E5",
+    formula: "∫ f(x)dx",
+    kind: "card",
+  },
+  {
+    xFrac: 0.52,
+    yFrac: 0.14,
+    w: 98,
+    h: 76,
+    tilt: -0.06,
+    depth: 0.6,
+    tint: "rgba(236, 253, 245, 0.78)",
+    accent: "#059669",
+    formula: "pH = 7",
+    kind: "chart",
+  },
+  {
+    xFrac: 0.48,
+    yFrac: 0.86,
+    w: 110,
+    h: 84,
+    tilt: 0.09,
+    depth: 0.85,
+    tint: "rgba(255, 251, 235, 0.82)",
+    accent: "#D97706",
+    formula: "F = ma",
+    kind: "molecule",
+  },
 ];
 
 /**
- * Full-viewport fixed scroll-scrubbed 3D study conduit & STEM constellation engine.
- * Driven smoothly by scroll progress (`0.0 -> 1.0`), syncing `--topio-p` CSS custom prop.
+ * Original EdTech-native scroll-driven background canvas:
+ * - Soft pastel notebook graph paper grid drifting gently with scroll
+ * - Unfolding 3D fanned textbook pages / ruled flashcards
+ * - Flowing ink-highlighter ribbon + DNA / trigonometric waves & floating STEM sketches
  */
 export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -57,16 +113,6 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
-    const glyphs: FloatingGlyph[] = Array.from({ length: 24 }, (_, idx) => ({
-      x: (Math.sin(idx * 17.3) * 0.5 + 0.5) * 2 - 1,
-      y: (Math.cos(idx * 11.7) * 0.5 + 0.5) * 2 - 1,
-      z: (idx / 24) * 1.4 + 0.15,
-      text: STUDY_GLYPHS[idx % STUDY_GLYPHS.length],
-      color: PALETTE[idx % PALETTE.length],
-      speed: 0.18 + (idx % 5) * 0.05,
-      size: 12 + (idx % 4) * 2,
-    }));
 
     function updateSize() {
       if (!canvas || !ctx) return;
@@ -83,8 +129,7 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     function handleScroll() {
       const docEl = document.documentElement;
       const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
-      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      targetProgressRef.current = ratio;
+      targetProgressRef.current = Math.min(1, Math.max(0, window.scrollY / maxScroll));
     }
 
     function handleMouseMove(e: MouseEvent) {
@@ -101,21 +146,153 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     let rafId = 0;
     const startTime = performance.now();
 
-    function drawHexagon(cx: number, cy: number, radius: number, rotation: number, stroke: string, lineWidth: number) {
+    function drawRoundedRect(
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      r: number,
+    ) {
       if (!ctx) return;
-      ctx.save();
       ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const angle = rotation + (i * Math.PI) / 3;
-        const px = cx + Math.cos(angle) * radius;
-        const py = cy + Math.sin(angle) * radius;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
       ctx.closePath();
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth;
+    }
+
+    function drawFannedTextbookPages(cx: number, cy: number, p: number, t: number) {
+      if (!ctx) return;
+      const pageCount = 7;
+      const fanSpread = 0.42 + Math.sin(p * Math.PI) * 0.65;
+      const pageW = Math.min(220, window.innerWidth * 0.18);
+      const pageH = pageW * 1.28;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.sin(p * Math.PI * 2) * 0.08 + mouseRef.current.x * 0.04);
+
+      for (let i = 0; i < pageCount; i++) {
+        const norm = i / (pageCount - 1) - 0.5;
+        const angle = norm * fanSpread + Math.sin(t * 0.7 + i * 0.45) * 0.03;
+        const lift = Math.abs(norm) * 16;
+
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.translate(0, -lift);
+
+        drawRoundedRect(-pageW / 2, -pageH / 2, pageW, pageH, 14);
+        ctx.fillStyle =
+          i % 2 === 0 ? "rgba(255, 255, 255, 0.52)" : "rgba(245, 243, 255, 0.46)";
+        ctx.fill();
+        ctx.strokeStyle =
+          i === Math.floor(pageCount / 2)
+            ? "rgba(124, 58, 237, 0.25)"
+            : "rgba(148, 163, 184, 0.22)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Subtle notebook ruled lines on visible outer pages
+        if (i === 0 || i === pageCount - 1 || i === Math.floor(pageCount / 2)) {
+          ctx.strokeStyle = "rgba(124, 58, 237, 0.12)";
+          ctx.lineWidth = 1;
+          for (let lineY = -pageH / 2 + 28; lineY < pageH / 2 - 22; lineY += 18) {
+            ctx.beginPath();
+            ctx.moveTo(-pageW / 2 + 18, lineY);
+            ctx.lineTo(pageW / 2 - 18, lineY);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawFloatingNoteCard(note: FloatingNote, w: number, h: number, p: number, t: number) {
+      if (!ctx) return;
+      const scrollShiftY = (p - 0.5) * h * 0.45 * note.depth;
+      const bobY = Math.sin(t * 0.9 + note.xFrac * 10) * 10;
+      const cx =
+        note.xFrac * w +
+        Math.sin(p * Math.PI * 1.4 + note.yFrac * 6) * 26 * note.depth +
+        mouseRef.current.x * 16 * note.depth;
+      const cy = note.yFrac * h - scrollShiftY + bobY + mouseRef.current.y * 12 * note.depth;
+
+      if (cy < -180 || cy > h + 180) return;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(note.tilt + Math.sin(p * Math.PI + note.xFrac * 5) * 0.08);
+
+      // Soft ambient card shadow
+      drawRoundedRect(-note.w / 2 + 4, -note.h / 2 + 6, note.w, note.h, 14);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.04)";
+      ctx.fill();
+
+      // Main glass flashcard
+      drawRoundedRect(-note.w / 2, -note.h / 2, note.w, note.h, 14);
+      ctx.fillStyle = note.tint;
+      ctx.fill();
+      ctx.strokeStyle = `${note.accent}33`;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
+
+      // Top highlighter tape accent
+      drawRoundedRect(-note.w / 2 + 12, -note.h / 2 + 10, 32, 6, 3);
+      ctx.fillStyle = `${note.accent}66`;
+      ctx.fill();
+
+      // Internal sketch by card type
+      if (note.kind === "card") {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 1;
+        for (let r = -note.h / 2 + 46; r < note.h / 2 - 14; r += 14) {
+          ctx.beginPath();
+          ctx.moveTo(-note.w / 2 + 12, r);
+          ctx.lineTo(note.w / 2 - 14, r);
+          ctx.stroke();
+        }
+      } else if (note.kind === "chart") {
+        // Mini bar graph doodle
+        const bars = [0.45, 0.75, 0.58, 0.9];
+        bars.forEach((b, bi) => {
+          const bh = b * 24;
+          ctx.fillStyle = `${note.accent}44`;
+          ctx.fillRect(-note.w / 2 + 16 + bi * 20, note.h / 2 - 14 - bh, 12, bh);
+        });
+      } else {
+        // Mini connected molecular / geometric nodes
+        ctx.strokeStyle = `${note.accent}44`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-22, 16);
+        ctx.lineTo(0, 4);
+        ctx.lineTo(22, 18);
+        ctx.stroke();
+        [
+          [-22, 16],
+          [0, 4],
+          [22, 18],
+        ].forEach(([nx, ny]) => {
+          ctx.beginPath();
+          ctx.arc(nx, ny, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = `${note.accent}77`;
+          ctx.fill();
+        });
+      }
+
+      // Crisp formula label
+      ctx.fillStyle = note.accent;
+      ctx.font = "700 12px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(note.formula, -note.w / 2 + 12, -note.h / 2 + 34);
+
       ctx.restore();
     }
 
@@ -125,7 +302,6 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       const w = window.innerWidth;
       const h = window.innerHeight;
 
-      // Smooth lerp toward target scroll position
       currentProgressRef.current += (targetProgressRef.current - currentProgressRef.current) * 0.1;
       const p = currentProgressRef.current;
 
@@ -134,140 +310,82 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Dynamic scroll-shifted auroral blobs
-      const cx = w * 0.5 + mouseRef.current.x * 26;
-      const cy = h * 0.5 + mouseRef.current.y * 18;
-
-      const orb1X = w * (0.18 + Math.sin(p * Math.PI * 2) * 0.16);
-      const orb1Y = h * (0.22 + p * 0.35);
-      const g1 = ctx.createRadialGradient(orb1X, orb1Y, 10, orb1X, orb1Y, Math.max(w, h) * 0.48);
-      g1.addColorStop(0, "rgba(139, 92, 246, 0.24)");
-      g1.addColorStop(1, "rgba(139, 92, 246, 0)");
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, w, h);
-
-      const orb2X = w * (0.82 - p * 0.28);
-      const orb2Y = h * (0.28 + Math.cos(p * Math.PI) * 0.22);
-      const g2 = ctx.createRadialGradient(orb2X, orb2Y, 10, orb2X, orb2Y, Math.max(w, h) * 0.45);
-      g2.addColorStop(0, "rgba(56, 189, 248, 0.24)");
-      g2.addColorStop(1, "rgba(56, 189, 248, 0)");
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, w, h);
-
-      const orb3X = w * (0.5 + Math.sin(p * Math.PI * 1.5) * 0.2);
-      const orb3Y = h * (0.82 - p * 0.3);
-      const g3 = ctx.createRadialGradient(orb3X, orb3Y, 10, orb3X, orb3Y, Math.max(w, h) * 0.42);
-      g3.addColorStop(0, "rgba(244, 114, 182, 0.20)");
-      g3.addColorStop(1, "rgba(244, 114, 182, 0)");
-      ctx.fillStyle = g3;
-      ctx.fillRect(0, 0, w, h);
-
-      // 3D Perspective Knowledge Conduit Tunnel (Brinelock-style scroll flythrough!)
-      const tunnelCount = 11;
-      const baseRadius = Math.min(w, h) * 0.56;
-      const flyOffset = (p * 5.2 + t * 0.09) % 1;
-
-      for (let i = 0; i < tunnelCount; i++) {
-        const depth = ((i + flyOffset) / tunnelCount);
-        const scale = Math.pow(depth, 1.55);
-        const radius = 34 + baseRadius * scale * 1.45;
-        const alpha = Math.sin(depth * Math.PI) * 0.36;
-        const rot = t * 0.14 + p * 2.2 + i * 0.18;
-
-        const isAccent = i % 2 === 0;
-        const stroke = isAccent
-          ? `rgba(124, 58, 237, ${alpha.toFixed(3)})`
-          : `rgba(14, 165, 233, ${alpha.toFixed(3)})`;
-
-        const ringCx = cx + Math.sin(p * Math.PI * 2 + i * 0.35) * 28 * (1 - depth);
-        const ringCy = cy + Math.cos(p * Math.PI * 2 + i * 0.35) * 18 * (1 - depth);
-        drawHexagon(ringCx, ringCy, radius, rot, stroke, 1.2 + scale * 1.5);
-      }
-
-      // Central Rotating Core & 4 Orbiting Output Nodes (intensify mid-scroll)
-      const coreScale = 0.7 + Math.sin(p * Math.PI) * 0.35;
-      const coreR = Math.min(w, h) * 0.12 * coreScale;
-      drawHexagon(cx, cy, coreR, -t * 0.3 + p * 4, "rgba(124, 58, 237, 0.28)", 1.6);
-      drawHexagon(cx, cy, coreR * 0.68, t * 0.4 - p * 3, "rgba(236, 72, 153, 0.30)", 1.4);
-
-      const orbitNodes = ["Notes", "PPTX", "9:16", "Tests"];
-      const orbitR = Math.min(w, h) * (0.24 + p * 0.14);
-      const nodePositions: { x: number; y: number }[] = [];
-
-      orbitNodes.forEach((label, idx) => {
-        const angle = t * 0.25 + p * Math.PI * 3.2 + (idx * Math.PI) / 2;
-        const nx = cx + Math.cos(angle) * orbitR;
-        const ny = cy + Math.sin(angle) * orbitR * 0.62;
-        nodePositions.push({ x: nx, y: ny });
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(nx, ny);
-        ctx.strokeStyle = "rgba(99, 102, 241, 0.15)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(nx, ny, 19, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.fill();
-        ctx.strokeStyle = idx % 2 === 0 ? "rgba(124, 58, 237, 0.42)" : "rgba(14, 165, 233, 0.42)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.fillStyle = "#312e81";
-        ctx.font = "700 10px 'JetBrains Mono', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, nx, ny);
-        ctx.restore();
-      });
-
-      // Connect orbiting nodes softly
+      // 1. Subtle drifting graph-notebook grid (classic student notebook feel)
+      const gridSize = 42;
+      const gridOffsetY = -((p * 320) % gridSize);
       ctx.save();
-      ctx.beginPath();
-      nodePositions.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.closePath();
-      ctx.strokeStyle = "rgba(14, 165, 233, 0.14)";
+      ctx.strokeStyle = "rgba(139, 92, 246, 0.055)";
       ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.restore();
-
-      // Sine Wave Energy Curve across lower background (oscillates with scroll)
-      ctx.save();
-      ctx.beginPath();
-      for (let x = 0; x <= w; x += 18) {
-        const waveY =
-          h * 0.78 +
-          Math.sin(x * 0.008 + t * 1.4 + p * 8) * (22 + p * 26) +
-          Math.cos(x * 0.015 - t) * 10;
-        if (x === 0) ctx.moveTo(x, waveY);
-        else ctx.lineTo(x, waveY);
+      for (let x = 0; x < w; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
       }
-      ctx.strokeStyle = "rgba(139, 92, 246, 0.18)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      for (let y = gridOffsetY; y < h; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // Floating STEM & Subject Glyphs with Z-parallax
+      // 2. Soft Watercolor Pastel Washes shifting cleanly as you scroll
+      const wash1 = ctx.createRadialGradient(
+        w * (0.15 + p * 0.25),
+        h * (0.2 + Math.sin(p * Math.PI) * 0.25),
+        20,
+        w * (0.15 + p * 0.25),
+        h * 0.25,
+        Math.max(w, h) * 0.5,
+      );
+      wash1.addColorStop(0, "rgba(167, 139, 250, 0.22)");
+      wash1.addColorStop(1, "rgba(167, 139, 250, 0)");
+      ctx.fillStyle = wash1;
+      ctx.fillRect(0, 0, w, h);
+
+      const wash2 = ctx.createRadialGradient(
+        w * (0.85 - p * 0.2),
+        h * (0.35 + p * 0.35),
+        20,
+        w * 0.8,
+        h * 0.5,
+        Math.max(w, h) * 0.48,
+      );
+      wash2.addColorStop(0, "rgba(56, 189, 248, 0.20)");
+      wash2.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = wash2;
+      ctx.fillRect(0, 0, w, h);
+
+      // 3. Flowing Highlighter Ink Ribbons & Double-Helix Sine Wave across the background
       ctx.save();
-      glyphs.forEach((g) => {
-        const z = ((g.z - p * 0.9 - t * 0.03 * g.speed) % 1.4 + 1.4) % 1.4 + 0.1;
-        const proj = 1 / z;
-        const px = cx + g.x * (w * 0.34) * proj * 0.55;
-        const py = cy + g.y * (h * 0.34) * proj * 0.55;
-        if (px < -80 || px > w + 80 || py < -40 || py > h + 40) return;
-
-        ctx.font = `700 ${Math.round(g.size)}px 'JetBrains Mono', monospace`;
-        ctx.fillStyle = g.color;
-        ctx.textAlign = "center";
-        ctx.fillText(g.text, px, py);
-      });
+      for (let strand = 0; strand < 2; strand++) {
+        ctx.beginPath();
+        const phase = strand * Math.PI;
+        for (let x = 0; x <= w; x += 14) {
+          const y =
+            h * (0.52 + Math.sin(p * Math.PI) * 0.08) +
+            Math.sin(x * 0.006 + t * 0.9 + p * 6.5 + phase) * (34 + p * 22);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle =
+          strand === 0 ? "rgba(124, 58, 237, 0.16)" : "rgba(14, 165, 233, 0.15)";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
       ctx.restore();
+
+      // 4. Centerpiece Fanned 3D Open Notebook Pages (opens wider as you scroll!)
+      drawFannedTextbookPages(
+        w * 0.5 + mouseRef.current.x * 14,
+        h * (0.5 + Math.cos(p * Math.PI * 1.5) * 0.06),
+        p,
+        t,
+      );
+
+      // 5. Parallax Floating Flashcards, Graphs & Formula Sketches
+      FLOATING_NOTES.forEach((note) => drawFloatingNoteCard(note, w, h, p, t));
 
       rafId = window.requestAnimationFrame(render);
     }
@@ -284,7 +402,7 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   return (
     <canvas
       ref={canvasRef}
-      aria-label="Topio Scroll-Driven Study Background Animation"
+      aria-label="Topio Interactive Notebook and Floating Study Cards Background"
       className="pointer-events-none fixed inset-0 z-0"
     />
   );
