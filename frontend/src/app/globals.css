@@ -113,3 +113,32 @@
 .animate-sparkle-twinkle {
   animation: sparkleTwinkle 2.6s ease-in-out infinite;
 }
+
+@keyframes girlStudyWrite {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-0.8deg) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1deg) scale(1.015);
+  }
+}
+
+@keyframes wallpaperBreathe {
+  0%,
+  100% {
+    transform: scale(1.03) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.065) translate3d(-10px, -6px, 0);
+  }
+}
+
+.animate-girl-study {
+  transform-origin: bottom center;
+  animation: girlStudyWrite 4.6s ease-in-out infinite;
+}
+
+.animate-wallpaper-breathe {
+  animation: wallpaperBreathe 20s ease-in-out infinite;
+}
