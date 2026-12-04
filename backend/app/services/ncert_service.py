@@ -6,8 +6,10 @@ import json
 import re
 import ssl
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
+import time
 from typing import Any
 
 import httpx
@@ -136,26 +138,84 @@ def _slugify(value: str) -> str:
     return slug[:36] or "chapter"
 
 
-def _download_chapter_pdf(client: httpx.Client, book_code: str, chapter_num: int) -> bytes:
+def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: int) -> bytes:
+    """Download a single NCERT chapter PDF with streaming, HTTP Range resume, and retries.
+
+    ncert.nic.in frequently closes sockets mid-stream on 5-15 MB PDFs. Resuming via
+    `Range: bytes=<offset>-` finishes interrupted transfers instead of restarting from 0.
+    """
     _NCERT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     safe_code = re.sub(r"[^a-zA-Z0-9]", "", book_code).lower()
     cache_file = _NCERT_CACHE_DIR / f"{safe_code}_{chapter_num:02d}.pdf"
 
     if cache_file.exists() and cache_file.stat().st_size > 1024:
         data = cache_file.read_bytes()
-        if data.startswith(b"%PDF"):
+        if data.startswith(b"%PDF") and b"%%EOF" in data[-4096:]:
             return data
 
     url = f"https://ncert.nic.in/textbook/pdf/{safe_code}{chapter_num:02d}.pdf"
+    timeout = httpx.Timeout(connect=15.0, read=45.0, write=15.0, pool=15.0)
+    buf = bytearray()
+    expected_total: int | None = None
     last_exc: Exception | None = None
-    for _ in range(2):
-        try:
-            resp = client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-            if resp.status_code == 200 and resp.content.startswith(b"%PDF"):
-                cache_file.write_bytes(resp.content)
-                return resp.content
-        except Exception as exc:
-            last_exc = exc
+
+    with httpx.Client(verify=ssl_ctx, timeout=timeout, follow_redirects=True, http2=False) as client:
+        for attempt in range(6):
+            headers: dict[str, str] = {
+                "User-Agent": "Mozilla/5.0",
+                "Connection": "close",
+            }
+            use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
+            if use_range:
+                headers["Range"] = f"bytes={len(buf)}-"
+
+            try:
+                with client.stream("GET", url, headers=headers) as resp:
+                    if resp.status_code == 206:
+                        content_range = resp.headers.get("content-range", "")
+                        if "/" in content_range:
+                            total_str = content_range.rsplit("/", 1)[-1].strip()
+                            if total_str.isdigit():
+                                expected_total = int(total_str)
+                    elif resp.status_code == 200:
+                        # Server ignored Range or this is a fresh full transfer
+                        buf.clear()
+                        cl = resp.headers.get("content-length", "")
+                        expected_total = int(cl) if cl.isdigit() else None
+                    elif resp.status_code == 416 and expected_total and len(buf) >= expected_total:
+                        break
+                    else:
+                        last_exc = RuntimeError(f"HTTP {resp.status_code} from ncert.nic.in")
+                        time.sleep(0.35 * (attempt + 1))
+                        continue
+
+                    for chunk in resp.iter_bytes(chunk_size=65536):
+                        if chunk:
+                            buf.extend(chunk)
+
+                if expected_total is None or len(buf) >= expected_total:
+                    if bytes(buf[:4]) == b"%PDF":
+                        break
+                    last_exc = RuntimeError("Downloaded payload missing PDF header")
+                    buf.clear()
+                else:
+                    last_exc = RuntimeError(
+                        f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
+                    )
+            except Exception as exc:
+                last_exc = exc
+                # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
+                if buf and bytes(buf[:4]) != b"%PDF":
+                    buf.clear()
+
+            time.sleep(min(2.0, 0.35 * (attempt + 1)))
+
+    if bytes(buf[:4]) == b"%PDF" and (expected_total is None or len(buf) >= expected_total):
+        result = bytes(buf)
+        tmp_file = cache_file.with_suffix(".tmp")
+        tmp_file.write_bytes(result)
+        tmp_file.replace(cache_file)
+        return result
 
     raise ValueError(
         f"Could not download NCERT chapter PDF '{safe_code}{chapter_num:02d}.pdf' from ncert.nic.in."
@@ -163,14 +223,13 @@ def _download_chapter_pdf(client: httpx.Client, book_code: str, chapter_num: int
     )
 
 
-def ingest_ncert_chapters(
+def _validate_and_download_chapters(
     *,
     class_level: int,
     subject: str,
     book_code: str,
     chapter_numbers: list[int],
-) -> IngestResponse:
-    """Download 1-N official NCERT chapter PDFs, extract text & crop diagrams."""
+) -> tuple[dict[str, Any], list[int], list[bytes]]:
     book = _find_book(book_code)
     if book is None:
         raise ValueError(f"Unknown NCERT book code '{book_code}'.")
@@ -183,22 +242,59 @@ def ingest_ncert_chapters(
             f"Invalid chapter numbers {invalid} for Class {class_level} {subject} ({book['book_title']}, 1-{max_ch})."
         )
 
+    ctx = _make_ncert_ssl_context()
+    workers = min(3, len(unique_chapters)) or 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        downloaded = list(
+            pool.map(lambda ch_num: _download_chapter_pdf(ctx, book_code, ch_num), unique_chapters)
+        )
+    return book, unique_chapters, downloaded
+
+
+def prepare_ncert_chapters(
+    *,
+    class_level: int,
+    subject: str,
+    book_code: str,
+    chapter_numbers: list[int],
+) -> list[int]:
+    """Download & warm-cache selected NCERT chapter PDFs without extraction overhead."""
+    _, unique_chapters, _ = _validate_and_download_chapters(
+        class_level=class_level,
+        subject=subject,
+        book_code=book_code,
+        chapter_numbers=chapter_numbers,
+    )
+    return unique_chapters
+
+
+def ingest_ncert_chapters(
+    *,
+    class_level: int,
+    subject: str,
+    book_code: str,
+    chapter_numbers: list[int],
+) -> IngestResponse:
+    """Download 1-N official NCERT chapter PDFs, extract text & crop diagrams."""
+    book, unique_chapters, downloaded = _validate_and_download_chapters(
+        class_level=class_level,
+        subject=subject,
+        book_code=book_code,
+        chapter_numbers=chapter_numbers,
+    )
+
     chapter_titles = {
         int(c["number"]): str(c["title"]) for c in book.get("chapters", [])
     }
 
-    ctx = _make_ncert_ssl_context()
     loaded_files: list[tuple[str, bytes]] = []
     friendly_titles: list[str] = []
-
-    with httpx.Client(verify=ctx, timeout=25.0, follow_redirects=True) as client:
-        for ch_num in unique_chapters:
-            pdf_bytes = _download_chapter_pdf(client, book_code, ch_num)
-            ch_title = chapter_titles.get(ch_num, f"Chapter {ch_num}")
-            slug = _slugify(ch_title)
-            filename = f"NCERT_Cl{class_level}_{book_code}_Ch{ch_num:02d}_{slug}.pdf"
-            loaded_files.append((filename, pdf_bytes))
-            friendly_titles.append(f"Ch {ch_num}: {ch_title}")
+    for ch_num, pdf_bytes in zip(unique_chapters, downloaded):
+        ch_title = chapter_titles.get(ch_num, f"Chapter {ch_num}")
+        slug = _slugify(ch_title)
+        filename = f"NCERT_Cl{class_level}_{book_code}_Ch{ch_num:02d}_{slug}.pdf"
+        loaded_files.append((filename, pdf_bytes))
+        friendly_titles.append(f"Ch {ch_num}: {ch_title}")
 
     combined_hash, documents, combined_text = extract_multiple_pdfs(loaded_files)
 

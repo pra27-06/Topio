@@ -17,6 +17,7 @@ import {
   getNcertCatalog,
   ingestNcertChapters,
   ingestPdfs,
+  prepareNcertChapters,
   type IngestResponse,
   type NcertBookInfo,
   type NcertClassCatalog,
@@ -64,6 +65,7 @@ export function MultiPdfDropzone({
   const [selectedBookCode, setSelectedBookCode] = useState<string>("");
   const [selectedChapters, setSelectedChapters] = useState<number[]>([]);
   const [fetchingNcert, setFetchingNcert] = useState(false);
+  const [fetchingStage, setFetchingStage] = useState<string>("");
 
   const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
   const hasSyllabus = syllabusText.trim().length >= 10;
@@ -143,10 +145,36 @@ export function MultiPdfDropzone({
     if (!activeBook || selectedChapters.length === 0) return;
     setError(null);
     setFetchingNcert(true);
+    const resolvedSubject = matchedSubjectObj?.subject || subject;
     try {
+      // Pre-download in small 2-chapter batches when >2 chapters are chosen so long multi-chapter
+      // NCERT pulls never time out on free-tier backends and always resume cleanly.
+      if (selectedChapters.length > 2) {
+        const batchSize = 2;
+        for (let i = 0; i < selectedChapters.length; i += batchSize) {
+          const chunk = selectedChapters.slice(i, i + batchSize);
+          const doneCount = Math.min(i + chunk.length, selectedChapters.length);
+          setFetchingStage(`Downloading chapters (${doneCount}/${selectedChapters.length})...`);
+          try {
+            await prepareNcertChapters({
+              class_level: classLevel,
+              subject: resolvedSubject,
+              book_code: activeBook.book_code,
+              chapter_numbers: chunk,
+            });
+          } catch (prepErr) {
+            // If an un-updated backend returns 404 for /prepare, fall straight through to /ingest
+            const msg = prepErr instanceof Error ? prepErr.message : "";
+            if (msg.includes("Not Found") || msg.includes("404")) break;
+            throw prepErr;
+          }
+        }
+      }
+
+      setFetchingStage("Processing text & cropping diagrams...");
       const res = await ingestNcertChapters({
         class_level: classLevel,
-        subject: matchedSubjectObj?.subject || subject,
+        subject: resolvedSubject,
         book_code: activeBook.book_code,
         chapter_numbers: selectedChapters,
       });
@@ -157,6 +185,7 @@ export function MultiPdfDropzone({
       );
     } finally {
       setFetchingNcert(false);
+      setFetchingStage("");
     }
   }
 
@@ -441,7 +470,7 @@ export function MultiPdfDropzone({
                     {fetchingNcert ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Downloading NCERT Chapter PDFs...
+                        {fetchingStage || "Downloading NCERT Chapter PDFs..."}
                       </>
                     ) : selectedChapters.length > 0 ? (
                       `Load ${selectedChapters.length} NCERT Chapter${selectedChapters.length > 1 ? "s" : ""}`

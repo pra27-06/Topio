@@ -14,7 +14,11 @@ from app.schemas.ingestion import (
     NcertCatalogResponse,
     NcertIngestRequest,
 )
-from app.services.ncert_service import get_ncert_catalog, ingest_ncert_chapters
+from app.services.ncert_service import (
+    get_ncert_catalog,
+    ingest_ncert_chapters,
+    prepare_ncert_chapters,
+)
 from app.services.pdf_ingest.diagram_cropper import crop_diagrams_from_pdfs
 from app.services.pdf_ingest.extractor import extract_multiple_pdfs
 
@@ -83,6 +87,22 @@ async def fetch_ncert_catalog(
 ) -> NcertCatalogResponse:
     """Return official NCERT Classes 6-12 subjects, books, and chapters."""
     return get_ncert_catalog(class_level=class_level)
+
+
+@router.post("/ncert/prepare", status_code=status.HTTP_200_OK)
+async def prepare_ncert_selected_chapters(req: NcertIngestRequest) -> dict[str, list[int]]:
+    """Warm-cache 1-N NCERT chapter PDFs in small batches before unified ingestion."""
+    try:
+        ready = await asyncio.to_thread(
+            prepare_ncert_chapters,
+            class_level=req.class_level,
+            subject=req.subject,
+            book_code=req.book_code,
+            chapter_numbers=req.chapter_numbers,
+        )
+        return {"ready_chapters": ready}
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.post("/ncert/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)

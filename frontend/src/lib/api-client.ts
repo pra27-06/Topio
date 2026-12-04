@@ -184,6 +184,23 @@ export async function getNcertCatalog(classLevel?: number): Promise<NcertCatalog
   return res.json();
 }
 
+export async function prepareNcertChapters(req: NcertIngestRequest): Promise<{ ready_chapters: number[] }> {
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE_URL}/v1/pdfs/ncert/prepare`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || "Failed to pre-download NCERT chapters.");
+  }
+  return res.json();
+}
+
 export async function ingestNcertChapters(req: NcertIngestRequest): Promise<IngestResponse> {
   const authHeaders = await getAuthHeaders();
   const res = await fetch(`${API_BASE_URL}/v1/pdfs/ncert/ingest`, {
