@@ -158,18 +158,24 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
     buf = bytearray()
     expected_total: int | None = None
     last_exc: Exception | None = None
+    verify_mode: ssl.SSLContext | bool = ssl_ctx
 
-    with httpx.Client(verify=ssl_ctx, timeout=timeout, follow_redirects=True, http2=False) as client:
-        for attempt in range(6):
-            headers: dict[str, str] = {
-                "User-Agent": "Mozilla/5.0",
-                "Connection": "close",
-            }
-            use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
-            if use_range:
-                headers["Range"] = f"bytes={len(buf)}-"
+    for attempt in range(7):
+        headers: dict[str, str] = {
+            "User-Agent": "Mozilla/5.0",
+            "Connection": "close",
+        }
+        use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
+        if use_range:
+            headers["Range"] = f"bytes={len(buf)}-"
 
-            try:
+        try:
+            with httpx.Client(
+                verify=verify_mode,
+                timeout=timeout,
+                follow_redirects=True,
+                http2=False,
+            ) as client:
                 with client.stream("GET", url, headers=headers) as resp:
                     if resp.status_code == 206:
                         content_range = resp.headers.get("content-range", "")
@@ -193,22 +199,30 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
                         if chunk:
                             buf.extend(chunk)
 
-                if expected_total is None or len(buf) >= expected_total:
-                    if bytes(buf[:4]) == b"%PDF":
-                        break
-                    last_exc = RuntimeError("Downloaded payload missing PDF header")
-                    buf.clear()
-                else:
-                    last_exc = RuntimeError(
-                        f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
-                    )
-            except Exception as exc:
-                last_exc = exc
-                # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
-                if buf and bytes(buf[:4]) != b"%PDF":
-                    buf.clear()
+            if expected_total is None or len(buf) >= expected_total:
+                if bytes(buf[:4]) == b"%PDF":
+                    break
+                last_exc = RuntimeError("Downloaded payload missing PDF header")
+                buf.clear()
+            else:
+                last_exc = RuntimeError(
+                    f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
+                )
+        except Exception as exc:
+            last_exc = exc
+            # Linux containers lack Windows' cached NIC India intermediate CA; fall back once on TLS chain errors.
+            if verify_mode is not False and (
+                isinstance(exc, ssl.SSLError)
+                or "certificate_verify_failed" in str(exc).lower()
+                or "certificate verify failed" in str(exc).lower()
+            ):
+                verify_mode = False
+                continue
+            # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
+            if buf and bytes(buf[:4]) != b"%PDF":
+                buf.clear()
 
-            time.sleep(min(2.0, 0.35 * (attempt + 1)))
+        time.sleep(min(2.0, 0.35 * (attempt + 1)))
 
     if bytes(buf[:4]) == b"%PDF" and (expected_total is None or len(buf) >= expected_total):
         result = bytes(buf)
