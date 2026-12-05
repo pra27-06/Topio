@@ -6,6 +6,7 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
+  ClipboardCheck,
   FileCheck2,
   FileText,
   GraduationCap,
@@ -106,8 +107,21 @@ export default function EntryLandingPage() {
       cardClass: "border-emerald-200 bg-emerald-50/85 text-emerald-950",
       points: [
         "Competency MCQs, Assertion-Reason traps & 4M Case Studies",
-        "Custom 5–100 marks Strictly locked to your syllabus chapters",
-        "Separate step-by-step Marking Scheme PDF + institute watermark",
+        "Custom 5–100 marks strictly locked to your syllabus chapters",
+        "Separate step-by-step Marking Scheme PDF + optional institute branding",
+      ],
+    },
+    {
+      label: "Assignments",
+      icon: ClipboardCheck,
+      badge: "COLLEGE STUDENT ASSIGNMENT SOLVER",
+      headline: "Concise Point-Wise Solutions + Derivations",
+      pillClass: "bg-indigo-600 text-white",
+      cardClass: "border-indigo-200 bg-indigo-50/85 text-indigo-950",
+      points: [
+        "Upload any college assignment PDF or paste assignment questions",
+        "Crisp bulleted answers covering every asked criterion — zero bloat",
+        "Includes step-by-step derivations where needed & verified final answers",
       ],
     },
   ];
@@ -335,15 +349,15 @@ export default function EntryLandingPage() {
           </div>
         </section>
 
-        {/* ================= 2. 4 EXAM OUTPUTS SHOWCASE ================= */}
+        {/* ================= 2. 5 STUDIO OUTPUTS SHOWCASE ================= */}
         <section id="formats" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-violet-700">
-                One Upload · Four Outputs
+                One Workspace · Five Outputs
               </span>
               <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-                Everything Needed From First Read to Exam Morning
+                Every Study &amp; Teaching Tool Available Inside Topio Studio
               </h2>
             </div>
             <Link
@@ -354,7 +368,7 @@ export default function EntryLandingPage() {
             </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 icon: Layers,
@@ -387,6 +401,22 @@ export default function EntryLandingPage() {
                 desc: "Modelled on recent 3-year CBSE / Delhi DoE patterns with competency MCQs, Case Studies, and full Teacher Answer Keys.",
                 chip: "Custom Marks + Key",
                 color: "bg-emerald-100 text-emerald-700",
+              },
+              {
+                icon: ClipboardCheck,
+                tag: "College Assignments",
+                title: "Assignment Solutions (Upload & Solve)",
+                desc: "Exclusive to College students: upload assignment PDFs or paste questions for concise, point-wise solutions covering every criterion, derivations, and verified answers.",
+                chip: "Point-Wise + Derivations",
+                color: "bg-indigo-100 text-indigo-700",
+              },
+              {
+                icon: Building2,
+                tag: "Teacher Branding",
+                title: "Test Series & Coaching Branding Studio",
+                desc: "Teachers enter their school or institute name, optional logo, custom test-series header, and diagonal watermark directly on generated papers.",
+                chip: "Optional Logo Support",
+                color: "bg-amber-100 text-amber-700",
               },
             ].map((card) => {
               const Icon = card.icon;
@@ -537,6 +567,10 @@ export default function EntryLandingPage() {
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-sky-600" />
                   Full-page Vertical A4 Cheat Sheets for last-minute revision
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600" />
+                  College Track: Upload assignments for point-wise derivations &amp; verified solutions
                 </li>
               </ul>
               <button
