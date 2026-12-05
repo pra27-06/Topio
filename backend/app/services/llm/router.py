@@ -28,6 +28,7 @@ from app.services.edudel_service import fetch_edudel_pattern_context
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
 from app.services.llm.validators import (
+    validate_assignment_solutions,
     validate_cbse_paper_blueprint,
     validate_cheat_sheet,
     validate_college_notes,
@@ -102,7 +103,11 @@ def _gemini_enum_for_settings(cfg: Settings) -> LLMModelName:
 def select_model(output_kind: OutputKind, settings: Optional[Settings] = None) -> LLMModelName:
     cfg = settings or get_settings()
     gemini_model = _gemini_enum_for_settings(cfg)
-    if output_kind in (OutputKind.CBSE_PAPER, OutputKind.COLLEGE_NOTES):
+    if output_kind in (
+        OutputKind.CBSE_PAPER,
+        OutputKind.COLLEGE_NOTES,
+        OutputKind.ASSIGNMENT_SOLUTIONS,
+    ):
         return gemini_model
 
     if output_kind in (OutputKind.SCHOOL_NOTES, OutputKind.CHEAT_SHEET):
@@ -207,6 +212,15 @@ class LLMRouter:
                 repair_errors=repair_errors,
             )
             return doc, validate_college_notes(doc)
+
+        if kind == OutputKind.ASSIGNMENT_SOLUTIONS:
+            doc = await self._get_gemini().generate_assignment_solutions(
+                subject=req.subject,
+                language=req.language,
+                assignment_text=req.combined_text,
+                repair_errors=repair_errors,
+            )
+            return doc, validate_assignment_solutions(doc)
 
         raise ValueError(f"Unsupported output_kind: {kind}")
 

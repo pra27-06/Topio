@@ -7,7 +7,12 @@
 export type GenerationMode = "school_cbse" | "college_ug";
 export type ClassBand = "classes_6_8" | "classes_9_12" | "college";
 export type OutputLanguage = "Formal English" | "Hinglish";
-export type OutputKind = "school_notes" | "college_notes" | "cheat_sheet" | "cbse_paper";
+export type OutputKind =
+  | "school_notes"
+  | "college_notes"
+  | "cheat_sheet"
+  | "cbse_paper"
+  | "assignment_solutions";
 export type LLMModelName =
   | "gpt-4o-mini"
   | "gemini-2.5-flash"
@@ -431,11 +436,37 @@ export interface CbseQuestionPaperDocument {
   blueprint_verification: BlueprintVerification;
 }
 
+export interface AssignmentDerivationStep {
+  step_number: number;
+  step_heading: string;
+  explanation: string;
+  equation_latex: string;
+}
+
+export interface AssignmentQuestionSolution {
+  question_number: string;
+  question_text: string;
+  criteria_covered: string[];
+  answer_points: string[];
+  derivation_steps: AssignmentDerivationStep[];
+  final_answer: string;
+}
+
+export interface AssignmentSolutionDocument {
+  doc_type: "assignment_solutions";
+  assignment_title: string;
+  subject: string;
+  language: OutputLanguage;
+  criteria_summary: string[];
+  questions: AssignmentQuestionSolution[];
+}
+
 export type DocumentUnion =
   | SchoolNotesDocument
   | CollegeNotesDocument
   | CheatSheetDocument
-  | CbseQuestionPaperDocument;
+  | CbseQuestionPaperDocument
+  | AssignmentSolutionDocument;
 
 export interface GenerationMeta {
   mode: GenerationMode;

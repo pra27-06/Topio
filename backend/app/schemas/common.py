@@ -30,6 +30,7 @@ class OutputKind(str, Enum):
     COLLEGE_NOTES = "college_notes"
     CHEAT_SHEET = "cheat_sheet"
     CBSE_PAPER = "cbse_paper"
+    ASSIGNMENT_SOLUTIONS = "assignment_solutions"
 
 
 class LLMModelName(str, Enum):

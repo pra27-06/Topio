@@ -1,3 +1,8 @@
+from app.schemas.assignment import (
+    AssignmentDerivationStep,
+    AssignmentQuestionSolution,
+    AssignmentSolutionDocument,
+)
 from app.schemas.cbse_paper import (
     BlueprintVerification,
     CaseOrAlternative,

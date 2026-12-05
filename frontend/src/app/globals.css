@@ -142,3 +142,23 @@
 .animate-wallpaper-breathe {
   animation: wallpaperBreathe 20s ease-in-out infinite;
 }
+
+@keyframes penWriteGlide {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(-12deg);
+  }
+  25% {
+    transform: translate(8px, -2px) rotate(-6deg);
+  }
+  50% {
+    transform: translate(16px, 1px) rotate(-14deg);
+  }
+  75% {
+    transform: translate(6px, 2px) rotate(-8deg);
+  }
+}
+
+.animate-pen-write {
+  animation: penWriteGlide 2.2s ease-in-out infinite;
+}

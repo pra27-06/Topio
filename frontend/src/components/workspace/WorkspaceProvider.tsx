@@ -357,7 +357,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setOutputKind("college_notes");
         }
       } else {
-        if (outputKind === "college_notes") {
+        if (outputKind === "college_notes" || outputKind === "assignment_solutions") {
           setOutputKind("school_notes");
         }
       }

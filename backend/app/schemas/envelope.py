@@ -1,6 +1,7 @@
 from typing import Annotated, Optional, Union
 from pydantic import Field
 
+from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
@@ -22,6 +23,7 @@ DocumentUnion = Annotated[
         CollegeNotesDocument,
         CheatSheetDocument,
         CbseQuestionPaperDocument,
+        AssignmentSolutionDocument,
     ],
     Field(discriminator="doc_type"),
 ]

@@ -13,6 +13,7 @@ from typing import Optional
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
 
+from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
@@ -275,6 +276,8 @@ async def render_pdf_and_png(
         template_name = "cbse_paper.html"
     elif isinstance(doc, CheatSheetDocument):
         template_name = "cheat_sheet_9_16.html"
+    elif isinstance(doc, AssignmentSolutionDocument):
+        template_name = "assignment_solutions.html"
     else:
         raise ValueError(f"Unsupported document type: {type(doc)}")
 

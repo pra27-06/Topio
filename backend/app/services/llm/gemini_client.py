@@ -12,12 +12,17 @@ from google.genai import types
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
 from app.schemas.common import ClassBand
 from app.schemas.notes import SchoolNotesDocument
 from app.services.llm.normalizer import normalize_and_validate
+from app.services.llm.prompts.assignment import (
+    ASSIGNMENT_SOLUTION_PROMPT,
+    build_assignment_user_prompt,
+)
 from app.services.llm.prompts.cbse_and_college import (
     CBSE_PAPER_PROMPT,
     CBSE_PAPER_RESPONSE_SCHEMA,
@@ -485,3 +490,33 @@ class GeminiLLMClient:
             ),
         )
         return normalize_and_validate(text, CollegeNotesDocument)
+
+    async def generate_assignment_solutions(
+        self,
+        *,
+        subject: str,
+        language: str,
+        assignment_text: str,
+        repair_errors: list[str] | None = None,
+    ) -> AssignmentSolutionDocument:
+        user_prompt = build_assignment_user_prompt(
+            subject=subject,
+            language=language,
+            assignment_text=assignment_text,
+        )
+        user_prompt = _append_repair_feedback(
+            user_prompt,
+            repair_errors,
+            "Your previous output failed strict validation. Fix ALL of these issues:",
+        )
+
+        text = await self._call_gemini(
+            contents=user_prompt,
+            config=_build_generation_config(
+                system_instruction=ASSIGNMENT_SOLUTION_PROMPT,
+                temperature=0.2,
+                max_output_tokens=self._max_output_tokens,
+                response_schema=_to_gemini_response_schema(AssignmentSolutionDocument),
+            ),
+        )
+        return normalize_and_validate(text, AssignmentSolutionDocument)

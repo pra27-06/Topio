@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   Building2,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   Eye,
   FileCheck2,
@@ -28,6 +29,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { AssignmentReader } from "@/components/workspace/AssignmentReader";
 import { MathText } from "@/components/workspace/MathText";
 import { MultiPdfDropzone } from "@/components/workspace/MultiPdfDropzone";
 import { NotesReader } from "@/components/workspace/NotesReader";
@@ -117,17 +119,22 @@ export default function WorkspacePage() {
   const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
   const hasSources = hasPdfs || hasSyllabus;
 
-  // Derived active button out of the 4 user-requested options: Notes | PPT | Cheat Sheet | Question Paper
-  const activeFormatKey: "notes" | "ppt" | "cheat_sheet" | "question_paper" =
-    outputKind === "cheat_sheet"
-      ? "cheat_sheet"
-      : outputKind === "cbse_paper"
-        ? "question_paper"
-        : outputView === "ppt"
-          ? "ppt"
-          : "notes";
+  // Derived active button out of Output Formats (+ Assignment Solutions for College students)
+  const showCollegeAssignments = studioTrack === "college_student";
+  const activeFormatKey: "notes" | "ppt" | "cheat_sheet" | "question_paper" | "assignment_solutions" =
+    outputKind === "assignment_solutions"
+      ? "assignment_solutions"
+      : outputKind === "cheat_sheet"
+        ? "cheat_sheet"
+        : outputKind === "cbse_paper"
+          ? "question_paper"
+          : outputView === "ppt"
+            ? "ppt"
+            : "notes";
 
-  function selectFormat(fmt: "notes" | "ppt" | "cheat_sheet" | "question_paper") {
+  function selectFormat(
+    fmt: "notes" | "ppt" | "cheat_sheet" | "question_paper" | "assignment_solutions",
+  ) {
     if (fmt === "notes") {
       setOutputView("notes");
       setOutputKind(mode === "college_ug" ? "college_notes" : "school_notes");
@@ -136,6 +143,8 @@ export default function WorkspacePage() {
       setOutputKind(mode === "college_ug" ? "college_notes" : "school_notes");
     } else if (fmt === "cheat_sheet") {
       setOutputKind("cheat_sheet");
+    } else if (fmt === "assignment_solutions") {
+      setOutputKind("assignment_solutions");
     } else {
       setOutputKind("cbse_paper");
     }
@@ -323,6 +332,8 @@ export default function WorkspacePage() {
 
         {activeDoc.doc_type === "cbse_paper" ? (
           <PaperReader doc={activeDoc} branding={result.payload.branding} />
+        ) : activeDoc.doc_type === "assignment_solutions" ? (
+          <AssignmentReader doc={activeDoc} />
         ) : activeDoc.doc_type === "cheat_sheet" ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-pink-200 bg-pink-50/75 p-3.5">
@@ -622,7 +633,11 @@ export default function WorkspacePage() {
                   <Wand2 className="h-4 w-4 text-violet-600" />
                   <span>Output Format</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div
+                  className={`grid grid-cols-2 gap-2 ${
+                    showCollegeAssignments ? "sm:grid-cols-5" : "sm:grid-cols-4"
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => selectFormat("notes")}
@@ -694,7 +709,33 @@ export default function WorkspacePage() {
                       5–100M &amp; key
                     </span>
                   </button>
+
+                  {showCollegeAssignments && (
+                    <button
+                      type="button"
+                      onClick={() => selectFormat("assignment_solutions")}
+                      className={`col-span-2 flex flex-col items-start rounded-xl border px-3 py-2 text-left transition sm:col-span-1 ${
+                        activeFormatKey === "assignment_solutions"
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200/80"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                        <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600" />
+                        Assignments
+                      </span>
+                      <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                        Upload &amp; solve
+                      </span>
+                    </button>
+                  )}
                 </div>
+                {showCollegeAssignments && activeFormatKey === "assignment_solutions" && (
+                  <p className="rounded-xl border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-[11px] font-semibold text-emerald-900">
+                    Upload your assignment PDF (or paste questions) above — get concise point-wise
+                    solutions covering every criterion, step-by-step derivations, and verified final answers.
+                  </p>
+                )}
               </div>
 
               {/* Language Selector */}

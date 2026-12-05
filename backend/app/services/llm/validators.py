@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
@@ -172,4 +173,16 @@ def validate_cheat_sheet(doc: CheatSheetDocument) -> list[str]:
         errors.append("CheatSheetDocument.language must be 'Simple English'")
     if doc.aspect_ratio not in ("A4", "9:16"):
         errors.append("CheatSheetDocument.aspect_ratio must be 'A4' or '9:16'")
+    return errors
+
+
+def validate_assignment_solutions(doc: AssignmentSolutionDocument) -> list[str]:
+    errors: list[str] = []
+    if not doc.questions:
+        errors.append("questions must contain at least 1 solved question")
+    for q in doc.questions:
+        if not q.answer_points:
+            errors.append(f"{q.question_number}: answer_points cannot be empty")
+        if not q.final_answer.strip():
+            errors.append(f"{q.question_number}: final_answer cannot be empty")
     return errors

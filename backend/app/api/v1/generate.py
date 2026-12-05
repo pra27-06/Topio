@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.hashing import compute_request_hash
+from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
@@ -43,6 +44,7 @@ _DOCUMENT_MODEL_BY_KIND: dict[OutputKind, Type[DocumentUnion]] = {
     OutputKind.COLLEGE_NOTES: CollegeNotesDocument,
     OutputKind.CHEAT_SHEET: CheatSheetDocument,
     OutputKind.CBSE_PAPER: CbseQuestionPaperDocument,
+    OutputKind.ASSIGNMENT_SOLUTIONS: AssignmentSolutionDocument,
 }
 
 
@@ -86,6 +88,8 @@ def _extract_document_title(doc: DocumentUnion, fallback: str) -> str:
         return doc.title
     if isinstance(doc, CbseQuestionPaperDocument):
         return doc.paper_metadata.title
+    if isinstance(doc, AssignmentSolutionDocument):
+        return doc.assignment_title
     return fallback
 
 

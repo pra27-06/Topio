@@ -6,7 +6,7 @@ interface StudyCanvasEngineProps {
   onProgress?: (progress: number) => void;
 }
 
-interface PetalParticle {
+interface FloatingMote {
   x: number;
   y: number;
   vx: number;
@@ -20,10 +20,11 @@ interface PetalParticle {
 }
 
 /**
- * Clean Pastel Anime Study-Girl Live Wallpaper:
- * - Zero formula cards, zero chemistry doodles, zero notebook grids
- * - Dreamy sunlit window backdrop with gently drifting sakura petals & golden motes
- * - Cute chibi girl mascot who greets you first and transitions smoothly into studying
+ * Mature Teen & College-Friendly Live Wallpaper + Corner Scroll-to-Study Companion:
+ * - Clean sunlit window pastel wallpaper (zero chemistry/formula/card doodles)
+ * - Soft drifting sakura petals & warm golden sunbeams
+ * - Student companion anchored cleanly at the bottom-left corner:
+ *   holds closed Topio notebook at top -> opens notebook & actively writes/studies as user scrolls down
  */
 export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -31,15 +32,7 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
-  const [isStudying, setIsStudying] = useState(false);
-
-  useEffect(() => {
-    // Let the girl point & greet for 2.6s, then smoothly settle into studying her notebook
-    const timer = window.setTimeout(() => {
-      setIsStudying(true);
-    }, 2600);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const [scrollP, setScrollP] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,6 +59,7 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       const docEl = document.documentElement;
       const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      setScrollP(progress);
       onProgressRef.current?.(progress);
     }
 
@@ -80,15 +74,15 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
-    const particles: PetalParticle[] = Array.from({ length: 28 }, (_, idx) => ({
+    const particles: FloatingMote[] = Array.from({ length: 24 }, (_, idx) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: -0.28 - Math.random() * 0.35,
-      vy: 0.22 + Math.random() * 0.36,
-      size: idx % 3 === 0 ? 5.5 + Math.random() * 4.5 : 2.2 + Math.random() * 2.5,
+      vx: -0.25 - Math.random() * 0.3,
+      vy: 0.2 + Math.random() * 0.3,
+      size: idx % 3 === 0 ? 5 + Math.random() * 4 : 2 + Math.random() * 2.2,
       rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 0.02,
-      alpha: 0.35 + Math.random() * 0.45,
+      vRot: (Math.random() - 0.5) * 0.018,
+      alpha: 0.3 + Math.random() * 0.4,
       isPetal: idx % 3 === 0,
       phase: Math.random() * Math.PI * 2,
     }));
@@ -101,27 +95,26 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       const t = (now - start) * 0.001;
       ctx.clearRect(0, 0, width, height);
 
-      // Gentle drifting sun-motes & pastel sakura petals
       for (const p of particles) {
-        p.x += p.vx + Math.sin(t * 0.9 + p.phase) * 0.18 + mouseRef.current.x * 0.15;
+        p.x += p.vx + Math.sin(t * 0.9 + p.phase) * 0.16 + mouseRef.current.x * 0.12;
         p.y += p.vy;
         p.rot += p.vRot;
 
         if (p.y > height + 20 || p.x < -30) {
-          p.x = width * (0.35 + Math.random() * 0.72);
-          p.y = -15 - Math.random() * 40;
+          p.x = width * (0.3 + Math.random() * 0.75);
+          p.y = -15 - Math.random() * 35;
         }
 
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         if (p.isPetal) {
-          ctx.fillStyle = `rgba(244, 114, 182, ${p.alpha * 0.55})`;
+          ctx.fillStyle = `rgba(244, 114, 182, ${p.alpha * 0.45})`;
           ctx.beginPath();
           ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          const pulse = 0.6 + 0.4 * Math.sin(t * 2.2 + p.phase);
+          const pulse = 0.6 + 0.4 * Math.sin(t * 2.1 + p.phase);
           ctx.fillStyle = `rgba(251, 191, 36, ${p.alpha * pulse})`;
           ctx.beginPath();
           ctx.arc(0, 0, p.size, 0, Math.PI * 2);
@@ -143,70 +136,115 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     };
   }, []);
 
+  const isStudying = scrollP >= 0.08;
+  const studyIntensity = Math.min(1, Math.max(0, (scrollP - 0.08) / 0.55));
+  const statusLabel =
+    scrollP < 0.08
+      ? "Ready · Scroll to study ↓"
+      : scrollP < 0.5
+        ? "Notebook open · Taking notes..."
+        : scrollP < 0.85
+          ? "Building formulas & Q&As..."
+          : "Exam-Ready! ✨";
+
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f9f5ff]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f8f5ff]"
       aria-hidden="true"
     >
-      {/* 1. Dreamy Sunlit Pastel Study Window Backdrop */}
+      {/* 1. Clean Sunlit Pastel Study Window Wallpaper */}
       <img
         src="/topio-study-wallpaper.jpg"
         alt=""
-        className="animate-wallpaper-breathe h-full w-full object-cover object-right opacity-90 select-none"
+        className="animate-wallpaper-breathe h-full w-full object-cover object-right opacity-88 select-none"
       />
 
-      {/* Soft Pastel Left-Side Wash for Crisp Text Readability */}
+      {/* Soft Glassy Wash so foreground feature cards & text always read crisply */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(105deg, rgba(252,249,255,0.72) 0%, rgba(250,245,255,0.42) 48%, rgba(255,248,252,0.18) 100%)",
+            "linear-gradient(110deg, rgba(251,249,255,0.78) 0%, rgba(248,244,255,0.52) 52%, rgba(255,248,252,0.24) 100%)",
         }}
       />
 
-      {/* 2. Drifting Sunbeams & Sakura Petals Live Canvas */}
+      {/* 2. Drifting Sun-Motes & Petals */}
       <canvas ref={canvasRef} className="absolute inset-0" />
 
-      {/* 3. Animated Chibi Study Girl Companion in Open Foreground Space */}
-      <div className="pointer-events-auto absolute bottom-16 right-4 z-10 sm:bottom-16 sm:right-10 lg:right-auto lg:bottom-16 lg:left-[22%]">
-        <button
-          type="button"
-          onClick={() => setIsStudying((prev) => !prev)}
-          title={isStudying ? "Click to wave!" : "Click to start studying!"}
-          className="group relative flex cursor-pointer items-end justify-center focus:outline-none"
-        >
-          {/* Cozy pastel floor aura */}
-          <div className="absolute -bottom-2 h-8 w-44 rounded-full bg-violet-300/30 blur-xl transition-all duration-700 group-hover:bg-pink-300/40 sm:w-56" />
-
-          {/* Floating twinkle sparkles around her */}
-          <span className="animate-sparkle-twinkle absolute -top-3 left-2 text-lg text-amber-400 select-none sm:text-xl">
-            ✦
-          </span>
-          <span
-            className="animate-sparkle-twinkle absolute top-8 -right-3 text-sm text-pink-400 select-none sm:text-base"
-            style={{ animationDelay: "0.9s" }}
-          >
-            ✧
-          </span>
-
-          {/* Greeting/Pointing Pose -> fades smoothly out as she starts studying */}
-          <img
-            src="/topio-girl-wave.png"
-            alt="Topio animated study girl greeting"
-            className={`animate-girl-lively h-40 w-auto object-contain drop-shadow-[0_12px_20px_rgba(124,58,237,0.14)] transition-all duration-700 select-none sm:h-52 lg:h-60 ${
-              isStudying ? "pointer-events-none scale-90 opacity-0" : "scale-100 opacity-100"
-            }`}
+      {/* 3. Corner Student Companion — sits neatly in bottom-left corner, opens notebook on scroll */}
+      <div className="pointer-events-auto fixed bottom-3 left-3 z-30 hidden sm:block lg:bottom-5 lg:left-5">
+        <div className="group relative flex flex-col items-center">
+          {/* Warm desk-lamp halo intensifies as studying begins */}
+          <div
+            className="pointer-events-none absolute -top-4 h-36 w-36 rounded-full blur-2xl transition-all duration-700"
+            style={{
+              background: isStudying
+                ? "radial-gradient(circle, rgba(251,191,36,0.28) 0%, rgba(139,92,246,0.18) 60%, transparent 100%)"
+                : "radial-gradient(circle, rgba(139,92,246,0.16) 0%, transparent 75%)",
+            }}
           />
 
-          {/* Cozy Studying Pose (open notebook + pen) -> fades smoothly in */}
-          <img
-            src="/topio-girl-study.png"
-            alt="Topio animated girl studying with notebook"
-            className={`animate-girl-study absolute bottom-0 h-44 w-auto object-contain drop-shadow-[0_14px_24px_rgba(124,58,237,0.16)] transition-all duration-700 select-none sm:h-56 lg:h-64 ${
-              isStudying ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
-            }`}
-          />
-        </button>
+          {/* Compact Corner Glass Pod */}
+          <div className="relative flex flex-col items-center rounded-2xl border border-white/90 bg-white/82 px-3 pt-2.5 pb-2 shadow-[0_12px_32px_rgba(109,40,217,0.12)] backdrop-blur-md transition-all duration-500">
+            {/* Teen & College-Friendly Student Artwork wearing Topio Hoodie */}
+            <div className="relative flex h-32 w-32 items-end justify-center overflow-hidden lg:h-36 lg:w-36">
+              <img
+                src="/topio-girl-topio-hoodie.png"
+                alt="Topio study companion"
+                className={`h-full w-auto object-contain transition-all duration-700 select-none ${
+                  isStudying
+                    ? "-translate-y-2 scale-95 rotate-[-1deg]"
+                    : "animate-girl-lively scale-100"
+                }`}
+              />
+
+              {/* Animated Open Study Notebook + Gliding Pen rises at bottom desk edge as you scroll */}
+              <div
+                className={`absolute right-0 bottom-0 left-0 flex justify-center transition-all duration-700 ${
+                  isStudying
+                    ? "translate-y-0 scale-100 opacity-100"
+                    : "pointer-events-none translate-y-6 scale-75 opacity-0"
+                }`}
+              >
+                <svg
+                  viewBox="0 0 120 42"
+                  className="h-9 w-28 drop-shadow-[0_4px_10px_rgba(91,33,182,0.18)]"
+                >
+                  {/* Warm desk trim */}
+                  <rect x="4" y="38" width="112" height="7" rx="3.5" fill="#EDE9FE" stroke="#A78BFA" strokeWidth="1" />
+                  {/* Open Notebook Back Cover */}
+                  <path d="M16 14 L59 17 L60 40 L14 37 Z" fill="#C4B5FD" stroke="#6D28D9" strokeWidth="1.4" />
+                  <path d="M104 14 L61 17 L60 40 L106 37 Z" fill="#C4B5FD" stroke="#6D28D9" strokeWidth="1.4" />
+                  {/* Open Notebook Pages */}
+                  <path d="M18 11 L59 15 L59 37 L17 34 Z" fill="#FFFFFF" stroke="#7C3AED" strokeWidth="1.2" />
+                  <path d="M102 11 L61 15 L61 37 L103 34 Z" fill="#FFFFFF" stroke="#7C3AED" strokeWidth="1.2" />
+                  {/* Animated written note lines progressive with scroll */}
+                  <line x1="23" y1="18" x2={23 + Math.round(28 * Math.min(1, studyIntensity * 1.6 + 0.25))} y2="20" stroke="#7C3AED" strokeWidth="1.6" strokeLinecap="round" />
+                  <line x1="23" y1="24" x2={23 + Math.round(26 * Math.min(1, studyIntensity * 1.4 + 0.15))} y2="26" stroke="#64748B" strokeWidth="1.4" strokeLinecap="round" />
+                  <line x1="23" y1="30" x2={23 + Math.round(22 * studyIntensity)} y2="31.5" stroke="#0EA5E9" strokeWidth="1.4" strokeLinecap="round" />
+
+                  <line x1="66" y1="20" x2={66 + Math.round(28 * Math.min(1, studyIntensity * 1.3 + 0.2))} y2="18.5" stroke="#EC4899" strokeWidth="1.5" strokeLinecap="round" />
+                  <line x1="66" y1="26" x2={66 + Math.round(26 * studyIntensity)} y2="24.5" stroke="#475569" strokeWidth="1.4" strokeLinecap="round" />
+                  {/* Moving Pen while studying */}
+                  <g className="animate-pen-write" style={{ transformOrigin: "82px 20px" }}>
+                    <rect x="78" y="4" width="5" height="20" rx="2" fill="#7C3AED" stroke="#3B0764" strokeWidth="1" />
+                    <polygon points="78,24 83,24 80.5,29" fill="#FBBF24" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            {/* Study Progress Chip */}
+            <div className="mt-1 flex items-center gap-1.5 rounded-full bg-violet-50/95 px-2.5 py-0.5 text-[10px] font-bold text-violet-800 ring-1 ring-violet-200/80">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isStudying ? "animate-pulse bg-emerald-500" : "bg-violet-500"
+                }`}
+              />
+              <span>{statusLabel}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
