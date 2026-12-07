@@ -279,10 +279,21 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
         <canvas ref={canvasRef} className="absolute inset-0" />
       </div>
 
-      {/* Crisp Light-Glass Bottom-Left Scroll Telemetry Pill (above <main> z-10) */}
+      {/* Ultra-slim edge scroll indicator visible across all viewports without overlapping cards */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-4 left-4 z-30 hidden items-center gap-3 rounded-full border border-violet-200/90 bg-white/88 px-3.5 py-2 shadow-lg backdrop-blur-xl sm:inline-flex"
+        className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-[3px] bg-transparent"
+      >
+        <div
+          className="h-full bg-gradient-to-r from-violet-600 via-sky-500 to-amber-500 transition-all duration-150"
+          style={{ width: `${Math.round(scrollP * 100)}%` }}
+        />
+      </div>
+
+      {/* Crisp Light-Glass Bottom-Left Scroll Telemetry Pill (2XL+ gutters only so cards never get overlapped) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-4 left-4 z-30 hidden items-center gap-3 rounded-full border border-violet-200/90 bg-white/88 px-3.5 py-2 shadow-lg backdrop-blur-xl 2xl:inline-flex"
       >
         <span className="h-2 w-2 animate-pulse rounded-full bg-violet-600" />
         <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-slate-800">
