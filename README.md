@@ -1,318 +1,286 @@
-<!--
-  TOPIO — README
-  Keep this file aligned with the implementation on the default branch.
--->
+<!-- TOPIO | Product + Engineering README -->
 
 <div align="center">
-
-  <img src="frontend/public/topio-logo.png" alt="Topio logo" width="112" />
+  <img src="frontend/public/topio-logo.png" width="104" alt="Topio logo" />
 
   <h1>TOPIO</h1>
-  <h3>Turn study material into exam-ready understanding.</h3>
-
+  <h3>From PDFs to <span>full-marks thinking.</span></h3>
+  <p><strong>Your syllabus in. Your study system out.</strong></p>
   <p>
-    An AI-powered academic intelligence workspace for CBSE students,
-    college learners, and teachers — built around the PDFs and syllabus they already have.
+    An AI-powered academic workspace for CBSE students, college learners and coaching teachers.
+    Upload learning material, choose what you need, and let purpose-built AI pipelines do the heavy lifting.
   </p>
 
   <p>
-    <a href="https://topio.vercel.app"><strong>Live App ↗</strong></a>
+    <a href="https://topio.vercel.app"><strong>✦ OPEN TOPIO</strong></a>
     &nbsp;·&nbsp;
-    <a href="#-what-topio-does">Features</a>
+    <a href="#-the-product">The product</a>
     &nbsp;·&nbsp;
-    <a href="#-architecture">Architecture</a>
+    <a href="#-under-the-hood">Architecture</a>
     &nbsp;·&nbsp;
-    <a href="#-local-development">Run locally</a>
+    <a href="#-run-it-locally">Run locally</a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/status-active%20development-7c3aed?style=for-the-badge" alt="Active development" />
-    <img src="https://img.shields.io/badge/frontend-Next.js%2015-111827?style=for-the-badge&logo=nextdotjs" alt="Next.js 15" />
-    <img src="https://img.shields.io/badge/backend-FastAPI-009688?style=for-the-badge&logo=fastapi" alt="FastAPI" />
-    <img src="https://img.shields.io/badge/AI-Gemini%20%2B%20OpenAI-4285F4?style=for-the-badge" alt="Gemini and OpenAI" />
-    <img src="https://img.shields.io/badge/database-PostgreSQL-4169E1?style=for-the-badge&logo=postgresql" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/STATUS-Active%20Development-7c3aed?style=for-the-badge" alt="Active development" />
+    <img src="https://img.shields.io/badge/Next.js-15-111827?style=for-the-badge&logo=nextdotjs" alt="Next.js 15" />
+    <img src="https://img.shields.io/badge/FastAPI-Python-009688?style=for-the-badge&logo=fastapi" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/AI-Multi--Model-4285F4?style=for-the-badge&logo=googlegemini" alt="Multi model AI" />
+    <img src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20Storage-3FCF8E?style=for-the-badge&logo=supabase" alt="Supabase" />
   </p>
-
   <p>
     <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React" />
-    <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-    <img src="https://img.shields.io/badge/Supabase-Storage%20%26%20DB-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
-    <img src="https://img.shields.io/badge/Exports-PDF%20%7C%20PPTX%20%7C%20PNG-EC4899?style=flat-square" alt="PDF PPTX PNG" />
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+    <img src="https://img.shields.io/badge/Exports-PDF%20%7C%20PPTX%20%7C%20PNG-DB2777?style=flat-square" alt="Exports" />
   </p>
+</div>
 
+<div align="center">
+  <img src="frontend/public/study-light-hero.jpg" width="100%" alt="Topio's sunlit, calm study atmosphere" />
+  <sub><em>A calmer workspace for doing the hard work of learning.</em></sub>
 </div>
 
 ---
 
-## ✦ The idea
+## ✦ The product
 
-Students shouldn't need to become prompt engineers to study effectively.
+**Topio is not another chat box with a PDF upload button.** It is an academic document pipeline: it understands the selected learning context, extracts source material, routes the task to a suitable model, validates the result, resolves diagrams and renders useful study assets.
 
-Topio takes chapter PDFs, NCERT material, syllabus documents, and optional exam references and turns them into structured learning resources. Users choose their academic track and output; purpose-built generation pipelines handle the extraction, prompting, validation, diagrams, and export.
+| | **SCHOOL · CBSE 6–12** | **COLLEGE · UG / B.TECH** |
+|:--|:--|:--|
+| **Learn** | Detailed notes with class-aware explanations | Deep conceptual notes, derivations and worked numericals |
+| **Revise** | Cheat sheets, key definitions and formulas | Formula sheets, derivations and exam-focused points |
+| **Practice** | CBSE/coaching-style question papers and answer keys | Basic → Medium → Hard practice and assignment solutions |
+| **Teach** | Branded papers for coaching workflows | Presentation-ready notes and technical explanations |
+| **Language** | Formal English / Hinglish | Formal English / Hinglish |
 
-**Upload the material. Choose the outcome. Study.**
+### The outputs
 
-Topio is designed for the realities of Indian classrooms and university exams: CBSE-style question patterns, B.Tech derivations, programming walkthroughs, Hinglish explanations, teacher-ready papers, and documents that are meant to be printed or presented.
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="25%"><h2>📚</h2><strong>Notes</strong><br/><sub>Screen + PDF + PPTX</sub></td>
+      <td align="center" width="25%"><h2>⚡</h2><strong>Cheat sheets</strong><br/><sub>PDF + PNG</sub></td>
+      <td align="center" width="25%"><h2>📝</h2><strong>Question papers</strong><br/><sub>Paper + answer key</sub></td>
+      <td align="center" width="25%"><h2>🧩</h2><strong>Solutions</strong><br/><sub>Structured explanations</sub></td>
+    </tr>
+  </table>
+</div>
 
-## ✨ What Topio does
+**School workflows**
+- Detailed notes with class-appropriate explanations, examples, formulas and exam keywords.
+- CBSE/coaching question-paper generation with configurable marks and difficulty, structured sections, internal choices and a separate answer key.
+- Institute branding for question papers: name, logo, header and watermark.
 
-<table>
-  <tr>
-    <td width="50%">
-      <h3>📘 School · CBSE Classes 6–12</h3>
-      <ul>
-        <li>Detailed, beginner-friendly notes in Formal English or Hinglish.</li>
-        <li>Chapter-wise explanations, key terms, worked examples, formulas, and practice questions.</li>
-        <li>CBSE/coaching-style question papers with configurable marks and difficulty.</li>
-        <li>Structured sections, Assertion–Reason, case studies, internal choices, and marking schemes.</li>
-        <li>Teacher branding for test papers: institute name, logo, headers, and watermark.</li>
-      </ul>
-    </td>
-    <td width="50%">
-      <h3>🎓 College · UG / B.Tech</h3>
-      <ul>
-        <li>In-depth, zero-to-hero conceptual notes.</li>
-        <li>Step-by-step derivations, solved numericals, comparison tables, and code walkthroughs.</li>
-        <li>Basic → Medium → Hard practice and university-style questions.</li>
-        <li>Optional PYQ upload to calibrate the academic depth and exam style.</li>
-        <li>Assignment PDF/question solving with structured, point-wise solutions.</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <h3>🧾 Revision formats</h3>
-      <ul>
-        <li>Vertical revision cheat sheets.</li>
-        <li>Formula cards, definitions, high-yield points, and quick comparisons.</li>
-        <li>PDF and phone-friendly PNG exports.</li>
-      </ul>
-    </td>
-    <td>
-      <h3>🖥️ Teaching & presentation</h3>
-      <ul>
-        <li>Editable PowerPoint decks for notes.</li>
-        <li>Readable mathematical notation through KaTeX.</li>
-        <li>Source figures and resolved diagrams embedded into generated material.</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+**College workflows**
+- Zero-to-hero explanations for UG and B.Tech subjects.
+- Step-by-step derivations, calculations, comparison tables and programming walkthroughs.
+- Optional previous-year paper upload to calibrate the level and style of generated material.
+- Assignment question solving with structured answers.
 
-### Output matrix
+> **Scope clarity:** College PYQs are optional reference material for calibration. Topio does not currently provide a college PYQ database or college test-paper generator.
 
-| Output | School | College |
-|---|:---:|:---:|
-| Detailed notes | ✓ | ✓ |
-| Editable PPTX | ✓ | ✓ |
-| Revision cheat sheet (PDF + PNG) | ✓ | ✓ |
-| Board / coaching question paper | ✓ | — |
-| Separate marking scheme / answer key | ✓ | — |
-| Assignment solutions | — | ✓ |
-| Optional PYQ calibration | — | ✓ |
+## ✨ The details that make it Topio
 
-> **Scope note:** College PYQ upload is an optional reference for calibration; it is not a college PYQ database or a college test-paper generator.
+<details open>
+<summary><strong>01 · Multi-document intelligence</strong></summary>
+<br/>
+Upload up to <strong>10 PDFs per request</strong> (25 MB per PDF). Topio extracts page-aware text, combines source context, hashes the input bundle and crops native figures using PyMuPDF.
+</details>
 
-## 🧠 Built for learning, not just summarising
+<details>
+<summary><strong>02 · Source-aware diagrams</strong></summary>
+<br/>
+Existing figures are cropped from the uploaded PDFs and tracked in a diagram manifest. The generation and export pipeline resolves those assets into the final document instead of treating technical diagrams as decorative AI artwork.
+</details>
 
-Topio's generation pipelines are designed to produce useful academic material rather than a short paraphrase of the source.
+<details>
+<summary><strong>03 · A model router, not a model dependency</strong></summary>
+<br/>
+A provider abstraction routes supported tasks across OpenAI and Google Gemini. In hybrid mode, School Notes and Cheat Sheets can use <code>gpt-4o-mini</code>; Gemini handles CBSE papers, College Notes and assignment solutions. Supported OpenAI failures can fall back to Gemini.
+</details>
 
-- **Zero-to-hero teaching:** introduce prerequisites and explain unfamiliar terms before using them.
-- **Exam-aware structure:** include definitions, keywords, worked answers, derivations, and question practice where relevant.
-- **Programming depth:** explain prerequisites, provide complete working examples, walk through code, and show dry runs where the topic requires them.
-- **Math-aware content:** preserve equations and render LaTeX through KaTeX-compatible document templates.
-- **Language control:** Formal English or Roman-script Hinglish, depending on the selected workflow.
-- **Structured output:** model responses are parsed into typed document schemas before rendering.
+<details>
+<summary><strong>04 · Academic structure before pretty exports</strong></summary>
+<br/>
+Model responses are parsed into typed Pydantic document schemas and checked with task-specific validators. A targeted repair attempt is available when the first response fails validation. CBSE paper validation checks the requested total marks.
+</details>
 
-## 🪄 Document intelligence
+<details>
+<summary><strong>05 · Three document themes</strong></summary>
+<br/>
 
-### Multi-PDF ingestion
-
-The ingestion API accepts up to **10 PDFs per request**, with a **25 MB per-file limit**. Topio extracts page-aware text, calculates input hashes, and builds a combined source context.
-
-Syllabus images/PDFs and optional college PYQ references have separate ingestion flows and limits.
-
-### Diagram handling
-
-Topio uses PyMuPDF to inspect uploaded PDFs and crop native figures/diagram regions. A diagram manifest tracks source metadata such as file/page references and asset paths. The generation pipeline can reference extracted assets; a web-image fallback is also available for diagram references that do not map to an uploaded figure.
-
-The goal is to preserve useful source visuals instead of asking an LLM to fabricate technical diagrams.
-
-### Class-adaptive document themes
-
-| Theme band | Intended audience | Visual direction |
-|---|---|---|
+| Theme | Audience | Design intent |
+|:--|:--|:--|
 | `classes_6_8` | Classes 6–8 | Larger, approachable, more visual |
 | `classes_9_12` | Classes 9–12 | Structured, exam-focused, formula-forward |
-| `college` | UG / B.Tech | Minimal technical layouts for equations, tables, derivations, and code |
+| `college` | UG / B.Tech | Minimal technical layouts for equations, tables and code |
 
-PDF and PPTX rendering are handled separately so the output format can use the right layout rules.
+PDF, PPTX and PNG are rendered through dedicated export paths.
+</details>
 
-## 🏗️ Architecture
+<details>
+<summary><strong>06 · A living landing experience</strong></summary>
+<br/>
+The landing page pairs a light editorial study aesthetic with a scroll-responsive canvas, floating visual details, parallax and motion-led feature sections. Motion respects the need to keep the actual study workspace readable.
+</details>
 
-Topio is a **modular monolith**: one Next.js frontend, one FastAPI backend, and a PostgreSQL/Supabase data layer. AI providers, document ingestion, validation, and rendering are separated into backend services.
+## 🧭 Under the hood
+
+Topio is structured as a modular monolith: a Next.js application, a FastAPI service layer and a Supabase/PostgreSQL data layer. AI providers, ingestion, validation, caching and rendering remain separated backend concerns.
 
 ```mermaid
 flowchart TB
-    U[Student / Teacher] --> FE[Next.js App Router]
-    FE --> API[FastAPI v1]
-    API --> AUTH[Authentication & Role Gating]
-    API --> INGEST[PDF / Syllabus / PYQ Ingestion]
-    INGEST --> EXTRACT[PyMuPDF Extraction]
-    EXTRACT --> CONTEXT[Page-aware Source Context]
-    CONTEXT --> ROUTER[LLM Router]
-    ROUTER --> OA[OpenAI gpt-4o-mini]
-    ROUTER --> GE[Google Gemini]
-    OA --> VALIDATE[Pydantic + Domain Validation]
-    GE --> VALIDATE
-    VALIDATE --> DIAGRAMS[Diagram Resolver]
-    DIAGRAMS --> RENDER[PDF / PPTX / PNG Renderers]
-    RENDER --> STORE[(Supabase Storage)]
-    API <--> DB[(PostgreSQL)]
-    DB --> CACHE[Request-hash Cache]
-    DB --> QUOTA[Daily Usage Quota]
-    FE --> STORE
+    USER["Student / Teacher"] --> WEB["Next.js 15 · React 19"]
+    WEB --> API["FastAPI · /v1"]
+    API --> AUTH["Auth · Google OAuth · Role gating"]
+    API --> INGEST["Multi-PDF / NCERT / Syllabus / PYQ"]
+    INGEST --> EXTRACT["PyMuPDF · Text + Figure Cropping"]
+    EXTRACT --> CONTEXT["Source Context · Page Metadata"]
+    CONTEXT --> ROUTER["Multi-Model LLM Router"]
+    ROUTER --> OPENAI["OpenAI · gpt-4o-mini"]
+    ROUTER --> GEMINI["Google Gemini"]
+    OPENAI --> VALIDATE["Pydantic · Domain Validators"]
+    GEMINI --> VALIDATE
+    VALIDATE --> RESOLVE["Diagram Resolver"]
+    RESOLVE --> EXPORT["PDF · PPTX · PNG"]
+    EXPORT --> STORAGE[("Supabase Storage")]
+    API <--> DB[("PostgreSQL")]
+    DB --> CACHE["Request-hash Cache"]
+    DB --> QUOTA["Daily Usage"]
+    WEB --> STORAGE
 ```
 
-### Generation lifecycle
+### A generation, end to end
 
 ```mermaid
 sequenceDiagram
-    actor User
-    participant Web as Next.js
+    actor Learner
+    participant UI as Next.js
     participant API as FastAPI
-    participant Ingest as PDF Ingestion
-    participant Cache as Cache / Quota
-    participant LLM as Model Router
-    participant Render as Export Engine
+    participant PDF as Ingestion
+    participant C as Cache + Quota
+    participant AI as LLM Router
+    participant X as Export Engine
 
-    User->>Web: Select mode, settings and source files
-    Web->>API: Submit source + generation request
-    API->>Ingest: Extract text, hashes and diagrams
-    Ingest-->>API: Structured source context
-    API->>Cache: Check request hash
+    Learner->>UI: Select mode, language and output
+    UI->>API: Submit source context and settings
+    API->>PDF: Extract text, hashes and figures
+    PDF-->>API: Combined source context
+    API->>C: Look up deterministic request hash
     alt Cache hit
-        Cache-->>API: Reuse structured output
+        C-->>API: Reuse structured document
     else Cache miss
-        API->>Cache: Consume daily credit
-        API->>LLM: Generate typed academic document
-        LLM-->>API: Structured model response
-        API->>API: Validate schema and academic constraints
-        API->>Cache: Store reusable output
+        API->>C: Consume daily generation credit
+        API->>AI: Generate typed academic content
+        AI-->>API: Structured response
+        API->>API: Validate + repair if required
+        API->>C: Persist reusable result
     end
-    API->>Render: Render requested artifacts
-    Render-->>Web: PDF / PPTX / PNG URLs
-    Web-->>User: Preview and download
+    API->>X: Render requested formats
+    X-->>UI: PDF / PPTX / PNG artifact URLs
+    UI-->>Learner: Preview and download
 ```
 
-### AI routing
+### AI routing at a glance
 
-The backend uses a provider abstraction rather than coupling document generation to a single model vendor.
+| Output pipeline | Provider selection |
+|:--|:--|
+| School Notes | OpenAI in hybrid mode with a usable key; otherwise Gemini |
+| Cheat Sheet | OpenAI in hybrid mode with a usable key; otherwise Gemini |
+| CBSE Question Paper | Gemini |
+| College Notes | Gemini |
+| Assignment Solutions | Gemini |
 
-| Pipeline | Routing behaviour |
-|---|---|
-| School notes | OpenAI when a usable key is configured in hybrid mode; otherwise Gemini |
-| Cheat sheet | OpenAI when a usable key is configured in hybrid mode; otherwise Gemini |
-| College notes | Gemini |
-| CBSE question paper | Gemini |
-| College assignment solutions | Gemini |
+The Gemini model is environment-configurable (repository default: `gemini-3-flash-preview`). Provider selection and fallback behaviour are implemented in the backend router.
 
-Current code defaults include `gpt-4o-mini` and `gemini-3-flash-preview`. Actual model selection depends on environment configuration and the configured provider mode.
+## 🧰 The stack
 
-### Validation before rendering
+| Layer | Tools |
+|:--|:--|
+| Web application | Next.js 15 · React 19 · TypeScript 5.7 |
+| Styling & interaction | Tailwind CSS 4 · Lucide |
+| Math | KaTeX |
+| API | Python 3.11+ · FastAPI · Uvicorn |
+| Contracts & validation | Pydantic v2 |
+| Document ingestion | PyMuPDF · python-multipart |
+| AI | Google Gen AI SDK · OpenAI SDK |
+| PDF / PNG | Playwright · Chromium · HTML templates |
+| PowerPoint | python-pptx |
+| Image processing | Pillow · Matplotlib |
+| Auth & persistence | Supabase · PostgreSQL · JWT |
+| Deployment | Vercel · Render |
 
-Generated documents are validated against Pydantic schemas and output-specific checks. The router supports a targeted repair attempt when the initial response fails validation. CBSE paper validation checks the generated paper against the requested total marks.
-
-The renderers consume typed document objects — they do not ask the model to write arbitrary PDF or PowerPoint files.
-
-## ⚙️ Technology stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | Next.js 15, React 19, TypeScript |
-| Styling & UI | Tailwind CSS 4, custom component system, Lucide |
-| Math rendering | KaTeX |
-| Backend API | Python 3.11+, FastAPI, Uvicorn |
-| Validation | Pydantic v2 |
-| PDF ingestion | PyMuPDF, python-multipart |
-| AI providers | Google Gen AI SDK, OpenAI SDK |
-| PDF / PNG export | Playwright, Chromium, HTML templates, KaTeX |
-| PowerPoint export | python-pptx |
-| Image processing | Pillow, Matplotlib |
-| Auth & data | Supabase, PostgreSQL, JWT |
-| Deployment | Vercel (frontend), Render (backend) |
-
-## 📁 Repository map
+## 🗂️ Repository map
 
 ```text
 Topio/
 ├── frontend/
-│   ├── public/                  # Brand assets and study-scene images
+│   ├── public/                       # Logo, study imagery and static assets
 │   └── src/
-│       ├── app/                 # App Router pages and layouts
+│       ├── app/                      # Next.js App Router
 │       ├── components/
-│       │   ├── landing/         # Intro, animated study canvas, landing sections
-│       │   ├── auth/            # Student / teacher authentication UI
-│       │   └── workspace/       # Studio, uploads and generation controls
-│       └── lib/                 # API client, schemas and frontend utilities
+│       │   ├── landing/              # Intro + animated study canvas
+│       │   ├── auth/                 # Student / teacher auth experience
+│       │   └── workspace/            # Studio + upload workflow
+│       └── lib/                      # API and frontend utilities
 │
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/              # Auth, ingestion, generation, exports, quota
-│   │   ├── core/                # Settings, auth, hashing, Supabase client
-│   │   ├── schemas/              # Typed request and document contracts
+│   │   ├── api/v1/                   # Auth, ingestion, generation, exports, quota
+│   │   ├── core/                     # Settings, auth, hashing, Supabase
+│   │   ├── schemas/                  # Typed requests and document contracts
 │   │   └── services/
-│   │       ├── llm/             # Provider clients, router, prompts, validators
-│   │       ├── pdf_ingest/      # Extraction, diagram cropping and resolution
-│   │       ├── cache_and_quota/ # Request cache and daily credits
-│   │       └── renderers/       # PDF, PNG and PPTX export
+│   │       ├── llm/                  # Providers, router, prompts, validators
+│   │       ├── pdf_ingest/           # Extraction, cropping, diagram resolution
+│   │       ├── cache_and_quota/      # Cache + daily credit enforcement
+│   │       └── renderers/            # PDF, PNG and PPTX
 │   ├── tests/
 │   └── pyproject.toml
 │
 ├── supabase/
-│   └── migrations/              # Core schema, policies and database functions
-│
-├── SCHEMA_CONTRACT.md           # Cross-layer JSON contract
+│   └── migrations/                   # Database migrations and policies
+├── SCHEMA_CONTRACT.md                # Shared document schema contract
 └── README.md
 ```
 
-## 🚀 Local development
+## 🚀 Run it locally
 
-### Prerequisites
+### Requirements
 
-- Node.js compatible with the Next.js 15 toolchain
-- Python **3.11+**
-- npm
-- A Google Gemini API key
-- An OpenAI API key if you want OpenAI routing for supported pipelines
-- Supabase project credentials for persistent auth/data/storage features
+- Node.js and npm
+- Python 3.11+
+- Google Gemini API key
+- OpenAI API key for OpenAI-enabled hybrid routing
+- Supabase project credentials for persistent auth, database and storage
 
-### 1. Clone the repository
+### 1. Clone
 
 ```bash
 git clone https://github.com/pra27-06/Topio.git
 cd Topio
 ```
 
-### 2. Configure the backend
+### 2. Backend
 
 ```bash
 cd backend
 cp .env.example .env
+python -m pip install -e ".[dev]"
+python -m playwright install chromium
+uvicorn app.main:app --reload --port 8000
 ```
 
-Configure the values in `backend/.env`:
+Configure the values in `backend/.env`. The main settings include:
 
 ```dotenv
-# Runtime
 ENVIRONMENT=development
 FRONTEND_ORIGIN=http://localhost:3000
 
-# Local development only — never enable in production
+# Local development only. Keep false in production.
 DEV_BYPASS_AUTH=true
 
-# AI provider routing
 LLM_PROVIDER_MODE=hybrid
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
@@ -320,44 +288,27 @@ GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3-flash-preview
 GEMINI_MAX_OUTPUT_TOKENS=65536
 
-# Supabase — required for persistent shared data and storage
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 SUPABASE_JWT_SECRET=
+GOOGLE_CLIENT_ID=
 
-# Optional diagram image search provider
 SERPER_API_KEY=
 ```
 
-Install the backend and development dependencies:
+### 3. Frontend
 
-```bash
-python -m pip install -e ".[dev]"
-python -m playwright install chromium
-```
-
-Start the API:
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-The backend health endpoints are:
-
-- `http://localhost:8000/health`
-- `http://localhost:8000/docs` — interactive OpenAPI docs
-
-### 3. Configure the frontend
-
-Open a second terminal:
+Open another terminal:
 
 ```bash
 cd frontend
 cp .env.example .env.local
+npm install
+npm run dev
 ```
 
-Set `frontend/.env.local`:
+Set the frontend's public API and Supabase values in `frontend/.env.local`:
 
 ```dotenv
 NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -366,119 +317,111 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=
 ```
 
-Install and run:
-
-```bash
-npm install
-npm run dev
-```
-
 Open **http://localhost:3000**.
 
-### 4. Useful checks
-
-Frontend:
+### 4. Verify your changes
 
 ```bash
+# Frontend
 cd frontend
 npm run typecheck
 npm run build
-```
 
-Backend:
-
-```bash
+# Backend
 cd backend
 python -m pytest -v
 ```
 
+API health checks:
+
+- `GET /health`
+- `GET /v1/ping`
+- Interactive API docs: `http://localhost:8000/docs`
+
 ## 🔌 API surface
 
-The FastAPI application mounts its v1 router under `/v1`.
+The FastAPI v1 router is mounted at `/v1`.
 
-| Route | Purpose |
-|---|---|
-| `GET /health` | Backend health check |
-| `GET /v1/ping` | API v1 readiness |
-| `POST /v1/auth/signup` | Email/password account creation |
-| `POST /v1/auth/login` | Email/password login |
-| `POST /v1/auth/google` | Google ID-token verification |
-| `POST /v1/pdfs/ingest` | Multi-PDF extraction and diagram cropping |
-| `POST /v1/pdfs/syllabus-extract` | Syllabus image/PDF extraction |
-| `POST /v1/pdfs/pyq-extract` | Optional previous-paper extraction |
-| `POST /v1/generate` | Generate a typed academic document |
-| `GET /v1/exports/{job_id}/pdf` | PDF export |
-| `GET /v1/exports/{job_id}/pptx` | PPTX export when supported |
-| `GET /v1/exports/{job_id}/png` | PNG export when supported |
+| Method | Endpoint | Responsibility |
+|:--|:--|:--|
+| `POST` | `/v1/auth/signup` | Email/password signup |
+| `POST` | `/v1/auth/login` | Email/password login |
+| `POST` | `/v1/auth/google` | Google ID-token verification |
+| `POST` | `/v1/pdfs/ingest` | Multi-PDF extraction + diagram cropping |
+| `GET` | `/v1/pdfs/ncert/catalog` | NCERT Classes 6–12 catalog |
+| `POST` | `/v1/pdfs/ncert/prepare` | Prepare selected NCERT chapters |
+| `POST` | `/v1/pdfs/ncert/ingest` | Ingest selected NCERT chapters |
+| `POST` | `/v1/pdfs/syllabus-extract` | Syllabus image/PDF extraction |
+| `POST` | `/v1/pdfs/pyq-extract` | Optional reference-paper extraction |
+| `POST` | `/v1/generate` | Generate and render academic material |
+| `GET` | `/v1/exports/{job_id}/pdf` | Download PDF |
+| `GET` | `/v1/exports/{job_id}/pptx` | Download PPTX |
+| `GET` | `/v1/exports/{job_id}/png` | Download PNG |
+| `GET` | `/v1/me/quota` | Current daily quota |
 
-See the live OpenAPI docs on your running backend for the current request and response contracts.
+For exact request and response contracts, use the OpenAPI docs from the running backend.
 
-## 💸 Caching & usage economics
+## 💸 Built with cost-awareness
 
-Topio is designed to avoid paying for the same generation repeatedly.
+- **Deterministic request hashing** uses source PDF hashes and generation settings to identify repeat work.
+- **Cache-first generation** reuses structured output before calling a model.
+- **Export reuse** allows cached structured content to be rendered into supported formats without a fresh LLM call.
+- **Daily quota** defaults to 3 fresh generations for free accounts when the Supabase-backed quota is configured.
+- **Atomic credit consumption** is backed by the `consume_daily_credit` PostgreSQL RPC.
 
-- A deterministic request hash is computed from source PDF hashes and generation settings.
-- A cache hit reuses the structured document instead of invoking the LLM again.
-- Re-rendering or applying institute branding can happen from cached structured output.
-- Daily free usage is enforced through a PostgreSQL RPC when the Supabase-backed quota service is configured.
-- The current default free allowance is **3 fresh generations per day**.
+A generation is not the same as an export. Re-downloading or rendering an existing structured result should not require another model generation.
 
-A generation and an export are different operations: the same structured result can produce multiple supported artifacts without requiring a fresh model response.
+## 🔐 Security checklist
 
-## 🔐 Security notes
-
-- Keep API keys and service-role credentials on the backend only.
-- Never commit `.env`, `.env.local`, OAuth secrets, or Supabase service-role keys.
+- Keep provider API keys and Supabase service-role credentials on the backend.
+- Never commit `.env`, `.env.local`, OAuth secrets or private student documents.
 - Set `DEV_BYPASS_AUTH=false` in staging and production.
-- Configure Google OAuth redirect origins and callback URLs for the deployed domains.
-- Keep uploaded documents and generated artifacts in private storage buckets; expose downloads through controlled endpoints or short-lived signed URLs.
-- Apply and verify the Supabase migrations and Row Level Security policies before enabling shared production data.
+- Configure Google OAuth allowed origins and callback URLs for each deployed domain.
+- Keep user uploads and generated files in private storage buckets; serve downloads through controlled endpoints or short-lived signed URLs.
+- Apply and verify Supabase migrations and Row Level Security policies before enabling shared production data.
 
-## 🧪 Testing philosophy
+## 🧪 Engineering quality
 
-The backend test suite covers core contracts such as schemas/prompts, generation, caching/quota, authentication, and optional PYQ calibration. Run the complete suite locally before deploying changes.
+The backend test suite includes coverage for schemas and prompts, generation, cache/quota behaviour, authentication and optional PYQ calibration.
 
-For a feature change, add or update tests for:
-1. Request and response schema validation.
-2. Source extraction and page/diagram references.
-3. Cache-key behaviour.
-4. Quota behaviour on cache hits and misses.
-5. Export generation and artifact availability.
+When changing a feature, add regression coverage for:
+- Request and response contracts.
+- Extraction, page references and diagram manifests.
+- Cache-key changes and cache-hit behaviour.
+- Quota consumption on cache misses.
+- Export artifact creation and availability.
 
-## 🗺️ Product direction
+## 🛣️ What's next
 
-Topio is under active development. The current focus is improving reliability across the complete academic workflow:
+Topio is actively evolving. Current engineering priorities are reliability, not feature sprawl:
 
-- More robust extraction for scanned and complex PDFs.
-- Better source-to-answer traceability.
-- Stronger validation for question-paper structure and marking schemes.
-- More resilient generation and export jobs.
-- Better document previews and library workflows.
+- More resilient extraction for scanned and complex PDFs.
+- Stronger source-to-answer traceability.
+- More robust question-paper and marking-scheme validation.
+- Reliable generation and export behaviour under real-world workloads.
+- Better previews and document-library workflows.
 
-Features should be described as shipped only after they are present in the default branch and verified end-to-end.
+Only features verified in the default branch should be described as shipped.
 
 ## 🤝 Contributing
 
-Issues and focused pull requests are welcome.
+Focused issues and pull requests are welcome.
 
-Before opening a PR:
-- Keep prompts and Pydantic schemas in sync.
-- Update `SCHEMA_CONTRACT.md` when document contracts change.
-- Add regression tests for generation and rendering behaviour.
-- Never include secrets, private student documents, or copyrighted textbook PDFs in commits.
+1. Keep prompt definitions and Pydantic schemas aligned.
+2. Update `SCHEMA_CONTRACT.md` when shared document contracts change.
+3. Add tests for generation, validation and rendering changes.
+4. Never commit secrets, private student data or copyrighted textbook PDFs.
 
-## 📄 License
+## 📜 License
 
-No license is currently specified in this repository. All rights remain with the respective copyright holders unless a license is added.
+No repository license is currently specified. All rights remain with their respective owners unless and until a license is added.
 
 ---
 
 <div align="center">
-
-  <h3>Less prompt engineering. More actual learning.</h3>
-  <p><strong>Built for the way India studies.</strong></p>
-  <a href="https://topio.vercel.app">Explore Topio ↗</a>
+  <h2>Less prompt engineering. More actual learning.</h2>
+  <p><strong>Built for the way India studies. ✦</strong></p>
+  <a href="https://topio.vercel.app"><strong>Experience Topio →</strong></a>
   <br/><br/>
-  <sub>Made with intent, iteration, and a lot of PDFs.</sub>
-
+  <sub>Designed with intent. Engineered for the exam hall.</sub>
 </div>
