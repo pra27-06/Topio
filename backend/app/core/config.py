@@ -15,11 +15,12 @@ class Settings(BaseSettings):
     dev_bypass_user_id: str = "00000000-0000-0000-0000-000000000001"
     dev_bypass_user_email: str = "dev@topio.local"
 
-    # Supabase
+    # Supabase & Google OAuth
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
+    google_client_id: str = ""
 
     # Multi-Model Router ("hybrid" uses OpenAI when valid key is set + auto-falls back to Gemini)
     llm_provider_mode: Literal["gemini_only", "hybrid"] = "hybrid"

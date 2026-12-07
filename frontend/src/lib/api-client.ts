@@ -222,6 +222,22 @@ export async function authLogin(payload: {
   return res.json();
 }
 
+export async function authGoogle(payload: {
+  id_token: string;
+  role: "student" | "teacher";
+}): Promise<AuthTokenResponse> {
+  const res = await fetch(`${API_BASE_URL}/v1/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Google sign-in failed.");
+  }
+  return res.json();
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

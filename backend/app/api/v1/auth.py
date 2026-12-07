@@ -13,10 +13,12 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.core.auth import get_app_jwt_secret, sign_hs256_jwt
+from app.core.config import get_settings
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -35,6 +37,11 @@ class SignUpRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(..., min_length=4, max_length=160)
     password: str = Field(..., min_length=6, max_length=128)
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(..., min_length=20, max_length=4096)
+    role: Literal["student", "teacher"] = "student"
 
 
 class AuthTokenResponse(BaseModel):
@@ -138,4 +145,75 @@ def login(req: LoginRequest) -> AuthTokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password. If you do not have an account yet, click Create Account.",
         )
+    return _issue_token(user_record)
+
+
+@router.post("/google", response_model=AuthTokenResponse, status_code=status.HTTP_200_OK)
+async def google_login(req: GoogleAuthRequest) -> AuthTokenResponse:
+    """Verify a signed Google ID token and issue a Topio HS256 session JWT."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": req.id_token},
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Unable to reach Google verification service: {exc}",
+        ) from exc
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google credential.",
+        )
+
+    info = resp.json()
+    email_verified = info.get("email_verified") in (True, "true", "True")
+    norm_email = str(info.get("email", "")).strip().lower()
+    if not email_verified or not norm_email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account must have a verified email address.",
+        )
+
+    settings = get_settings()
+    if settings.google_client_id and str(info.get("aud", "")) != settings.google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google token audience does not match this Topio app.",
+        )
+
+    try:
+        if float(info.get("exp", 0)) < time.time():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google session expired. Please try again.",
+            )
+    except (TypeError, ValueError):
+        pass
+
+    google_name = str(info.get("name", "")).strip()
+    fallback_name = "Teacher Studio" if req.role == "teacher" else "Student Learner"
+
+    with _USERS_LOCK:
+        users = _load_users()
+        existing = users.get(norm_email)
+        if existing:
+            if not existing.get("full_name") and google_name:
+                existing["full_name"] = google_name
+            user_record = existing
+        else:
+            user_record = {
+                "user_id": str(uuid.uuid4()),
+                "email": norm_email,
+                "full_name": google_name or fallback_name,
+                "role": req.role,
+                "auth_provider": "google",
+                "password_hash": "",
+            }
+            users[norm_email] = user_record
+        _save_users(users)
+
     return _issue_token(user_record)

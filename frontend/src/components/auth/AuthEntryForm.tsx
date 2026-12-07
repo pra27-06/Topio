@@ -29,7 +29,7 @@ export function AuthEntryForm({
   compact = false,
 }: AuthEntryFormProps) {
   const router = useRouter();
-  const { signIn, signUp } = useWorkspace();
+  const { signIn, signUp, signInWithGoogle } = useWorkspace();
 
   const [tab, setTab] = useState<"signin" | "signup">(defaultTab);
   const [role, setRole] = useState<AccountRole>(defaultRole);
@@ -37,8 +37,21 @@ export function AuthEntryForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  async function handleGoogleContinue() {
+    setError(null);
+    setInfo(null);
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle({ role });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not launch Google sign-in.");
+      setGoogleLoading(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -177,6 +190,54 @@ export function AuthEntryForm({
           </div>
         </div>
       )}
+
+      {/* Instant Google Sign-In / Google Account Creation */}
+      <div>
+        <button
+          type="button"
+          onClick={() => void handleGoogleContinue()}
+          disabled={submitting || googleLoading}
+          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300/90 bg-white py-2.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-4 w-4 shrink-0"
+          >
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.28v3.1A12 12 0 0 0 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.28a7.21 7.21 0 0 1 0-4.56V6.62H1.28a12 12 0 0 0 0 10.76l4-3.1Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.85 3.6-4.96 6.72-4.96Z"
+            />
+          </svg>
+          <span>
+            {googleLoading
+              ? "Opening Google..."
+              : tab === "signin"
+                ? "Continue with Google"
+                : `Create ${role === "teacher" ? "Teacher" : "Student"} Account with Google`}
+          </span>
+        </button>
+
+        <div className="relative mt-3 flex items-center justify-center">
+          <span className="h-px w-full bg-slate-200" />
+          <span className="bg-white px-2.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+            or use email
+          </span>
+          <span className="h-px w-full bg-slate-200" />
+        </div>
+      </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-2.5 text-xs">
         {tab === "signup" && (

@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import {
+  authGoogle,
   authLogin,
   authSignUp,
   clearStoredAuthToken,
@@ -54,6 +55,7 @@ interface WorkspaceContextValue {
   accountRole: AccountRole;
   isAuthenticated: boolean;
   authReady: boolean;
+  googleAuthConfigured: boolean;
   setAccountRole: (role: AccountRole) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (
@@ -61,6 +63,8 @@ interface WorkspaceContextValue {
     password: string,
     options?: { role?: AccountRole; fullName?: string },
   ) => Promise<string | null>;
+  signInWithGoogle: (options?: { role?: AccountRole }) => Promise<void>;
+  completeGoogleIdToken: (idToken: string, role?: AccountRole) => Promise<void>;
   signOut: () => Promise<void>;
   refreshQuota: () => Promise<void>;
   setQuotaRemaining: (remaining: number | null, dailyLimit?: number | null) => void;
@@ -95,6 +99,32 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const authConfigured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+  const googleClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim();
+  const googleAuthConfigured = authConfigured || Boolean(googleClientId);
+
+  const persistBackendSession = useCallback(
+    (res: { access_token: string; email: string; full_name: string; role: AccountRole }) => {
+      setStoredAuthToken(res.access_token);
+      setUserEmail(res.email);
+      setUserName(res.full_name || null);
+      setAccountRoleState(res.role);
+      setStudioTrackState(res.role === "teacher" ? "teacher" : "school_student");
+      if (res.role === "teacher") {
+        setModeState("school_cbse");
+      }
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(
+          LOCAL_SESSION_KEY,
+          JSON.stringify({
+            email: res.email,
+            fullName: res.full_name,
+            role: res.role,
+          }),
+        );
+      }
+    },
+    [],
   );
 
   const refreshQuota = useCallback(async () => {
@@ -218,24 +248,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const normalizedEmail = email.trim().toLowerCase();
       if (!authConfigured) {
         const res = await authLogin({ email: normalizedEmail, password });
-        setStoredAuthToken(res.access_token);
-        setUserEmail(res.email);
-        setUserName(res.full_name || null);
-        setAccountRoleState(res.role);
-        setStudioTrackState(res.role === "teacher" ? "teacher" : "school_student");
-        if (res.role === "teacher") {
-          setModeState("school_cbse");
-        }
-        if (typeof window !== "undefined") {
-          window.localStorage.setItem(
-            LOCAL_SESSION_KEY,
-            JSON.stringify({
-              email: res.email,
-              fullName: res.full_name,
-              role: res.role,
-            }),
-          );
-        }
+        persistBackendSession(res);
         await refreshQuota();
         return;
       }
@@ -248,7 +261,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (error) throw new Error(error.message);
       await refreshQuota();
     },
-    [authConfigured, refreshQuota],
+    [authConfigured, persistBackendSession, refreshQuota],
   );
 
   const signUp = useCallback(
@@ -268,24 +281,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           full_name: cleanName,
           role: chosenRole,
         });
-        setStoredAuthToken(res.access_token);
-        setUserEmail(res.email);
-        setUserName(res.full_name);
-        setAccountRoleState(res.role);
-        setStudioTrackState(res.role === "teacher" ? "teacher" : "school_student");
-        if (res.role === "teacher") {
-          setModeState("school_cbse");
-        }
-        if (typeof window !== "undefined") {
-          window.localStorage.setItem(
-            LOCAL_SESSION_KEY,
-            JSON.stringify({
-              email: res.email,
-              fullName: res.full_name,
-              role: res.role,
-            }),
-          );
-        }
+        persistBackendSession(res);
         await refreshQuota();
         return null;
       }
@@ -312,7 +308,64 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       await refreshQuota();
       return null;
     },
-    [authConfigured, refreshQuota],
+    [authConfigured, persistBackendSession, refreshQuota],
+  );
+
+  const completeGoogleIdToken = useCallback(
+    async (idToken: string, role?: AccountRole) => {
+      const chosenRole: AccountRole = role === "teacher" ? "teacher" : "student";
+      const res = await authGoogle({ id_token: idToken, role: chosenRole });
+      persistBackendSession(res);
+      await refreshQuota();
+    },
+    [persistBackendSession, refreshQuota],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (options?: { role?: AccountRole }) => {
+      if (typeof window === "undefined") return;
+      const chosenRole: AccountRole = options?.role === "teacher" ? "teacher" : "student";
+      window.sessionStorage.setItem("topio_pending_oauth_role", chosenRole);
+
+      if (authConfigured) {
+        const supabase = createClient();
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${window.location.origin}/auth/callback?role=${chosenRole}`,
+            queryParams: {
+              access_type: "offline",
+              prompt: "select_account",
+            },
+          },
+        });
+        if (error) throw new Error(error.message);
+        return;
+      }
+
+      if (googleClientId) {
+        const nonceBytes = new Uint8Array(16);
+        window.crypto.getRandomValues(nonceBytes);
+        const nonce = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        window.sessionStorage.setItem("topio_google_nonce", nonce);
+        const params = new URLSearchParams({
+          client_id: googleClientId,
+          redirect_uri: `${window.location.origin}/auth/google/callback`,
+          response_type: "id_token",
+          scope: "openid email profile",
+          nonce,
+          prompt: "select_account",
+          state: chosenRole,
+        });
+        window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+        return;
+      }
+
+      throw new Error(
+        "Google sign-in is not yet linked on this server. To activate Google Login, configure NEXT_PUBLIC_GOOGLE_CLIENT_ID (or enable Google in Supabase OAuth) — or sign in with email & password above.",
+      );
+    },
+    [authConfigured, googleClientId],
   );
 
   const signOut = useCallback(async () => {
@@ -399,9 +452,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         accountRole,
         isAuthenticated: Boolean(userEmail),
         authReady,
+        googleAuthConfigured,
         setAccountRole,
         signIn,
         signUp,
+        signInWithGoogle,
+        completeGoogleIdToken,
         signOut,
         refreshQuota,
         setQuotaRemaining,
