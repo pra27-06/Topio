@@ -104,20 +104,82 @@ def _fetch_portal_index_cached(session_label: str, url: str) -> list[str]:
     return []
 
 
-def _extract_question_samples_from_pdf(pdf_bytes: bytes, session_label: str) -> list[str]:
-    samples: list[str] = []
+def _score_question_hardness(text: str) -> int:
+    """Rank Edudel questions so the hardest competency/HOTS stems rise to the top."""
+    low = text.lower()
+    score = 0
+    if any(
+        tok in low
+        for tok in (
+            "in an experiment",
+            "case",
+            "based on the above",
+            "observe",
+            "table",
+            "graph",
+            "circuit",
+            "crossed",
+            "ratio",
+            "f1",
+            "f2",
+        )
+    ):
+        score += 6
+    if ("(i)" in low and "(ii)" in low) or ("(a)" in low and "(b)" in low) or "attempt either" in low:
+        score += 5
+    if "assertion" in low and "reason" in low:
+        score += 4
+    if any(
+        tok in low
+        for tok in (
+            "calculate",
+            "find the",
+            "percentage",
+            "derive",
+            "balanced chemical",
+            "ray diagram",
+            "electron dot",
+            "explain why",
+            "justify",
+            "evaluate",
+            "predict",
+            "mechanism",
+            "differentiate",
+        )
+    ):
+        score += 4
+    if len(text) >= 180:
+        score += 2
+    if len(text) < 85 and low.startswith(("define ", "what is ", "name the ")) and "(i)" not in low:
+        score -= 5
+    return score
+
+
+def _extract_question_samples_from_pdf(
+    pdf_bytes: bytes,
+    session_label: str,
+    *,
+    hardest_only: bool = True,
+) -> list[tuple[int, str]]:
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
-        raw_text = "\n".join(doc[i].get_text("text") for i in range(min(doc.page_count, 5)))
+        raw_text = "\n".join(doc[i].get_text("text") for i in range(min(doc.page_count, 18)))
     finally:
         doc.close()
 
     # Jump past General Instructions to Section A when present so we extract real question stems
-    sec_match = re.search(r"(?i)\bsection[\s\-:]+a\b", raw_text)
+    # Use the LAST occurrence or match after "General Instructions" so instructions summarizing sections aren't matched.
+    sec_match = re.search(r"(?i)general\s+instructions[\s\S]{0,1800}?\bsection[\s\-:]+a\b", raw_text)
+    if not sec_match:
+        sec_match = re.search(r"(?i)\bsection[\s\-:]+a\b", raw_text)
     if sec_match:
-        raw_text = raw_text[sec_match.start() :]
+        raw_text = raw_text[sec_match.end() - 12 :]
 
-    cleaned_lines = [" ".join(line.split()) for line in raw_text.splitlines() if line.strip()]
+    cleaned_lines = [
+        " ".join(line.split())
+        for line in raw_text.splitlines()
+        if line.strip() and line.strip().upper() not in ("P.T.O.", "OR")
+    ]
     joined = "\n".join(cleaned_lines)
     instruction_noise = (
         "general instructions",
@@ -127,22 +189,41 @@ def _extract_question_samples_from_pdf(pdf_bytes: bytes, session_label: str) -> 
         "question paper consists of",
         "expected to attempt only one",
         "separate instructions are given",
+        "maximum marks",
+        "would have",
+        "type questions carrying",
     )
-    # Grab numbered question stems (1 to ~220 chars each) to illustrate phrasing style concisely
-    q_blocks = re.findall(r"(?:^|\n)(\d{1,2}\.\s+[^\n]{25,220}(?:\n[^\n]{10,160})?)", joined)
-    for blk in q_blocks:
-        compact = " ".join(blk.split())
+
+    # Split cleanly even when question numbers (e.g. "8.\nAssertion...") sit on their own line
+    parts = re.split(r"(?m)^\s*(?:Q\.?\s*)?(\d{1,2})\.(?:\s+|$)", joined)
+    scored: list[tuple[int, str]] = []
+    for i in range(1, len(parts) - 1, 2):
+        qno = parts[i]
+        body = parts[i + 1].strip()
+        # Trim at next section banner if present inside tail
+        body = re.split(r"(?i)\n\s*section\s*[\-:]?\s*[a-e]\b", body)[0].strip()
+        compact = " ".join(body.split())
         low = compact.lower()
-        if len(compact) < 30 or any(noise in low for noise in instruction_noise):
+        if len(compact) < 40 or any(noise in low for noise in instruction_noise):
             continue
-        samples.append(f"[{session_label}] {compact[:240]}")
-        if len(samples) >= 5:
-            break
-    return samples
+        # Skip Hindi / Devanagari lines if a bilingual paper slipped through
+        if sum(1 for ch in compact if "\u0900" <= ch <= "\u097f") > 5:
+            continue
+        hardness = _score_question_hardness(compact)
+        scored.append((hardness, f"[{session_label} Q{qno}] {compact[:290]}"))
+
+    if hardest_only:
+        scored.sort(key=lambda item: (item[0], len(item[1])), reverse=True)
+    return scored[:10]
 
 
-def fetch_edudel_pattern_context(*, class_level: int | None, subject: str) -> str:
-    """Return curated 3-year DoE/Edudel pattern guidance + cached/live question style stems.
+def fetch_edudel_pattern_context(
+    *,
+    class_level: int | None,
+    subject: str,
+    difficulty: str = "Board-Level",
+) -> str:
+    """Return curated 3-year DoE/Edudel pattern guidance + hardest cached/live question stems.
 
     Only applies to School classes (6-12). Runs with strict short timeouts & disk caching so
     offline/unmatched subjects seamlessly retain verified 3-year Edudel/CBSE rules cleanly.
@@ -152,7 +233,8 @@ def fetch_edudel_pattern_context(*, class_level: int | None, subject: str) -> st
 
     _EDUDEL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     safe_subj = re.sub(r"[^a-z0-9]+", "_", (subject or "general").lower()).strip("_")
-    cache_path = _EDUDEL_CACHE_DIR / f"exemplars_cl{class_level}_{safe_subj}.txt"
+    diff_key = re.sub(r"[^a-z0-9]+", "_", (difficulty or "board").lower()).strip("_")
+    cache_path = _EDUDEL_CACHE_DIR / f"v2_hardest_cl{class_level}_{safe_subj}_{diff_key}.txt"
 
     if cache_path.exists() and (time.time() - cache_path.stat().st_mtime) < _CACHE_TTL_SECONDS:
         cached = cache_path.read_text(encoding="utf-8").strip()
@@ -162,16 +244,21 @@ def fetch_edudel_pattern_context(*, class_level: int | None, subject: str) -> st
     tokens = _subject_tokens(subject)
     class_marker = f"/{class_level}/"
     alt_marker = f"_{class_level}_"
-    live_samples: list[str] = []
+    scored_samples: list[tuple[int, str]] = []
+    max_pdfs_per_session = 2 if difficulty == "Board-Level" else 1
 
     for session_label, portal_url in _PORTAL_INDEX_URLS:
-        if len(live_samples) >= 8:
-            break
         links = _fetch_portal_index_cached(session_label, portal_url)
         matched_urls: list[str] = []
         for href in links:
             low = href.lower()
             if "hindi" in low or "_hm" in low or "urdu" in low or "sanskrit" in low or "punjabi" in low:
+                continue
+            if "social" in low and "social" not in tokens:
+                continue
+            if "computer" in low and "computer" not in tokens and "cs" not in tokens:
+                continue
+            if "political" in low and "political" not in tokens:
                 continue
             if class_marker not in low and alt_marker not in low and f"/{class_level}" not in low:
                 continue
@@ -179,28 +266,47 @@ def fetch_edudel_pattern_context(*, class_level: int | None, subject: str) -> st
                 full_url = href if href.startswith("http") else f"{_PORTAL_BASE}{href.lstrip('/')}"
                 matched_urls.append(full_url)
 
-        for pdf_url in matched_urls[:1]:
+        for pdf_url in matched_urls[:max_pdfs_per_session]:
             try:
-                with httpx.Client(verify=False, timeout=5.5, follow_redirects=True) as client:
+                with httpx.Client(verify=False, timeout=12.0, follow_redirects=True) as client:
                     pr = client.get(pdf_url, headers={"User-Agent": "Mozilla/5.0"})
                     if pr.status_code == 200 and pr.content.startswith(b"%PDF"):
-                        live_samples.extend(_extract_question_samples_from_pdf(pr.content, session_label))
+                        scored_samples.extend(
+                            _extract_question_samples_from_pdf(
+                                pr.content,
+                                session_label,
+                                hardest_only=(difficulty == "Board-Level"),
+                            )
+                        )
             except Exception:
                 continue
 
-    if live_samples:
-        exemplars_block = "\n".join(f"- {s}" for s in live_samples[:8])
-        combined = (
-            f"{_BASELINE_3YR_PATTERN_SUMMARY}\n\n"
-            f"Live Delhi DoE / Edudel (edustud.nic.in) Class {class_level} {subject} Reference Stems "
-            f"(Use strictly for phrasing/style & difficulty — keep topics strictly within <chapter_pdfs>):\n"
-            f"{exemplars_block}"
-        )
-    else:
-        combined = _BASELINE_3YR_PATTERN_SUMMARY
+    if scored_samples:
+        if difficulty == "Board-Level":
+            scored_samples.sort(key=lambda item: (item[0], len(item[1])), reverse=True)
+        seen_stems: set[str] = set()
+        top_stems: list[str] = []
+        for _, sample in scored_samples:
+            key = sample[:80].lower()
+            if key in seen_stems:
+                continue
+            seen_stems.add(key)
+            top_stems.append(sample)
+            if len(top_stems) >= 12:
+                break
 
-    try:
-        cache_path.write_text(combined, encoding="utf-8")
-    except Exception:
-        pass
-    return combined
+        exemplars_block = "\n".join(f"- {s}" for s in top_stems)
+        rigor_note = (
+            "HARDEST Board-Level DoE / Edudel (edustud.nic.in) Exemplar Stems "
+            "(Emulate this EXACT HOTS difficulty, multi-statement MCQs, Assertion-Reason traps, quantitative calculations, and multi-subpart rigor — keep ALL tested concepts strictly within <chapter_pdfs>):"
+            if difficulty == "Board-Level"
+            else "Live Delhi DoE / Edudel (edustud.nic.in) Reference Stems (Use strictly for phrasing/style — keep topics strictly within <chapter_pdfs>):"
+        )
+        combined = f"{_BASELINE_3YR_PATTERN_SUMMARY}\n\n{rigor_note}\n{exemplars_block}"
+        try:
+            cache_path.write_text(combined, encoding="utf-8")
+        except Exception:
+            pass
+        return combined
+
+    return _BASELINE_3YR_PATTERN_SUMMARY

@@ -44,6 +44,8 @@ def compute_request_hash(
             if kind_val == OutputKind.COLLEGE_NOTES.value
             else {"deck_version": "v3_demo_ppt"}
             if kind_val == OutputKind.SCHOOL_NOTES.value
+            else {"paper_version": "v2_edudel_board_rigor"}
+            if kind_val == OutputKind.CBSE_PAPER.value
             else {}
         ),
     }

@@ -202,23 +202,22 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
   - Follow the exact question counts, numbering, section IDs (A, B, C, D, E), marks per question, and `internal_choices_count` defined in the input Blueprint JSON.
   - Verify before finalizing that the sum of marks across all sections equals `total_marks` exactly.
 
-3. OFFICIAL CBSE + RECENT 3-YEAR EDUDEL (DoE) BOARD STANDARDS:
-  - **Competency-First MCQs (Section A)**: At least 40% of MCQs MUST test multi-concept reasoning, statement combinations (`(i) ... (ii) ... (iii) ... -> Select correct option`), lab observations, numericals, or cause-effect analysis rather than trivial 1-line recall. 4 options labeled "(A)", "(B)", "(C)", "(D)" with realistic misconception distractors (never jokes or "All of the above").
-  - **Assertion-Reason Traps**: Populate `assertion_text_latex` and `reason_text_latex`. Include nuanced conceptual traps (e.g., where A is true and R flips an agent/cause) and always use these exact four CBSE canonical options:
-    - (A) Both Assertion (A) and Reason (R) are true and Reason (R) is the correct explanation of Assertion (A).
+3. OFFICIAL CBSE + RECENT 3-YEAR EDUDEL (DoE) HARDEST BOARD STANDARDS:
+  - **Competency-First MCQs (Section A)**: At least **50%** of MCQs MUST test multi-concept reasoning, multi-statement combinations (`(i) ... \n (ii) ... \n (iii) ... \n (iv) ...` -> options selecting `"(i) and (iii)"`, `"(i), (ii) and (iii)"`), multi-step numerical/ratio traps (e.g., 1% solar absorption + 10% trophic law, Mendelian F2 pure vs hybrid percentages, mirror/lens sign traps, circuit current splits), or lab observations — NEVER trivial 1-word recall. 4 options strictly labeled "(A)", "(B)", "(C)", "(D)" with realistic misconception distractors (never jokes or "All of the above").
+  - **Assertion-Reason Traps**: Populate `assertion_text_latex` and `reason_text_latex`. Include nuanced conceptual traps (e.g., flipped receptor/enzyme/oxidising agent roles where A is true and R is false or true-but-unrelated) and always use these exact four CBSE canonical options:
+    - (A) Both Assertion (A) and Reason (R) are true, and Reason (R) is the correct explanation of Assertion (A).
     - (B) Both Assertion (A) and Reason (R) are true, but Reason (R) is not the correct explanation of Assertion (A).
     - (C) Assertion (A) is true, but Reason (R) is false.
     - (D) Assertion (A) is false, but Reason (R) is true.
-  - **Section B (2M) & Section C (3M) Analytical Framing**: Favor DoE/CBSE style prompts ("A student observes...", "Why does...", balanced equation + condition, multi-step numerical with SI units, circuit/ray/biological reasoning) over bare single-word "Define X" questions.
-  - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions into clear lettered/roman sub-parts `(i)`, `(ii)`, `(iii)` (e.g., 2+2+1 or 3+2 marks) testing concept + application/numerical/diagram together.
-  - **Internal Choices ("OR" Questions)**: Whenever `has_internal_choice` is `true`, the `or_alternative` question MUST test the same chapter/unit, carry identical marks, match the difficulty level, and include its own complete step-by-step `marking_scheme`.
-  - **Case-Study Questions (Section E)**: Place a realistic, Indian-context or laboratory scenario/data passage in `question_text_latex` (90–140 words). Provide exactly 3 analytical sub-questions in `case_study_sub_questions` labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and a complete `or_alternative`).
-  - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its question rigor, phrasing quality, and multi-subpart structure while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
+  - **Section B (2M) & Section C (3M) Analytical Framing**: Frame DoE/Edudel Board-style multi-part `(a)`, `(b)`, `(c)` prompts (`"(a) ... (2 marks)\n(b) ... (1 mark)"`) testing mechanisms, `"Why..."` biological/physical reasoning, balanced equations with conditions, labeled flowcharts, and numericals with SI units. Include crisp `OR` alternatives on internal-choice questions.
+  - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions into clear lettered sub-parts `(a)` and `(b)` (and `(i)/(ii)/(iii)` where relevant) with explicit sub-marks (`(2 marks)` + `(3 marks)`) testing labeled diagram/mechanism + multi-step reasoning/numerical together, paired with an equally rigorous `OR` alternative.
+  - **Case-Study Questions (Section E)**: Place a concrete, quantitative/experimental passage or cross/circuit scenario in `question_text_latex` (90–140 words). Provide 3 analytical sub-questions in `case_study_sub_questions` labeled "(a)" (1 mark), "(b)" (1 mark), and "(c)" (2 marks multi-step quantitative calculation or two sub-items `(i)`/`(ii)`, with `has_internal_choice: true` and a complete `or_alternative`).
+  - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its hardest Pre-Board/Board HOTS question rigor, trap framing, and multi-subpart structure while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
 
 4. DIFFICULTY CALIBRATION:
   - `Easy`: Direct NCERT recall, single-step numericals, straightforward definitions (70% Remembering/Understanding, 30% Applying).
   - `Medium`: Standard school exam mix with multi-step numericals and conceptual comparisons (40% Remembering/Understanding, 40% Applying, 20% Analyzing).
-  - `Board-Level`: Official CBSE Board rigor with >=40–50% competency-based, application, graph/data interpretation, and HOTS questions.
+  - `Board-Level`: **Top Delhi DoE (Edudel) Pre-Board & CBSE Board Hardest-Paper Standard** — >=60% competency-based, multi-statement MCQs, deceptive Assertion-Reason traps, quantitative multi-step numericals, mechanism/diagram prompts, and analytical Case-Based sub-questions. Zero easy fluff questions.
 
 5. TEACHER-READY STEP-BY-STEP MARKING SCHEME:
   - Break every subjective answer into official CBSE value points (`0.5` or `1.0` mark increments).

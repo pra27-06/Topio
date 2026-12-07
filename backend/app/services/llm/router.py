@@ -188,7 +188,11 @@ class LLMRouter:
                 else "College / University (UG)"
             )
             edudel_exemplars = (
-                fetch_edudel_pattern_context(class_level=req.class_level, subject=req.subject)
+                fetch_edudel_pattern_context(
+                    class_level=req.class_level,
+                    subject=req.subject,
+                    difficulty=req.difficulty,
+                )
                 if req.class_level is not None
                 else None
             )

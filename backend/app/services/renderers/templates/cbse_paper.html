@@ -57,6 +57,11 @@
   <div style="font-size: 10pt; font-weight: 600;">
     {{ doc.paper_metadata.class_level }} · {{ doc.paper_metadata.subject }} · Difficulty: {{ doc.paper_metadata.difficulty }}
   </div>
+  {% if doc.paper_metadata.chapters_covered %}
+  <div style="font-size: 8.8pt; margin-top: 2px; color: #334155;">
+    <strong>Chapters Included:</strong> {{ doc.paper_metadata.chapters_covered | join(", ") }}
+  </div>
+  {% endif %}
   <div class="paper-meta-row">
     <span>Time Allowed: {{ doc.paper_metadata.duration_minutes }} Minutes</span>
     <span>Maximum Marks: {{ doc.paper_metadata.total_marks }}</span>
@@ -87,11 +92,11 @@
       <strong>Q{{ q.question_number }}.</strong>
       {% if q.question_type == "ASSERTION_REASON" %}
         <div style="margin-left: 18px; margin-top: 3px;">
-          <p style="margin-bottom: 2px;"><strong>Assertion (A):</strong> {{ q.assertion_text_latex }}</p>
-          <p style="margin-bottom: 2px;"><strong>Reason (R):</strong> {{ q.reason_text_latex }}</p>
+          <p style="margin-bottom: 2px; white-space: pre-line;"><strong>Assertion (A):</strong> {{ q.assertion_text_latex | format_rich_text }}</p>
+          <p style="margin-bottom: 2px; white-space: pre-line;"><strong>Reason (R):</strong> {{ q.reason_text_latex | format_rich_text }}</p>
         </div>
       {% else %}
-        <span>{{ q.question_text_latex }}</span>
+        <span style="white-space: pre-line;">{{ q.question_text_latex | format_rich_text }}</span>
       {% endif %}
     </div>
     <div class="question-marks">[{{ q.marks | int if q.marks == (q.marks | int) else q.marks }}]</div>
@@ -106,7 +111,7 @@
   {% if q.options %}
   <div class="mcq-grid">
     {% for opt in q.options %}
-    <div><strong>{{ opt.label }}</strong> {{ opt.text_latex }}</div>
+    <div><strong>{{ opt.label }}</strong> {{ opt.text_latex | format_rich_text }}</div>
     {% endfor %}
   </div>
   {% endif %}
@@ -116,12 +121,12 @@
     {% for sq in q.case_study_sub_questions %}
     <div style="margin-bottom: 5px;">
       <div class="question-row">
-        <div><strong>{{ sq.sub_label }}</strong> {{ sq.question_text_latex }}</div>
+        <div style="white-space: pre-line;"><strong>{{ sq.sub_label }}</strong> {{ sq.question_text_latex | format_rich_text }}</div>
         <div class="question-marks">[{{ sq.marks | int if sq.marks == (sq.marks | int) else sq.marks }}]</div>
       </div>
       {% if sq.has_internal_choice and sq.or_alternative %}
       <div class="or-divider">OR</div>
-      <div><strong>{{ sq.sub_label }}</strong> {{ sq.or_alternative.question_text_latex }}</div>
+      <div style="white-space: pre-line;"><strong>{{ sq.sub_label }}</strong> {{ sq.or_alternative.question_text_latex | format_rich_text }}</div>
       {% endif %}
     </div>
     {% endfor %}
@@ -130,8 +135,8 @@
 
   {% if q.has_internal_choice and q.or_alternative %}
   <div class="or-divider">OR</div>
-  <div style="margin-left: 18px;">
-    <span>{{ q.or_alternative.question_text_latex }}</span>
+  <div style="margin-left: 18px; white-space: pre-line;">
+    <span>{{ q.or_alternative.question_text_latex | format_rich_text }}</span>
   </div>
   {% endif %}
 </div>
@@ -154,17 +159,17 @@
   <div class="callout-title">Q{{ q.question_number }} ({{ q.marks | int if q.marks == (q.marks | int) else q.marks }} Marks · {{ q.source_chapter }})</div>
   {% if q.question_type == "CASE_STUDY" and q.case_study_sub_questions %}
     {% for sq in q.case_study_sub_questions %}
-    <p style="margin-bottom: 2px;"><strong>{{ sq.sub_label }} Answer:</strong> {{ sq.marking_scheme.final_answer_latex }}</p>
+    <p style="margin-bottom: 2px;"><strong>{{ sq.sub_label }} Answer:</strong> {{ sq.marking_scheme.final_answer_latex | format_rich_text }}</p>
     <ul>
       {% for st in sq.marking_scheme.steps %}
-      <li>{{ st.value_point_latex }} <strong>[{{ st.marks_awarded }}M]</strong></li>
+      <li>{{ st.value_point_latex | format_rich_text }} <strong>[{{ st.marks_awarded }}M]</strong></li>
       {% endfor %}
     </ul>
     {% if sq.has_internal_choice and sq.or_alternative %}
-    <p style="margin-bottom: 2px;"><strong>{{ sq.sub_label }} OR Answer:</strong> {{ sq.or_alternative.marking_scheme.final_answer_latex }}</p>
+    <p style="margin-bottom: 2px;"><strong>{{ sq.sub_label }} OR Answer:</strong> {{ sq.or_alternative.marking_scheme.final_answer_latex | format_rich_text }}</p>
     <ul>
       {% for st in sq.or_alternative.marking_scheme.steps %}
-      <li>{{ st.value_point_latex }} <strong>[{{ st.marks_awarded }}M]</strong></li>
+      <li>{{ st.value_point_latex | format_rich_text }} <strong>[{{ st.marks_awarded }}M]</strong></li>
       {% endfor %}
     </ul>
     {% endif %}
@@ -173,21 +178,21 @@
     <p style="margin-bottom: 2px;">
       <strong>Answer:</strong>
       {% if q.marking_scheme.correct_option %}{{ q.marking_scheme.correct_option }} — {% endif %}
-      {{ q.marking_scheme.final_answer_latex }}
+      {{ q.marking_scheme.final_answer_latex | format_rich_text }}
     </p>
     <ul>
       {% for st in q.marking_scheme.steps %}
-      <li>{{ st.value_point_latex }} <strong>[{{ st.marks_awarded }}M]</strong></li>
+      <li>{{ st.value_point_latex | format_rich_text }} <strong>[{{ st.marks_awarded }}M]</strong></li>
       {% endfor %}
     </ul>
     {% if q.marking_scheme.common_student_mistake %}
-    <p style="font-size: 8.5pt; color: {{ theme.pdf_muted_text }};"><em>Common Mistake:</em> {{ q.marking_scheme.common_student_mistake }}</p>
+    <p style="font-size: 8.5pt; color: {{ theme.pdf_muted_text }};"><em>Common Mistake:</em> {{ q.marking_scheme.common_student_mistake | format_rich_text }}</p>
     {% endif %}
     {% if q.has_internal_choice and q.or_alternative %}
-    <p style="margin-bottom: 2px;"><strong>OR Answer:</strong> {{ q.or_alternative.marking_scheme.final_answer_latex }}</p>
+    <p style="margin-bottom: 2px;"><strong>OR Answer:</strong> {{ q.or_alternative.marking_scheme.final_answer_latex | format_rich_text }}</p>
     <ul>
       {% for st in q.or_alternative.marking_scheme.steps %}
-      <li>{{ st.value_point_latex }} <strong>[{{ st.marks_awarded }}M]</strong></li>
+      <li>{{ st.value_point_latex | format_rich_text }} <strong>[{{ st.marks_awarded }}M]</strong></li>
       {% endfor %}
     </ul>
     {% endif %}
