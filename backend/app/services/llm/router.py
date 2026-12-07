@@ -58,6 +58,7 @@ class RouterRequest:
     available_pdf_diagrams: list[dict[str, str]]
     total_marks: int = 40
     difficulty: str = "Board-Level"
+    reference_paper_text: Optional[str] = None
 
 
 def is_usable_openai_key(api_key: str) -> bool:
@@ -177,6 +178,7 @@ class LLMRouter:
                 subject=req.subject,
                 source_text=req.combined_text,
                 available_pdf_diagrams=req.available_pdf_diagrams,
+                reference_paper_text=req.reference_paper_text,
                 repair_errors=repair_errors,
             )
             return doc, validate_cheat_sheet(doc)
@@ -194,7 +196,7 @@ class LLMRouter:
                     difficulty=req.difficulty,
                 )
                 if req.class_level is not None
-                else None
+                else req.reference_paper_text
             )
             doc = await self._get_gemini().generate_cbse_paper(
                 class_level=effective_class_level,
@@ -213,6 +215,7 @@ class LLMRouter:
                 language_mode=req.language,
                 subject_name=req.subject,
                 available_pdf_diagrams=req.available_pdf_diagrams,
+                reference_paper_text=req.reference_paper_text,
                 repair_errors=repair_errors,
             )
             return doc, validate_college_notes(doc)

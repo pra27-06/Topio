@@ -29,6 +29,8 @@ class GenerateRequest(StrictBaseModel):
     input_pdf_hashes: list[str] = Field(..., min_length=1)
     chapters: list[ChapterInput] = Field(..., min_length=1)
     combined_text: Optional[str] = None
+    reference_paper_text: Optional[str] = None
+    reference_paper_hashes: list[str] = Field(default_factory=list)
     ingestion_diagrams: list[DiagramAsset] = Field(default_factory=list)
     branding: BrandingConfig = Field(default_factory=BrandingConfig)
 

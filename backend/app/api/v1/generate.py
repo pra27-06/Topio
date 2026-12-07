@@ -121,6 +121,7 @@ async def generate_study_material(
         output_kind=req.output_kind,
         blueprint_id=effective_blueprint,
         difficulty=req.difficulty if req.output_kind == OutputKind.CBSE_PAPER else None,
+        reference_paper_hashes=req.reference_paper_hashes,
     )
 
     # 1. Hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
@@ -195,6 +196,7 @@ async def generate_study_material(
         available_pdf_diagrams=prompt_diagrams,
         total_marks=req.total_marks,
         difficulty=req.difficulty,
+        reference_paper_text=(req.reference_paper_text or "").strip() or None,
     )
 
     try:

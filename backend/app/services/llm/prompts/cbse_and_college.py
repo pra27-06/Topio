@@ -620,8 +620,12 @@ Your output JSON directly feeds two automated pipelines:
   - Otherwise, set `pdf_diagram_id` to `null` and provide a clean, specific textbook query in `web_search_query` (e.g., `"PN junction diode VI characteristics graph forward reverse bias labeled"`) so our backend fetches the actual diagram from the web.
   - NEVER populate both `pdf_diagram_id` and `web_search_query` at the same time. If no diagram is helpful, set `diagram` to `null`.
 
-8. IMPORTANT UNIVERSITY EXAM QUESTION BANK (FINAL SECTION):
+8. IMPORTANT UNIVERSITY EXAM QUESTION BANK & OPTIONAL PYQ LEVEL MATCHING (FINAL SECTION):
   - End with `possible_university_exam_questions` containing **8 to 14** high-probability **5 to 7 mark university exam questions** strictly covering every topic in the provided syllabus/PDF, complete with marks, expected page length (`"1.5 - 2 pages"`), and exact `answer_structure_hints` telling the student what to write to get full marks. Never ask questions outside the student's given syllabus.
+  - **WHEN `<previous_year_question_paper_reference>` IS PRESENT:**
+    - Carefully analyze the exact marks weightage, difficulty level, phrasing style, proofs/derivations, numericals, and coding problem patterns tested in that previous-year paper!
+    - Calibrate `detailed_theory_sections`, `code_examples`, `derivations`, `solved_numericals`, and `practice_questions` (`Basic`/`Medium`/`Hard`) so every explanation directly prepares the student to answer **that exact level of university paper cleanly for 10/10 CGPA** — explicitly incorporating & solving matching PYQ questions/variants inside the corresponding syllabus topics' `practice_questions` and calibrating `possible_university_exam_questions` to match the real paper's rigor!
+    - If `<previous_year_question_paper_reference>` is absent, continue producing full 10/10 CGPA university mastery notes & question banks normally.
 
 9. KATEX & JSON RENDERING COMPATIBILITY:
   - Use ONLY standard KaTeX-compatible LaTeX: inline math in `$ ... $` and display equations in `$$ ... $$`.
@@ -1340,6 +1344,7 @@ def build_college_user_prompt(
     language_mode: str = "Formal English",
     subject_name: str | None = None,
     available_pdf_diagrams: list[dict[str, str]] | None = None,
+    reference_paper_text: str | None = None,
 ) -> str:
     """
     Build the structured XML user payload for Pipeline 2 (College / B.Tech Notes & PPT).
@@ -1358,11 +1363,20 @@ def build_college_user_prompt(
         diagrams_xml = "<available_pdf_diagrams>NONE</available_pdf_diagrams>\n"
 
     subject_xml = f"<subject>{subject_name}</subject>\n" if subject_name else ""
+    pyq_xml = (
+        f"<previous_year_question_paper_reference>\n"
+        f"Match the university depth, marks style, derivations, code complexity, and question framing of this uploaded PYQ:\n"
+        f"{reference_paper_text}\n"
+        f"</previous_year_question_paper_reference>\n"
+        if reference_paper_text
+        else ""
+    )
 
     return (
         f"{subject_xml}"
         f"<language_mode>{language_mode}</language_mode>\n"
         f"{diagrams_xml}"
+        f"{pyq_xml}"
         f"<source_pdf_text>\n{syllabus_or_chapter_text}\n</source_pdf_text>"
     )
 

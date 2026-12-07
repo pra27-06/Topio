@@ -87,6 +87,8 @@ export default function WorkspacePage() {
   const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null);
   const [syllabusTitle, setSyllabusTitle] = useState<string>("");
   const [syllabusText, setSyllabusText] = useState<string>("");
+  const [pyqText, setPyqText] = useState<string>("");
+  const [pyqHashes, setPyqHashes] = useState<string[]>([]);
   const [classLevel, setClassLevel] = useState<number>(10);
   const [subject, setSubject] = useState<string>("Science");
   const [totalMarks, setTotalMarks] = useState<number>(40);
@@ -222,6 +224,9 @@ export default function WorkspacePage() {
         combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
       }
 
+      const activePyqText = mode === "college_ug" && pyqText.trim() ? pyqText.trim() : null;
+      const activePyqHashes = activePyqText ? pyqHashes : [];
+
       const payloadWithoutBranding = {
         mode,
         class_level: mode === "school_cbse" ? classLevel : null,
@@ -233,6 +238,8 @@ export default function WorkspacePage() {
         input_pdf_hashes: inputHashes,
         chapters,
         combined_text: combinedParts.join("\n\n"),
+        reference_paper_text: activePyqText,
+        reference_paper_hashes: activePyqHashes,
         ingestion_diagrams: ingestResult?.diagrams ?? [],
       };
 
@@ -645,6 +652,10 @@ export default function WorkspacePage() {
                 setSyllabusTitle={setSyllabusTitle}
                 syllabusText={syllabusText}
                 setSyllabusText={setSyllabusText}
+                pyqText={pyqText}
+                setPyqText={setPyqText}
+                pyqHashes={pyqHashes}
+                setPyqHashes={setPyqHashes}
               />
             </div>
 

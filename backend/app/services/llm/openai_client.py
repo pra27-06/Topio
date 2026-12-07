@@ -95,6 +95,7 @@ class OpenAILLMClient:
         subject: str,
         source_text: str,
         available_pdf_diagrams: list[dict[str, str]] | None = None,
+        reference_paper_text: str | None = None,
         repair_errors: list[str] | None = None,
     ) -> CheatSheetDocument:
         user_prompt = build_cheat_sheet_user_prompt(
@@ -102,6 +103,7 @@ class OpenAILLMClient:
             subject=subject,
             source_text=source_text,
             available_pdf_diagrams=available_pdf_diagrams,
+            reference_paper_text=reference_paper_text,
         )
         if repair_errors:
             errors_block = "\n".join(f"- {err}" for err in repair_errors)

@@ -673,11 +673,11 @@ export default function EntryLandingPage() {
                   <Upload className="h-5 w-5" />
                 </div>
                 <h3 className="mt-3 text-sm font-extrabold text-slate-950">
-                  10 Chapter PDFs + Syllabus Pic OCR
+                  Chapter PDFs + Syllabus Pic + PYQ Match
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  Upload your chapter PDFs alongside a photo or PDF of your unit syllabus — OCR
-                  extracts every topic so not a single subtopic is missed.
+                  Combine chapter PDFs, a syllabus photo, and optional College PYQ PDFs — Topio
+                  calibrates theory, code &amp; questions to match your exact exam difficulty.
                 </p>
               </div>
 

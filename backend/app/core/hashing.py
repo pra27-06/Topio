@@ -19,6 +19,7 @@ def compute_request_hash(
     output_kind: OutputKind | str,
     blueprint_id: Optional[str] = None,
     difficulty: Optional[str] = None,
+    reference_paper_hashes: Optional[list[str]] = None,
 ) -> str:
     """Compute canonical SHA-256 cache key independent of PDF order or whitespace."""
     mode_val = mode.value if isinstance(mode, GenerationMode) else str(mode)
@@ -27,6 +28,7 @@ def compute_request_hash(
 
     # Cheat sheet is ALWAYS Simple English regardless of notes language toggle
     effective_language = "Simple English" if kind_val == OutputKind.CHEAT_SHEET.value else lang_val
+    clean_pyq_hashes = sorted(h.strip().lower() for h in (reference_paper_hashes or []) if h and h.strip())
 
     payload = {
         "pdf_hashes": sorted(h.strip().lower() for h in input_pdf_hashes),
@@ -37,6 +39,7 @@ def compute_request_hash(
         "output_kind": kind_val,
         "blueprint_id": (blueprint_id or "").strip() or None,
         "difficulty": (difficulty or "").strip() or None,
+        **({"pyq_hashes": clean_pyq_hashes} if clean_pyq_hashes else {}),
         **(
             {"sheet_version": "v3_two_halves"}
             if kind_val == OutputKind.CHEAT_SHEET.value

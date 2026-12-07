@@ -52,6 +52,7 @@ export interface SyllabusExtractResponse {
   extracted_title: string;
   extracted_text: string;
   source_filenames: string[];
+  source_hashes?: string[];
 }
 
 export interface NcertChapterInfo {
@@ -99,6 +100,8 @@ export interface GenerateRequestPayload {
   input_pdf_hashes: string[];
   chapters: { name: string; content: string }[];
   combined_text?: string | null;
+  reference_paper_text?: string | null;
+  reference_paper_hashes?: string[];
   ingestion_diagrams?: DiagramAsset[];
   branding?: BrandingConfig;
 }
@@ -275,22 +278,42 @@ export async function ingestPdfs(files: File[]): Promise<IngestResponse> {
   return res.json();
 }
 
-export async function extractSyllabusFiles(files: File[]): Promise<SyllabusExtractResponse> {
+async function uploadExtractBundle(
+  endpoint: "/v1/pdfs/syllabus-extract" | "/v1/pdfs/pyq-extract",
+  files: File[],
+  fallbackError: string,
+): Promise<SyllabusExtractResponse> {
   const form = new FormData();
   for (const file of files) {
     form.append("files", file);
   }
   const authHeaders = await getAuthHeaders();
-  const res = await fetch(`${API_BASE_URL}/v1/pdfs/syllabus-extract`, {
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
     method: "POST",
     headers: authHeaders,
     body: form,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Failed to read syllabus image or PDF.");
+    throw new Error(err.detail || fallbackError);
   }
   return res.json();
+}
+
+export async function extractSyllabusFiles(files: File[]): Promise<SyllabusExtractResponse> {
+  return uploadExtractBundle(
+    "/v1/pdfs/syllabus-extract",
+    files,
+    "Failed to read syllabus image or PDF.",
+  );
+}
+
+export async function extractPyqFiles(files: File[]): Promise<SyllabusExtractResponse> {
+  return uploadExtractBundle(
+    "/v1/pdfs/pyq-extract",
+    files,
+    "Failed to extract text from question paper PDF.",
+  );
 }
 
 export async function getNcertCatalog(classLevel?: number): Promise<NcertCatalogResponse> {

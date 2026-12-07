@@ -73,3 +73,4 @@ class SyllabusExtractResponse(StrictBaseModel):
     extracted_title: str = ""
     extracted_text: str
     source_filenames: list[str] = Field(default_factory=list)
+    source_hashes: list[str] = Field(default_factory=list)

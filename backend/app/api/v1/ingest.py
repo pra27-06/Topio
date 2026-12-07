@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import tempfile
 from pathlib import Path
 from typing import Optional
@@ -141,26 +142,31 @@ async def ingest_ncert_selected_chapters(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
-@router.post("/syllabus-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)
-async def extract_syllabus_upload(
-    files: list[UploadFile] = File(...),
-    user: AuthenticatedUser = Depends(get_current_user),
+async def _extract_uploaded_text_bundle(
+    files: list[UploadFile],
+    *,
+    max_files: int,
+    max_bytes: int,
+    label: str,
+    max_scan_pages: int = 3,
+    max_chars: int = 45000,
 ) -> SyllabusExtractResponse:
-    """Extract readable syllabus units/topics from uploaded syllabus photos (PNG/JPG/WEBP) or PDFs."""
+    """Shared extractor for syllabus photos/PDFs and optional college PYQ PDFs/images."""
     if not files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please upload at least one syllabus image or PDF.",
+            detail=f"Please upload at least one {label} file.",
         )
-    if len(files) > _MAX_SYLLABUS_FILES:
+    if len(files) > max_files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Maximum {_MAX_SYLLABUS_FILES} syllabus files allowed per upload.",
+            detail=f"Maximum {max_files} {label} files allowed per upload.",
         )
 
     titles: list[str] = []
     text_blocks: list[str] = []
     filenames: list[str] = []
+    hashes: list[str] = []
     client: GeminiLLMClient | None = None
 
     def _get_vision_client() -> GeminiLLMClient:
@@ -170,7 +176,7 @@ async def extract_syllabus_upload(
         return client
 
     for idx, upload in enumerate(files):
-        filename = upload.filename or f"syllabus_{idx + 1}"
+        filename = upload.filename or f"{label}_{idx + 1}"
         ext = Path(filename).suffix.lower()
         ctype = (upload.content_type or "").lower()
         content = await upload.read()
@@ -179,12 +185,13 @@ async def extract_syllabus_upload(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Uploaded file '{filename}' is empty.",
             )
-        if len(content) > _MAX_SYLLABUS_BYTES:
+        if len(content) > max_bytes:
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=f"File '{filename}' exceeds the 15 MB limit.",
+                detail=f"File '{filename}' exceeds the {max_bytes // (1024 * 1024)} MB limit.",
             )
 
+        hashes.append(hashlib.sha256(content).hexdigest())
         is_pdf = ctype == "application/pdf" or ext == ".pdf" or content.lstrip().startswith(b"%PDF")
         img_mime = _IMAGE_MIME_BY_EXT.get(ext) or (ctype if ctype.startswith("image/") else None)
 
@@ -197,14 +204,13 @@ async def extract_syllabus_upload(
             if len(extracted) >= 40:
                 if doc.chapter_title:
                     titles.append(doc.chapter_title)
-                text_blocks.append(extracted)
+                text_blocks.append(f"=== {filename} ===\n{extracted}")
             else:
-                # Scanned PDF fallback: render first up to 3 pages as PNG for Gemini Vision OCR
                 import fitz
 
                 pdf_doc = fitz.open(stream=content, filetype="pdf")
                 try:
-                    for p_i in range(min(3, pdf_doc.page_count)):
+                    for p_i in range(min(max_scan_pages, pdf_doc.page_count)):
                         png_bytes = pdf_doc.load_page(p_i).get_pixmap(dpi=150).tobytes("png")
                         t, txt = await _get_vision_client().extract_syllabus_from_image(
                             image_bytes=png_bytes,
@@ -230,19 +236,52 @@ async def extract_syllabus_upload(
         else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported syllabus file '{filename}'. Upload PNG, JPG, WEBP, or PDF.",
+                detail=f"Unsupported {label} file '{filename}'. Upload PNG, JPG, WEBP, or PDF.",
             )
         filenames.append(filename)
 
     combined_text = "\n\n".join(b for b in text_blocks if b).strip()
+    if len(combined_text) > max_chars:
+        combined_text = combined_text[:max_chars] + "\n...[truncated for prompt budget]"
     if not combined_text:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Could not detect readable text in the uploaded syllabus image/PDF.",
+            detail=f"Could not detect readable text in the uploaded {label} file(s).",
         )
 
     return SyllabusExtractResponse(
         extracted_title=titles[0] if titles else "",
         extracted_text=combined_text,
         source_filenames=filenames,
+        source_hashes=hashes,
+    )
+
+
+@router.post("/syllabus-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)
+async def extract_syllabus_upload(
+    files: list[UploadFile] = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> SyllabusExtractResponse:
+    """Extract readable syllabus units/topics from uploaded syllabus photos (PNG/JPG/WEBP) or PDFs."""
+    return await _extract_uploaded_text_bundle(
+        files,
+        max_files=_MAX_SYLLABUS_FILES,
+        max_bytes=_MAX_SYLLABUS_BYTES,
+        label="syllabus",
+        max_scan_pages=3,
+    )
+
+
+@router.post("/pyq-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)
+async def extract_pyq_upload(
+    files: list[UploadFile] = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> SyllabusExtractResponse:
+    """Extract previous-year / sample university question paper text from optional PDF/image uploads."""
+    return await _extract_uploaded_text_bundle(
+        files,
+        max_files=3,
+        max_bytes=_MAX_FILE_SIZE_BYTES,
+        label="question paper",
+        max_scan_pages=6,
     )

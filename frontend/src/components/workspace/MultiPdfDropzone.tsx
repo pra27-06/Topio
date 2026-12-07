@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import {
+  extractPyqFiles,
   extractSyllabusFiles,
   getNcertCatalog,
   ingestNcertChapters,
@@ -35,6 +36,10 @@ interface MultiPdfDropzoneProps {
   setSyllabusTitle: (title: string) => void;
   syllabusText: string;
   setSyllabusText: (text: string) => void;
+  pyqText?: string;
+  setPyqText?: (text: string) => void;
+  pyqHashes?: string[];
+  setPyqHashes?: (hashes: string[]) => void;
 }
 
 export function MultiPdfDropzone({
@@ -48,20 +53,29 @@ export function MultiPdfDropzone({
   setSyllabusTitle,
   syllabusText,
   setSyllabusText,
+  pyqText = "",
+  setPyqText,
+  pyqHashes = [],
+  setPyqHashes,
 }: MultiPdfDropzoneProps) {
   const { mode, studioTrack, searchQuery } = useWorkspace();
   const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
+  const showPyqOption = mode === "college_ug";
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const syllabusInputRef = useRef<HTMLInputElement | null>(null);
+  const pyqInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceTab, setSourceTab] = useState<"ncert" | "pdf" | "syllabus">(
     canUseNcert ? "ncert" : "pdf",
   );
   const [dragging, setDragging] = useState(false);
   const [syllabusDragging, setSyllabusDragging] = useState(false);
+  const [pyqDragging, setPyqDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [extractingSyllabus, setExtractingSyllabus] = useState(false);
+  const [extractingPyq, setExtractingPyq] = useState(false);
   const [syllabusFiles, setSyllabusFiles] = useState<string[]>([]);
+  const [pyqFiles, setPyqFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // NCERT state
@@ -222,9 +236,9 @@ export function MultiPdfDropzone({
     void handleFiles(e.dataTransfer.files);
   }
 
-  async function handleSyllabusFiles(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
-    const valid = Array.from(fileList).filter((f) => {
+  function filterReadableFiles(fileList: FileList | null): File[] {
+    if (!fileList || fileList.length === 0) return [];
+    return Array.from(fileList).filter((f) => {
       const lower = f.name.toLowerCase();
       return (
         f.type.startsWith("image/") ||
@@ -236,6 +250,11 @@ export function MultiPdfDropzone({
         lower.endsWith(".pdf")
       );
     });
+  }
+
+  async function handleSyllabusFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const valid = filterReadableFiles(fileList);
     if (valid.length === 0) {
       setError("Please upload valid PNG, JPG, WEBP syllabus photos or PDF files.");
       return;
@@ -265,6 +284,38 @@ export function MultiPdfDropzone({
     e.preventDefault();
     setSyllabusDragging(false);
     void handleSyllabusFiles(e.dataTransfer.files);
+  }
+
+  async function handlePyqFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const valid = filterReadableFiles(fileList);
+    if (valid.length === 0) {
+      setError("Please upload valid question paper PDFs (or scanned PNG/JPG pages).");
+      return;
+    }
+
+    setError(null);
+    setExtractingPyq(true);
+    try {
+      const res = await extractPyqFiles(valid);
+      const nextText = pyqText.trim()
+        ? `${pyqText.trim()}\n\n${res.extracted_text}`
+        : res.extracted_text;
+      setPyqText?.(nextText);
+      const nextHashes = Array.from(new Set([...pyqHashes, ...(res.source_hashes ?? [])]));
+      setPyqHashes?.(nextHashes);
+      setPyqFiles((prev) => Array.from(new Set([...prev, ...res.source_filenames])));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract question paper PDF.");
+    } finally {
+      setExtractingPyq(false);
+    }
+  }
+
+  function handlePyqDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setPyqDragging(false);
+    void handlePyqFiles(e.dataTransfer.files);
   }
 
   return (
@@ -768,6 +819,91 @@ export function MultiPdfDropzone({
               </span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Optional Previous-Year Question Paper PDF Uploader (College Mode) */}
+      {showPyqOption && setPyqText && (
+        <div className="rounded-xl border border-amber-200/90 bg-amber-50/45 p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+              <ClipboardList className="h-4 w-4 text-amber-600" />
+              <span>Previous Year Question Paper PDF</span>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                Optional · Match Exam Level
+              </span>
+            </div>
+            {(pyqText.trim().length > 0 || pyqFiles.length > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPyqText("");
+                  setPyqHashes?.([]);
+                  setPyqFiles([]);
+                }}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+              >
+                <X className="h-3 w-3" /> Clear
+              </button>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setPyqDragging(true);
+            }}
+            onDragLeave={() => setPyqDragging(false)}
+            onDrop={handlePyqDrop}
+            onClick={() => pyqInputRef.current?.click()}
+            className={`cursor-pointer rounded-xl border-2 border-dashed px-3 py-2 text-center transition ${
+              pyqDragging
+                ? "border-amber-500 bg-amber-50/90"
+                : "border-amber-200 bg-white/75 hover:border-amber-400 hover:bg-amber-50/60"
+            }`}
+          >
+            <input
+              ref={pyqInputRef}
+              type="file"
+              multiple
+              accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+              className="hidden"
+              onChange={(e) => void handlePyqFiles(e.target.files)}
+            />
+            {extractingPyq ? (
+              <div className="flex items-center justify-center gap-2 py-1 text-xs font-semibold text-amber-800">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Analyzing uploaded question paper...</span>
+              </div>
+            ) : (
+              <div className="space-y-0.5 py-0.5">
+                <p className="text-[11px] font-bold text-slate-800">
+                  Drop PYQ / Sample Exam PDF (up to 3) — leave blank if you don&apos;t have one
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  Calibrates notes, derivations, code &amp; Q&amp;As to your exam&apos;s difficulty &amp; question style
+                </p>
+              </div>
+            )}
+          </div>
+
+          {(pyqFiles.length > 0 || pyqText.trim().length > 0) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                <Check className="h-3 w-3" />
+                PYQ Calibration Active
+              </span>
+              {pyqFiles.map((fname) => (
+                <span
+                  key={fname}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-2.5 py-0.5 text-[10px] font-bold text-amber-900"
+                >
+                  <FileText className="h-3 w-3 text-amber-600" />
+                  {fname}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

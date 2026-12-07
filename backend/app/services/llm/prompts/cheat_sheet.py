@@ -41,6 +41,7 @@ def build_cheat_sheet_user_prompt(
     subject: str,
     source_text: str,
     available_pdf_diagrams: list[dict[str, str]] | None = None,
+    reference_paper_text: str | None = None,
 ) -> str:
     if available_pdf_diagrams:
         items = "\n".join(
@@ -51,12 +52,19 @@ def build_cheat_sheet_user_prompt(
     else:
         diagrams_xml = "<available_pdf_diagrams>NONE</available_pdf_diagrams>\n"
 
+    pyq_xml = (
+        f"<previous_year_question_paper_reference>\nPrioritize high-yield formulas, derivations, definitions, and exam traps matching the exact question level and pattern in this paper:\n{reference_paper_text}\n</previous_year_question_paper_reference>\n"
+        if reference_paper_text
+        else ""
+    )
+
     return (
         f"<class_band>{class_band.value}</class_band>\n"
         f"<subject>{subject}</subject>\n"
         f"<language>Simple English</language>\n"
         f"<aspect_ratio>A4</aspect_ratio>\n"
         f"{diagrams_xml}"
+        f"{pyq_xml}"
         f"<source_pdf_text>\n{source_text}\n</source_pdf_text>"
     )
 
