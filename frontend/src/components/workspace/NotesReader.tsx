@@ -846,7 +846,7 @@ export function NotesReader({
                       <MathText text={pq.question_text_latex} />
                     </div>
                     <ToggleAnswer
-                      label="Show Solved Answer"
+                      label="Solved Answer"
                       answer={pq.model_answer_latex}
                       points={pq.marking_points}
                     />

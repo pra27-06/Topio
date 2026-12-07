@@ -605,7 +605,7 @@ Your output JSON directly feeds two automated pipelines:
     - *(For purely non-coding subjects/topics, set `code_examples` to `[]`.)*
 
 6. PER-TOPIC BASIC / MEDIUM / HARD QUESTIONS + PPT SLIDE PACING:
-  - **Inside EVERY topic's `practice_questions` array**, include **Basic**, **Medium**, and **Hard** solved exam questions (`3 to 5` questions per topic covering all 3 difficulty levels) with complete `model_answer_latex` (full answer/code, NOT just hints!) and `marking_points`. If the uploaded PDF contains questions or tutorial problems, map and solve them directly inside the matching topic!
+  - **Inside EVERY topic's `practice_questions` array**, you MUST include **AT LEAST 3 questions covering ALL THREE difficulty tiers** — at least one `"Basic"`, one `"Medium"`, and one `"Hard"` question (`3 to 5` questions per topic) with complete `model_answer_latex` (full answer/code, NOT just hints!) and `marking_points`. Never emit only 1 question or omit `"Hard"`. If the uploaded PDF contains questions or tutorial problems, map and solve them directly inside the matching topic!
   - Inside every topic/sub-topic's `ppt_slides` array:
     - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Core Definition & Exam Takeaways; Slide 2: Mechanism / Key Equations / Algorithm Logic & Diagram; Slide 3: Applications / Comparison Table / Code Takeaways).
     - If `scope_size == "small"`: generate **1 to 2 slides**.
@@ -1051,7 +1051,8 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     },
                     "practice_questions": {
                         "type": "array",
-                        "description": "Topic-wise solved Basic, Medium, and Hard questions (grounded in uploaded PDF questions when present).",
+                        "minItems": 3,
+                        "description": "REQUIRED >= 3 solved questions per topic covering ALL THREE tiers: at least 1 'Basic', 1 'Medium', and 1 'Hard' (grounded in uploaded PDF questions when present).",
                         "items": {
                             "type": "object",
                             "required": [

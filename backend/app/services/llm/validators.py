@@ -164,6 +164,12 @@ def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
             errors.append(
                 f"College topic '{topic.topic_title}' has scope_size='small' (1-2 slides), got {slide_count}"
             )
+        diffs = {pq.difficulty for pq in topic.practice_questions}
+        missing = {"Basic", "Medium", "Hard"} - diffs
+        if missing:
+            errors.append(
+                f"College topic '{topic.topic_title}' practice_questions must include Basic, Medium, and Hard questions (missing: {', '.join(sorted(missing))})"
+            )
     return errors
 
 

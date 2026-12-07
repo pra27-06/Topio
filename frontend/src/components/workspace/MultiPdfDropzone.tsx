@@ -112,16 +112,16 @@ export function MultiPdfDropzone({
   const activeBook: NcertBookInfo | undefined =
     availableBooks.find((b) => b.book_code === selectedBookCode) ?? availableBooks[0];
 
-  // Auto-sync subject & book selection cleanly when Class changes
+  // Auto-sync subject & book selection cleanly when Class changes in School mode only
   useEffect(() => {
-    if (!activeClassCatalog || availableSubjects.length === 0) return;
+    if (mode !== "school_cbse" || !activeClassCatalog || availableSubjects.length === 0) return;
     const exactMatch = availableSubjects.some(
       (s) => s.subject.toLowerCase() === subject.trim().toLowerCase(),
     );
     if (!exactMatch && matchedSubjectObj) {
       setSubject(matchedSubjectObj.subject);
     }
-  }, [activeClassCatalog, availableSubjects, matchedSubjectObj, subject, setSubject]);
+  }, [mode, activeClassCatalog, availableSubjects, matchedSubjectObj, subject, setSubject]);
 
   useEffect(() => {
     if (availableBooks.length > 0 && !availableBooks.some((b) => b.book_code === selectedBookCode)) {
