@@ -13,19 +13,29 @@ from app.schemas.ingestion import (
     IngestResponse,
     NcertCatalogResponse,
     NcertIngestRequest,
+    SyllabusExtractResponse,
 )
+from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.ncert_service import (
     get_ncert_catalog,
     ingest_ncert_chapters,
     prepare_ncert_chapters,
 )
 from app.services.pdf_ingest.diagram_cropper import crop_diagrams_from_pdfs
-from app.services.pdf_ingest.extractor import extract_multiple_pdfs
+from app.services.pdf_ingest.extractor import extract_multiple_pdfs, extract_pdf_bytes
 
 router = APIRouter(prefix="/pdfs", tags=["PDF Ingestion"])
 
 _MAX_FILES_PER_REQUEST = 10
 _MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB per PDF
+_MAX_SYLLABUS_FILES = 5
+_MAX_SYLLABUS_BYTES = 15 * 1024 * 1024  # 15 MB per syllabus pic/PDF
+_IMAGE_MIME_BY_EXT = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
 _INGEST_WORK_ROOT = Path(tempfile.gettempdir()) / "topio_ingest"
 
 
@@ -118,3 +128,109 @@ async def ingest_ncert_selected_chapters(req: NcertIngestRequest) -> IngestRespo
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/syllabus-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)
+async def extract_syllabus_upload(
+    files: list[UploadFile] = File(...),
+) -> SyllabusExtractResponse:
+    """Extract readable syllabus units/topics from uploaded syllabus photos (PNG/JPG/WEBP) or PDFs."""
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload at least one syllabus image or PDF.",
+        )
+    if len(files) > _MAX_SYLLABUS_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum {_MAX_SYLLABUS_FILES} syllabus files allowed per upload.",
+        )
+
+    titles: list[str] = []
+    text_blocks: list[str] = []
+    filenames: list[str] = []
+    client: GeminiLLMClient | None = None
+
+    def _get_vision_client() -> GeminiLLMClient:
+        nonlocal client
+        if client is None:
+            client = GeminiLLMClient()
+        return client
+
+    for idx, upload in enumerate(files):
+        filename = upload.filename or f"syllabus_{idx + 1}"
+        ext = Path(filename).suffix.lower()
+        ctype = (upload.content_type or "").lower()
+        content = await upload.read()
+        if not content:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Uploaded file '{filename}' is empty.",
+            )
+        if len(content) > _MAX_SYLLABUS_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File '{filename}' exceeds the 15 MB limit.",
+            )
+
+        is_pdf = ctype == "application/pdf" or ext == ".pdf" or content.lstrip().startswith(b"%PDF")
+        img_mime = _IMAGE_MIME_BY_EXT.get(ext) or (ctype if ctype.startswith("image/") else None)
+
+        if is_pdf:
+            try:
+                doc = extract_pdf_bytes(content, filename, idx)
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+            extracted = (doc.full_text or "").strip()
+            if len(extracted) >= 40:
+                if doc.chapter_title:
+                    titles.append(doc.chapter_title)
+                text_blocks.append(extracted)
+            else:
+                # Scanned PDF fallback: render first up to 3 pages as PNG for Gemini Vision OCR
+                import fitz
+
+                pdf_doc = fitz.open(stream=content, filetype="pdf")
+                try:
+                    for p_i in range(min(3, pdf_doc.page_count)):
+                        png_bytes = pdf_doc.load_page(p_i).get_pixmap(dpi=150).tobytes("png")
+                        t, txt = await _get_vision_client().extract_syllabus_from_image(
+                            image_bytes=png_bytes,
+                            mime_type="image/png",
+                            filename=f"{filename}#page{p_i + 1}",
+                        )
+                        if t:
+                            titles.append(t)
+                        if txt:
+                            text_blocks.append(txt)
+                finally:
+                    pdf_doc.close()
+        elif img_mime:
+            t, txt = await _get_vision_client().extract_syllabus_from_image(
+                image_bytes=content,
+                mime_type=img_mime,
+                filename=filename,
+            )
+            if t:
+                titles.append(t)
+            if txt:
+                text_blocks.append(txt)
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported syllabus file '{filename}'. Upload PNG, JPG, WEBP, or PDF.",
+            )
+        filenames.append(filename)
+
+    combined_text = "\n\n".join(b for b in text_blocks if b).strip()
+    if not combined_text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Could not detect readable text in the uploaded syllabus image/PDF.",
+        )
+
+    return SyllabusExtractResponse(
+        extracted_title=titles[0] if titles else "",
+        extracted_text=combined_text,
+        source_filenames=filenames,
+    )

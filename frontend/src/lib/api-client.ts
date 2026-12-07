@@ -48,6 +48,12 @@ export interface IngestResponse {
   combined_text_for_prompt: string;
 }
 
+export interface SyllabusExtractResponse {
+  extracted_title: string;
+  extracted_text: string;
+  source_filenames: string[];
+}
+
 export interface NcertChapterInfo {
   number: number;
   title: string;
@@ -172,6 +178,24 @@ export async function ingestPdfs(files: File[]): Promise<IngestResponse> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || "Failed to ingest PDF files.");
+  }
+  return res.json();
+}
+
+export async function extractSyllabusFiles(files: File[]): Promise<SyllabusExtractResponse> {
+  const form = new FormData();
+  for (const file of files) {
+    form.append("files", file);
+  }
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE_URL}/v1/pdfs/syllabus-extract`, {
+    method: "POST",
+    headers: authHeaders,
+    body: form,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || "Failed to read syllabus image or PDF.");
   }
   return res.json();
 }

@@ -645,29 +645,29 @@ export default function WorkspacePage() {
 
             {/* 3. Output Format (Notes | PPT | Cheat Sheet | Question Paper) + Language */}
             <div className="space-y-2.5 border-t border-slate-100 pt-2.5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-start">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
               {/* Output Format Pills */}
-              <div className="space-y-2 md:col-span-8">
+              <div className="space-y-2 md:col-span-9">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
                   <Wand2 className="h-4 w-4 text-violet-600" />
                   <span>Output Format</span>
                 </div>
                 <div
-                  className={`grid grid-cols-2 gap-2 ${
+                  className={`grid grid-cols-2 gap-1.5 ${
                     showCollegeAssignments ? "sm:grid-cols-5" : "sm:grid-cols-4"
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => selectFormat("notes")}
-                    className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "notes"
                         ? "border-violet-500 bg-violet-50 text-violet-950 ring-2 ring-violet-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                      <FileText className="h-3.5 w-3.5 text-violet-600" />
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-violet-600" />
                       Notes
                     </span>
                     <span className="mt-0.5 text-[10px] font-medium text-slate-500">
@@ -678,14 +678,14 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("ppt")}
-                    className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "ppt"
                         ? "border-indigo-500 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                      <Presentation className="h-3.5 w-3.5 text-indigo-600" />
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                      <Presentation className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
                       PPT
                     </span>
                     <span className="mt-0.5 text-[10px] font-medium text-slate-500">
@@ -696,14 +696,14 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("cheat_sheet")}
-                    className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "cheat_sheet"
                         ? "border-pink-500 bg-pink-50 text-pink-950 ring-2 ring-pink-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-pink-600" />
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-pink-600" />
                       Cheat Sheet
                     </span>
                     <span className="mt-0.5 text-[10px] font-medium text-slate-500">
@@ -714,14 +714,14 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("question_paper")}
-                    className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "question_paper"
                         ? "border-sky-500 bg-sky-50 text-sky-950 ring-2 ring-sky-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                      <FileCheck2 className="h-3.5 w-3.5 text-sky-600" />
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                      <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-sky-600" />
                       Question Paper
                     </span>
                     <span className="mt-0.5 text-[10px] font-medium text-slate-500">
@@ -733,14 +733,14 @@ export default function WorkspacePage() {
                     <button
                       type="button"
                       onClick={() => selectFormat("assignment_solutions")}
-                      className={`col-span-2 flex flex-col items-start rounded-xl border px-3 py-2 text-left transition sm:col-span-1 ${
+                      className={`col-span-2 flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition sm:col-span-1 ${
                         activeFormatKey === "assignment_solutions"
                           ? "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200/80"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                        <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                        <ClipboardCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                         Assignments
                       </span>
                       <span className="mt-0.5 text-[10px] font-medium text-slate-500">
@@ -758,7 +758,7 @@ export default function WorkspacePage() {
               </div>
 
               {/* Language Selector */}
-              <div className="space-y-2 md:col-span-4">
+              <div className="space-y-2 md:col-span-3">
                 <div className="text-xs font-extrabold text-slate-900">Language</div>
                 {isCheatSheet ? (
                   <div

@@ -244,7 +244,7 @@ class GeminiLLMClient:
         self,
         *,
         candidate_model: str,
-        contents: str,
+        contents: Any,
         config: types.GenerateContentConfig,
     ) -> str:
         global _GEO_PROXY_ACTIVE
@@ -299,7 +299,7 @@ class GeminiLLMClient:
     async def _call_gemini(
         self,
         *,
-        contents: str,
+        contents: Any,
         config: types.GenerateContentConfig,
     ) -> str:
         candidates = list(dict.fromkeys([self._model, *_FALLBACK_GEMINI_MODELS]))
@@ -520,3 +520,47 @@ class GeminiLLMClient:
             ),
         )
         return normalize_and_validate(text, AssignmentSolutionDocument)
+
+    async def extract_syllabus_from_image(
+        self,
+        *,
+        image_bytes: bytes,
+        mime_type: str,
+        filename: str,
+    ) -> tuple[str, str]:
+        """OCR / extract structured syllabus topics and unit title from an uploaded image."""
+        import json as _json
+
+        schema = {
+            "type": "object",
+            "required": ["title", "syllabus_text"],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "Concise subject or unit/module title visible in the syllabus image, or empty string.",
+                },
+                "syllabus_text": {
+                    "type": "string",
+                    "description": "Clean line-by-line transcription of all units, topics, subtopics, and marks visible in the image.",
+                },
+            },
+        }
+        prompt = (
+            f"Read this uploaded syllabus or topic photo ({filename}). "
+            "Transcribe ALL visible units, module headings, topics, subtopics, and mark weights accurately in clean Markdown/plain text. "
+            "Preserve unit numbering (e.g. Unit I, Unit II). Do NOT invent topics not visible in the image."
+        )
+        raw_text = await self._call_gemini(
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                prompt,
+            ],
+            config=_build_generation_config(
+                system_instruction="You are an accurate academic OCR transcriber. Extract the exact syllabus content as JSON.",
+                temperature=0.1,
+                max_output_tokens=4096,
+                response_schema=schema,
+            ),
+        )
+        parsed = _json.loads(raw_text)
+        return str(parsed.get("title") or "").strip(), str(parsed.get("syllabus_text") or "").strip()

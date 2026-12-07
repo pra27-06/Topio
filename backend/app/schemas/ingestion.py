@@ -67,3 +67,9 @@ class NcertIngestRequest(StrictBaseModel):
     subject: str
     book_code: str = Field(..., min_length=4, max_length=12)
     chapter_numbers: list[int] = Field(..., min_length=1, max_length=10)
+
+
+class SyllabusExtractResponse(StrictBaseModel):
+    extracted_title: str = ""
+    extracted_text: str
+    source_filenames: list[str] = Field(default_factory=list)

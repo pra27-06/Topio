@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import {
+  extractSyllabusFiles,
   getNcertCatalog,
   ingestNcertChapters,
   ingestPdfs,
@@ -52,11 +53,15 @@ export function MultiPdfDropzone({
   const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const syllabusInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceTab, setSourceTab] = useState<"ncert" | "pdf" | "syllabus">(
     canUseNcert ? "ncert" : "pdf",
   );
   const [dragging, setDragging] = useState(false);
+  const [syllabusDragging, setSyllabusDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [extractingSyllabus, setExtractingSyllabus] = useState(false);
+  const [syllabusFiles, setSyllabusFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // NCERT state
@@ -217,19 +222,72 @@ export function MultiPdfDropzone({
     void handleFiles(e.dataTransfer.files);
   }
 
+  async function handleSyllabusFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const valid = Array.from(fileList).filter((f) => {
+      const lower = f.name.toLowerCase();
+      return (
+        f.type.startsWith("image/") ||
+        f.type === "application/pdf" ||
+        lower.endsWith(".png") ||
+        lower.endsWith(".jpg") ||
+        lower.endsWith(".jpeg") ||
+        lower.endsWith(".webp") ||
+        lower.endsWith(".pdf")
+      );
+    });
+    if (valid.length === 0) {
+      setError("Please upload valid PNG, JPG, WEBP syllabus photos or PDF files.");
+      return;
+    }
+
+    setError(null);
+    setExtractingSyllabus(true);
+    try {
+      const res = await extractSyllabusFiles(valid);
+      if (!syllabusTitle.trim() && res.extracted_title) {
+        setSyllabusTitle(res.extracted_title);
+      }
+      setSyllabusText(
+        syllabusText.trim()
+          ? `${syllabusText.trim()}\n\n${res.extracted_text}`
+          : res.extracted_text,
+      );
+      setSyllabusFiles((prev) => Array.from(new Set([...prev, ...res.source_filenames])));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract syllabus photo/PDF.");
+    } finally {
+      setExtractingSyllabus(false);
+    }
+  }
+
+  function handleSyllabusDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setSyllabusDragging(false);
+    void handleSyllabusFiles(e.dataTransfer.files);
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
           <UploadCloud className="h-4 w-4 text-violet-600" />
           <span>Select Your Source</span>
         </div>
-        {ingestResult && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800">
-            <ImageIcon className="h-3 w-3" />
-            {ingestResult.documents.length} PDF · {ingestResult.diagrams.length} Diagrams
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {ingestResult && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800">
+              <ImageIcon className="h-3 w-3" />
+              {ingestResult.documents.length} PDF · {ingestResult.diagrams.length} Diagrams
+            </span>
+          )}
+          {hasSyllabus && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+              <Check className="h-3 w-3" />
+              {hasPdfs ? "Syllabus + PDF Combined" : "Syllabus Ready"}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Bento Source Tiles matching Topio Studio */}
@@ -304,8 +362,8 @@ export function MultiPdfDropzone({
           >
             <ClipboardList className="h-3.5 w-3.5" />
           </span>
-          <span className="text-[11px] font-extrabold text-slate-900">Paste Syllabus</span>
-          <span className="text-[10px] font-medium text-slate-500">Write topics here</span>
+          <span className="text-[11px] font-extrabold text-slate-900">Upload / Paste Syllabus</span>
+          <span className="text-[10px] font-medium text-slate-500">Pic, PDF or Text</span>
         </button>
       </div>
 
@@ -487,51 +545,138 @@ export function MultiPdfDropzone({
           )}
         </div>
       ) : sourceTab === "pdf" ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
-          className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition ${
-            dragging
-              ? "border-violet-500 bg-violet-50/80"
-              : "border-violet-200 bg-white/60 hover:border-violet-400 hover:bg-violet-50/40"
-          }`}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            accept="application/pdf,.pdf"
-            className="hidden"
-            onChange={(e) => void handleFiles(e.target.files)}
-          />
-          {uploading ? (
-            <div className="flex flex-col items-center gap-1.5 py-2 text-violet-700">
-              <Loader2 className="h-6 w-6 animate-spin" />
-              <span className="text-xs font-semibold">
-                Extracting text &amp; cropping textbook diagrams...
-              </span>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-1 py-1">
-              <UploadCloud className="h-6 w-6 text-violet-500" />
-              <p className="text-xs font-bold text-slate-800">
-                Drop 1 or more textbook / coaching / college PDFs
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {canUseNcert
-                  ? "Or use NCERT Books tab if you don't have PDFs downloaded"
-                  : "Or switch to Syllabus tab to paste topics directly"}
-              </p>
-            </div>
-          )}
+        <div className="space-y-2.5">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            onClick={() => inputRef.current?.click()}
+            className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition ${
+              dragging
+                ? "border-violet-500 bg-violet-50/80"
+                : "border-violet-200 bg-white/60 hover:border-violet-400 hover:bg-violet-50/40"
+            }`}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => void handleFiles(e.target.files)}
+            />
+            {uploading ? (
+              <div className="flex flex-col items-center gap-1.5 py-2 text-violet-700">
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <span className="text-xs font-semibold">
+                  Extracting text &amp; cropping textbook diagrams...
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-1 py-1">
+                <UploadCloud className="h-6 w-6 text-violet-500" />
+                <p className="text-xs font-bold text-slate-800">
+                  Drop 1 or more textbook / coaching / college PDFs
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {canUseNcert
+                    ? "Or use NCERT Books tab if you don't have PDFs downloaded"
+                    : "You can also combine a Syllabus photo/PDF alongside your chapter PDFs"}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-2 text-[11px]">
+            <span className="font-semibold text-sky-950">
+              {hasSyllabus
+                ? "Syllabus attached — will combine with your Chapter PDFs"
+                : "Have a Syllabus Pic / PDF too? Attach it with your chapter PDF"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSourceTab("syllabus")}
+              className="rounded-lg bg-white px-2.5 py-1 font-bold text-sky-700 shadow-xs transition hover:bg-sky-100"
+            >
+              {hasSyllabus ? "Edit Syllabus →" : "+ Upload Syllabus Pic / PDF"}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
+          {hasPdfs && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-[11px] font-semibold text-emerald-900">
+              <span>
+                Combined Mode: {ingestResult?.pdf_count} Chapter PDF(s) already attached alongside this syllabus
+              </span>
+              <button
+                type="button"
+                onClick={() => setSourceTab("pdf")}
+                className="font-bold text-emerald-700 underline"
+              >
+                View PDFs
+              </button>
+            </div>
+          )}
+
+          {/* Syllabus Pic / Photo or PDF Uploader */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setSyllabusDragging(true);
+            }}
+            onDragLeave={() => setSyllabusDragging(false)}
+            onDrop={handleSyllabusDrop}
+            onClick={() => syllabusInputRef.current?.click()}
+            className={`cursor-pointer rounded-xl border-2 border-dashed px-3 py-2.5 text-center transition ${
+              syllabusDragging
+                ? "border-sky-500 bg-sky-50/85"
+                : "border-sky-200 bg-sky-50/40 hover:border-sky-400 hover:bg-sky-50/75"
+            }`}
+          >
+            <input
+              ref={syllabusInputRef}
+              type="file"
+              multiple
+              accept="image/png,image/jpeg,image/webp,application/pdf,.png,.jpg,.jpeg,.webp,.pdf"
+              className="hidden"
+              onChange={(e) => void handleSyllabusFiles(e.target.files)}
+            />
+            {extractingSyllabus ? (
+              <div className="flex items-center justify-center gap-2 py-1 text-xs font-semibold text-sky-700">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Reading syllabus from uploaded photo / PDF...</span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-2 py-0.5 text-xs">
+                <ImageIcon className="h-4 w-4 shrink-0 text-sky-600" />
+                <span className="font-bold text-slate-800">
+                  Upload Syllabus Pic (PNG/JPG/WEBP) or Syllabus PDF
+                </span>
+                <span className="text-[11px] font-medium text-slate-500">
+                  Auto-reads topics below (combine with Chapter PDFs)
+                </span>
+              </div>
+            )}
+          </div>
+
+          {syllabusFiles.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {syllabusFiles.map((fname) => (
+                <span
+                  key={fname}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[10px] font-bold text-sky-900"
+                >
+                  <ImageIcon className="h-3 w-3 text-sky-600" />
+                  {fname}
+                </span>
+              ))}
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-[11px] font-bold text-slate-700">
               Unit / Module Title (Optional)
@@ -547,14 +692,15 @@ export function MultiPdfDropzone({
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="text-[11px] font-bold text-slate-700">
-                Paste Written Syllabus / Topics
+                Syllabus / Topics (Uploaded or Pasted)
               </label>
-              {syllabusText.trim().length > 0 && (
+              {(syllabusText.trim().length > 0 || syllabusFiles.length > 0) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSyllabusTitle("");
                     setSyllabusText("");
+                    setSyllabusFiles([]);
                   }}
                   className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-rose-600"
                 >
@@ -563,16 +709,20 @@ export function MultiPdfDropzone({
               )}
             </div>
             <textarea
-              rows={7}
+              rows={5}
               value={syllabusText}
               onChange={(e) => setSyllabusText(e.target.value)}
               placeholder={
-                "Copy & paste your college or school syllabus here...\nExample:\nUnit 1: Process Management, FCFS, SJF, Round Robin Scheduling, Deadlocks.\nUnit 2: Paging, Segmentation, Virtual Memory, Page Replacement."
+                "Upload a syllabus photo/PDF above OR copy & paste your syllabus here...\nExample:\nUnit 1: Process Management, FCFS, SJF, Round Robin Scheduling, Deadlocks.\nUnit 2: Paging, Segmentation, Virtual Memory, Page Replacement."
               }
               className="w-full rounded-xl border border-slate-200 bg-white/90 p-2.5 text-xs leading-relaxed text-slate-900 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
             />
             <div className="mt-1 flex items-center justify-between text-[10px] font-medium text-slate-500">
-              <span>Generates strictly from these syllabus topics</span>
+              <span>
+                {hasPdfs
+                  ? "Combines Syllabus checklist with your uploaded Chapter PDF(s)"
+                  : "Generates strictly from these syllabus topics"}
+              </span>
               <span>
                 {hasSyllabus
                   ? "Ready"

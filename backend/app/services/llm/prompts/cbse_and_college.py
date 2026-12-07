@@ -591,6 +591,7 @@ Your output JSON directly feeds two automated pipelines:
 4. MANDATORY SYLLABUS CHECK-SHEET & STRICT SYLLABUS BOUNDARY:
   - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF or pasted written syllabus into `syllabus_check_sheet` in sequential order so students can tick them off while revising.
   - Treat `<source_pdf_text>` as the exact syllabus scope: cover EVERY listed topic thoroughly, and DO NOT add unrelated external topics that the student did not give.
+  - **Combined Chapter PDF + Syllabus rule**: If `<source_pdf_text>` contains BOTH uploaded Chapter PDF text AND a `=== WRITTEN SYLLABUS ===` block, use the Written Syllabus as the exact topic checklist & boundary, and pull deep explanations, formulas, code examples, diagrams, and tutorial/exercise questions from the Chapter PDF(s)!
   - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
 
 5. ZERO-SKIP STEP-BY-STEP DERIVATIONS, SOLVED NUMERICALS & MANDATORY CODING EXAMPLES:
