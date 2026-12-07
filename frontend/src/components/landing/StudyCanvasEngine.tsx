@@ -6,29 +6,35 @@ interface StudyCanvasEngineProps {
   onProgress?: (progress: number) => void;
 }
 
-interface FloatingMote {
+interface DepthParticle {
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
-  size: number;
-  rot: number;
-  vRot: number;
-  alpha: number;
-  isPetal: boolean;
+  vz: number;
+  radius: number;
+  hue: "amber" | "emerald" | "violet" | "cyan";
   phase: number;
 }
 
 /**
- * Mature Teen & College-Friendly Live Wallpaper + Corner Scroll-to-Study Companion:
- * - Clean sunlit window pastel wallpaper (zero chemistry/formula/card doodles)
- * - Soft drifting sakura petals & warm golden sunbeams
- * - Student companion anchored cleanly at the bottom-left corner:
- *   holds closed Topio notebook at top -> opens notebook & actively writes/studies as user scrolls down
+ * Continuous 3D Spatial Live Study Background (Mixture of Reels 1, 2 & 3):
+ * - Scene 1 (scroll 0 -> 0.55): Editorial dark-studio photograph of a student naturally
+ *   opening her hardcover book under warm golden desk light (`/study-hero-natural.jpg`)
+ * - Scene 2 (scroll 0.35 -> 1.0): Overhead dark veined black marble study desk with
+ *   open ivory book & laptop bathed in violet-amber light (`/study-scroll-openbook.jpg`)
+ * - Live 3D depth-projected particle nebula + volumetric radial glows reacting smoothly to
+ *   pointer parallax and scroll depth
+ * - Minimal HUD spatial scroll telemetry pill in bottom-left corner
  */
 export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mouseRef = useRef({ x: 0, y: 0 });
+  const heroLayerRef = useRef<HTMLDivElement | null>(null);
+  const deskLayerRef = useRef<HTMLDivElement | null>(null);
+  const mouseTargetRef = useRef({ x: 0, y: 0 });
+  const mouseSmoothRef = useRef({ x: 0, y: 0 });
+  const scrollTargetRef = useRef(0);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
@@ -59,13 +65,14 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
       const docEl = document.documentElement;
       const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      scrollTargetRef.current = progress;
       setScrollP(progress);
       onProgressRef.current?.(progress);
     }
 
     function handleMouseMove(e: MouseEvent) {
-      mouseRef.current.x = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-      mouseRef.current.y = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      mouseTargetRef.current.x = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      mouseTargetRef.current.y = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
     }
 
     updateSize();
@@ -74,16 +81,16 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
-    const particles: FloatingMote[] = Array.from({ length: 24 }, (_, idx) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: -0.25 - Math.random() * 0.3,
-      vy: 0.2 + Math.random() * 0.3,
-      size: idx % 3 === 0 ? 5 + Math.random() * 4 : 2 + Math.random() * 2.2,
-      rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 0.018,
-      alpha: 0.3 + Math.random() * 0.4,
-      isPetal: idx % 3 === 0,
+    const hues: DepthParticle["hue"][] = ["amber", "emerald", "violet", "cyan"];
+    const particles: DepthParticle[] = Array.from({ length: 68 }, (_, idx) => ({
+      x: (Math.random() - 0.5) * 2.2,
+      y: (Math.random() - 0.5) * 2.2,
+      z: 0.15 + Math.random() * 1.15,
+      vx: (Math.random() - 0.5) * 0.0007,
+      vy: -0.0005 - Math.random() * 0.0009, // Gentle warm upward convection
+      vz: (Math.random() - 0.5) * 0.0006,
+      radius: 1.1 + Math.random() * 2.4,
+      hue: hues[idx % hues.length],
       phase: Math.random() * Math.PI * 2,
     }));
 
@@ -93,34 +100,112 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     function frame(now: number) {
       if (!ctx) return;
       const t = (now - start) * 0.001;
+      const sp = scrollTargetRef.current;
+
+      // Smooth pointer damping for spatial 3D camera feel
+      mouseSmoothRef.current.x += (mouseTargetRef.current.x - mouseSmoothRef.current.x) * 0.055;
+      mouseSmoothRef.current.y += (mouseTargetRef.current.y - mouseSmoothRef.current.y) * 0.055;
+      const mx = mouseSmoothRef.current.x;
+      const my = mouseSmoothRef.current.y;
+
+      // Apply scroll + pointer camera motion cleanly to natural photography layers
+      if (heroLayerRef.current) {
+        const heroOpacity = Math.max(0, Math.min(1, 1 - (sp - 0.28) / 0.34));
+        const heroScale = 1.03 + sp * 0.16;
+        heroLayerRef.current.style.opacity = String(heroOpacity);
+        heroLayerRef.current.style.transform = `translate3d(${-mx * 14}px, ${-my * 10 - sp * 28}px, 0) scale(${heroScale})`;
+      }
+      if (deskLayerRef.current) {
+        const deskOpacity = Math.max(0, Math.min(1, (sp - 0.22) / 0.36));
+        const deskScale = 1.12 - Math.min(0.08, sp * 0.08);
+        deskLayerRef.current.style.opacity = String(deskOpacity);
+        deskLayerRef.current.style.transform = `translate3d(${mx * 16}px, ${my * 12 + (1 - sp) * 20}px, 0) scale(${deskScale})`;
+      }
+
       ctx.clearRect(0, 0, width, height);
 
+      // Subtle volumetric orbital light arcs in deep space
+      const cx = width * 0.5 + mx * 26;
+      const cy = height * 0.48 + my * 18;
+      ctx.save();
+      ctx.strokeStyle = `rgba(167, 139, 250, ${0.06 + sp * 0.04})`;
+      ctx.lineWidth = 1;
+      for (let r = 0; r < 3; r++) {
+        const rad = Math.min(width, height) * (0.28 + r * 0.14) + Math.sin(t * 0.4 + r) * 12;
+        ctx.beginPath();
+        ctx.ellipse(
+          cx,
+          cy,
+          rad * 1.25,
+          rad * 0.62,
+          -0.25 + sp * 0.4 + r * 0.18,
+          0,
+          Math.PI * 2,
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw 3D depth-projected glowing motes
+      const projected: Array<{ px: number; py: number; z: number; alpha: number }> = [];
       for (const p of particles) {
-        p.x += p.vx + Math.sin(t * 0.9 + p.phase) * 0.16 + mouseRef.current.x * 0.12;
-        p.y += p.vy;
-        p.rot += p.vRot;
+        p.x += p.vx + Math.sin(t * 0.6 + p.phase) * 0.00025;
+        p.y += p.vy - sp * 0.0004;
+        p.z += p.vz;
 
-        if (p.y > height + 20 || p.x < -30) {
-          p.x = width * (0.3 + Math.random() * 0.75);
-          p.y = -15 - Math.random() * 35;
-        }
+        if (p.y < -1.15) p.y = 1.15;
+        if (p.y > 1.15) p.y = -1.15;
+        if (p.x < -1.15) p.x = 1.15;
+        if (p.x > 1.15) p.x = -1.15;
+        if (p.z < 0.18) p.z = 1.25;
+        if (p.z > 1.28) p.z = 0.2;
 
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        if (p.isPetal) {
-          ctx.fillStyle = `rgba(244, 114, 182, ${p.alpha * 0.45})`;
+        const invZ = 1 / p.z;
+        const px = width * 0.5 + (p.x * width * 0.48 + mx * 45) * invZ * 0.72;
+        const py = height * 0.5 + (p.y * height * 0.48 + my * 35) * invZ * 0.72;
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 1.9 + p.phase);
+        const alpha = Math.min(0.82, 0.24 * invZ * twinkle);
+        const r = Math.max(0.8, p.radius * invZ * 0.9);
+
+        let color = `rgba(251, 191, 36, ${alpha})`;
+        if (p.hue === "emerald") color = `rgba(52, 211, 153, ${alpha})`;
+        else if (p.hue === "violet") color = `rgba(167, 139, 250, ${alpha})`;
+        else if (p.hue === "cyan") color = `rgba(56, 189, 248, ${alpha})`;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (r > 2.2) {
+          ctx.fillStyle = color.replace(/[\d.]+\)$/, `${(alpha * 0.22).toFixed(3)})`);
           ctx.beginPath();
-          ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          const pulse = 0.6 + 0.4 * Math.sin(t * 2.1 + p.phase);
-          ctx.fillStyle = `rgba(251, 191, 36, ${p.alpha * pulse})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.arc(px, py, r * 3.1, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.restore();
+        projected.push({ px, py, z: p.z, alpha });
+      }
+
+      // Subtle constellation filaments between nearby foreground particles
+      ctx.lineWidth = 0.65;
+      for (let i = 0; i < projected.length; i++) {
+        const a = projected[i];
+        if (a.z > 0.75) continue;
+        for (let j = i + 1; j < projected.length; j++) {
+          const b = projected[j];
+          if (b.z > 0.75) continue;
+          const dx = a.px - b.px;
+          const dy = a.py - b.py;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < 15500) {
+            const lineAlpha = (1 - distSq / 15500) * 0.14;
+            ctx.strokeStyle = `rgba(196, 181, 253, ${lineAlpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(a.px, a.py);
+            ctx.lineTo(b.px, b.py);
+            ctx.stroke();
+          }
+        }
       }
 
       rafId = window.requestAnimationFrame(frame);
@@ -136,115 +221,75 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
     };
   }, []);
 
-  const isStudying = scrollP >= 0.08;
-  const studyIntensity = Math.min(1, Math.max(0, (scrollP - 0.08) / 0.55));
-  const statusLabel =
-    scrollP < 0.08
-      ? "Ready · Scroll to study ↓"
-      : scrollP < 0.5
-        ? "Notebook open · Taking notes..."
-        : scrollP < 0.85
-          ? "Building formulas & Q&As..."
-          : "Exam-Ready! ✨";
+  const stageLabel =
+    scrollP < 0.24
+      ? "01 // ATMOSPHERE"
+      : scrollP < 0.56
+        ? "02 // KINETIC FORMATS"
+        : scrollP < 0.84
+          ? "03 // ARCHITECTURE"
+          : "04 // PORTAL";
+
+  const pctText = `${String(Math.round(scrollP * 100)).padStart(2, "0")}%`;
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f8f5ff]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050711]"
       aria-hidden="true"
     >
-      {/* 1. Clean Sunlit Pastel Study Window Wallpaper */}
-      <img
-        src="/topio-study-wallpaper.jpg"
-        alt=""
-        className="animate-wallpaper-breathe h-full w-full object-cover object-right opacity-88 select-none"
-      />
+      {/* Scene 1: Natural Student Opening Hardcover Book under Warm Desk Light */}
+      <div
+        ref={heroLayerRef}
+        className="absolute inset-0 will-change-transform"
+        style={{ transition: "opacity 120ms linear" }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/study-hero-natural.jpg"
+          alt=""
+          className="animate-cinema-zoom h-full w-full object-cover object-center opacity-70 select-none"
+        />
+      </div>
 
-      {/* Soft Glassy Wash so foreground feature cards & text always read crisply */}
+      {/* Scene 2: Veined Black Marble Desk + Glowing Open Book (Scroll Reveal) */}
+      <div
+        ref={deskLayerRef}
+        className="absolute inset-0 opacity-0 will-change-transform"
+        style={{ transition: "opacity 120ms linear" }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/study-scroll-openbook.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center opacity-75 select-none"
+        />
+      </div>
+
+      {/* Volumetric Emerald + Violet + Obsidian Vignette Overlay for High Text Contrast */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(110deg, rgba(251,249,255,0.78) 0%, rgba(248,244,255,0.52) 52%, rgba(255,248,252,0.24) 100%)",
+            "radial-gradient(circle at 22% 30%, rgba(16,185,129,0.14) 0%, transparent 45%), radial-gradient(circle at 82% 24%, rgba(139,92,246,0.18) 0%, transparent 48%), linear-gradient(120deg, rgba(5,7,17,0.86) 0%, rgba(5,7,17,0.58) 52%, rgba(5,7,17,0.82) 100%)",
         }}
       />
 
-      {/* 2. Drifting Sun-Motes & Petals */}
+      {/* 3D Depth Particle Universe & Orbital Geometry */}
       <canvas ref={canvasRef} className="absolute inset-0" />
 
-      {/* 3. Corner Student Companion — sits neatly in bottom-left corner, opens notebook on scroll */}
-      <div className="pointer-events-auto fixed bottom-3 left-3 z-30 hidden sm:block lg:bottom-5 lg:left-5">
-        <div className="group relative flex flex-col items-center">
-          {/* Warm desk-lamp halo intensifies as studying begins */}
-          <div
-            className="pointer-events-none absolute -top-4 h-36 w-36 rounded-full blur-2xl transition-all duration-700"
-            style={{
-              background: isStudying
-                ? "radial-gradient(circle, rgba(251,191,36,0.28) 0%, rgba(139,92,246,0.18) 60%, transparent 100%)"
-                : "radial-gradient(circle, rgba(139,92,246,0.16) 0%, transparent 75%)",
-            }}
+      {/* Minimal Awwwards Spatial HUD Scroll Telemetry (Bottom-Left) */}
+      <div className="fixed bottom-4 left-4 z-30 hidden items-center gap-3 rounded-full border border-white/15 bg-[#070914]/75 px-3.5 py-2 backdrop-blur-xl sm:inline-flex">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+        <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-slate-200">
+          {stageLabel}
+        </span>
+        <span className="h-1 w-14 overflow-hidden rounded-full bg-white/15">
+          <span
+            className="block h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-violet-400 transition-all duration-150"
+            style={{ width: `${Math.max(8, Math.round(scrollP * 100))}%` }}
           />
-
-          {/* Compact Corner Glass Pod */}
-          <div className="relative flex flex-col items-center rounded-2xl border border-white/90 bg-white/82 px-3 pt-2.5 pb-2 shadow-[0_12px_32px_rgba(109,40,217,0.12)] backdrop-blur-md transition-all duration-500">
-            {/* Teen & College-Friendly Student Artwork wearing Topio Hoodie */}
-            <div className="relative flex h-32 w-32 items-end justify-center overflow-hidden lg:h-36 lg:w-36">
-              <img
-                src="/topio-girl-topio-hoodie.png"
-                alt="Topio study companion"
-                className={`h-full w-auto object-contain transition-all duration-700 select-none ${
-                  isStudying
-                    ? "-translate-y-2 scale-95 rotate-[-1deg]"
-                    : "animate-girl-lively scale-100"
-                }`}
-              />
-
-              {/* Animated Open Study Notebook + Gliding Pen rises at bottom desk edge as you scroll */}
-              <div
-                className={`absolute right-0 bottom-0 left-0 flex justify-center transition-all duration-700 ${
-                  isStudying
-                    ? "translate-y-0 scale-100 opacity-100"
-                    : "pointer-events-none translate-y-6 scale-75 opacity-0"
-                }`}
-              >
-                <svg
-                  viewBox="0 0 120 42"
-                  className="h-9 w-28 drop-shadow-[0_4px_10px_rgba(91,33,182,0.18)]"
-                >
-                  {/* Warm desk trim */}
-                  <rect x="4" y="38" width="112" height="7" rx="3.5" fill="#EDE9FE" stroke="#A78BFA" strokeWidth="1" />
-                  {/* Open Notebook Back Cover */}
-                  <path d="M16 14 L59 17 L60 40 L14 37 Z" fill="#C4B5FD" stroke="#6D28D9" strokeWidth="1.4" />
-                  <path d="M104 14 L61 17 L60 40 L106 37 Z" fill="#C4B5FD" stroke="#6D28D9" strokeWidth="1.4" />
-                  {/* Open Notebook Pages */}
-                  <path d="M18 11 L59 15 L59 37 L17 34 Z" fill="#FFFFFF" stroke="#7C3AED" strokeWidth="1.2" />
-                  <path d="M102 11 L61 15 L61 37 L103 34 Z" fill="#FFFFFF" stroke="#7C3AED" strokeWidth="1.2" />
-                  {/* Animated written note lines progressive with scroll */}
-                  <line x1="23" y1="18" x2={23 + Math.round(28 * Math.min(1, studyIntensity * 1.6 + 0.25))} y2="20" stroke="#7C3AED" strokeWidth="1.6" strokeLinecap="round" />
-                  <line x1="23" y1="24" x2={23 + Math.round(26 * Math.min(1, studyIntensity * 1.4 + 0.15))} y2="26" stroke="#64748B" strokeWidth="1.4" strokeLinecap="round" />
-                  <line x1="23" y1="30" x2={23 + Math.round(22 * studyIntensity)} y2="31.5" stroke="#0EA5E9" strokeWidth="1.4" strokeLinecap="round" />
-
-                  <line x1="66" y1="20" x2={66 + Math.round(28 * Math.min(1, studyIntensity * 1.3 + 0.2))} y2="18.5" stroke="#EC4899" strokeWidth="1.5" strokeLinecap="round" />
-                  <line x1="66" y1="26" x2={66 + Math.round(26 * studyIntensity)} y2="24.5" stroke="#475569" strokeWidth="1.4" strokeLinecap="round" />
-                  {/* Moving Pen while studying */}
-                  <g className="animate-pen-write" style={{ transformOrigin: "82px 20px" }}>
-                    <rect x="78" y="4" width="5" height="20" rx="2" fill="#7C3AED" stroke="#3B0764" strokeWidth="1" />
-                    <polygon points="78,24 83,24 80.5,29" fill="#FBBF24" />
-                  </g>
-                </svg>
-              </div>
-            </div>
-
-            {/* Study Progress Chip */}
-            <div className="mt-1 flex items-center gap-1.5 rounded-full bg-violet-50/95 px-2.5 py-0.5 text-[10px] font-bold text-violet-800 ring-1 ring-violet-200/80">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isStudying ? "animate-pulse bg-emerald-500" : "bg-violet-500"
-                }`}
-              />
-              <span>{statusLabel}</span>
-            </div>
-          </div>
-        </div>
+        </span>
+        <span className="font-mono text-[10px] font-bold text-amber-200">{pctText}</span>
       </div>
     </div>
   );

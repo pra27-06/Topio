@@ -162,3 +162,90 @@
 .animate-pen-write {
   animation: penWriteGlide 2.2s ease-in-out infinite;
 }
+
+.font-editorial {
+  font-family: "Instrument Serif", Georgia, serif;
+}
+
+.font-display-syne {
+  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+}
+
+@keyframes marqueeLeft {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marqueeRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+@keyframes floatVertical {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes driftHorizontal {
+  0%,
+  100% {
+    transform: translate3d(-8px, 0, 0);
+  }
+  50% {
+    transform: translate3d(8px, 0, 0);
+  }
+}
+
+@keyframes slowCinemaZoom {
+  0% {
+    transform: scale(1.02) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.09) translate3d(-12px, -8px, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0px, 0px, 0);
+  }
+}
+
+.animate-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: marqueeLeft 28s linear infinite;
+}
+
+.animate-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: marqueeRight 30s linear infinite;
+}
+
+.animate-marquee-left:hover,
+.animate-marquee-right:hover {
+  animation-play-state: paused;
+}
+
+.animate-float-vertical {
+  animation: floatVertical 5s ease-in-out infinite;
+}
+
+.animate-drift-horizontal {
+  animation: driftHorizontal 6.5s ease-in-out infinite;
+}
+
+.animate-cinema-zoom {
+  animation: slowCinemaZoom 26s ease-in-out infinite;
+}
