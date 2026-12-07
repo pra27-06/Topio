@@ -162,13 +162,13 @@ export default function EntryLandingPage() {
 
   const activeShowcase = outputShowcase[activeOutputIdx];
 
-  // Smooth scroll-linked horizontal & vertical kinetic typography offsets
-  const heroLine1X = Math.round(scrollP * 140);
-  const heroLine2X = Math.round(-scrollP * 150);
-  const heroLine3Y = Math.round(scrollP * 36);
-  const formatsHeadingX = Math.round((scrollP - 0.25) * 90);
-  const editorialHeadingX = Math.round(-(scrollP - 0.55) * 110);
-  const rolesHeadingX = Math.round((scrollP - 0.8) * 75);
+  // Smooth scroll-linked horizontal & vertical kinetic typography offsets (non-negative so left edges never clip)
+  const heroLine1X = Math.round(Math.min(96, scrollP * 140));
+  const heroLine2X = Math.round(Math.max(0, 34 - scrollP * 160));
+  const heroLine3Y = Math.round(Math.min(28, scrollP * 42));
+  const formatsHeadingX = Math.round(Math.max(0, Math.min(44, scrollP * 110)));
+  const editorialHeadingX = Math.round(Math.max(0, (0.72 - scrollP) * 85));
+  const rolesHeadingX = Math.round(Math.max(-24, Math.min(40, (scrollP - 0.78) * 120)));
 
   const marqueeItemsA = [
     "ZERO-TO-HERO NOTES",
@@ -319,7 +319,7 @@ export default function EntryLandingPage() {
               </div>
 
               {/* Scroll-Scrubbed Moving Split Display Headline */}
-              <div className="overflow-hidden py-1">
+              <div className="py-1">
                 <h1 className="space-y-1">
                   <span
                     className="font-display-syne block text-4xl font-extrabold tracking-tight text-white will-change-transform sm:text-5xl lg:text-6xl"
@@ -488,7 +488,7 @@ export default function EntryLandingPage() {
 
         {/* ================= 2. SPATIAL STAGGERED FORMATS (REEL 3 DEPTH CARDS) ================= */}
         <section id="formats" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4 overflow-hidden">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
             <div
               className="will-change-transform"
               style={{
@@ -611,9 +611,9 @@ export default function EntryLandingPage() {
         {/* ================= 3. WARM EDITORIAL CONTRAST BAND (REEL 2 SWIRL FEEL) ================= */}
         <section
           id="features"
-          className="relative mx-auto my-8 max-w-7xl overflow-hidden rounded-3xl border border-[#E7DEC8]/50 bg-[#F5EFE6]/95 px-6 py-14 text-slate-900 shadow-[0_30px_90px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:px-10 lg:py-16"
+          className="relative mx-auto my-8 max-w-7xl rounded-3xl border border-[#E7DEC8]/50 bg-[#F5EFE6]/95 px-6 py-14 text-slate-900 shadow-[0_30px_90px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:px-10 lg:py-16"
         >
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4 overflow-hidden">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
             <div
               className="will-change-transform"
               style={{

@@ -202,10 +202,10 @@
 @keyframes driftHorizontal {
   0%,
   100% {
-    transform: translate3d(-8px, 0, 0);
+    transform: translate3d(0px, 0, 0);
   }
   50% {
-    transform: translate3d(8px, 0, 0);
+    transform: translate3d(12px, 0, 0);
   }
 }
 

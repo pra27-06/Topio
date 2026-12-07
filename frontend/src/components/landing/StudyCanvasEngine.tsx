@@ -233,52 +233,57 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
   const pctText = `${String(Math.round(scrollP * 100)).padStart(2, "0")}%`;
 
   return (
-    <div
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050711]"
-      aria-hidden="true"
-    >
-      {/* Scene 1: Natural Student Opening Hardcover Book under Warm Desk Light */}
+    <>
       <div
-        ref={heroLayerRef}
-        className="absolute inset-0 will-change-transform"
-        style={{ transition: "opacity 120ms linear" }}
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050711]"
+        aria-hidden="true"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/study-hero-natural.jpg"
-          alt=""
-          className="animate-cinema-zoom h-full w-full object-cover object-center opacity-70 select-none"
+        {/* Scene 1: Natural Student Opening Hardcover Book under Warm Desk Light */}
+        <div
+          ref={heroLayerRef}
+          className="absolute inset-0 will-change-transform"
+          style={{ transition: "opacity 120ms linear" }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/study-hero-natural.jpg"
+            alt=""
+            className="animate-cinema-zoom h-full w-full object-cover object-center opacity-70 select-none"
+          />
+        </div>
+
+        {/* Scene 2: Veined Black Marble Desk + Glowing Open Book (Scroll Reveal) */}
+        <div
+          ref={deskLayerRef}
+          className="absolute inset-0 opacity-0 will-change-transform"
+          style={{ transition: "opacity 120ms linear" }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/study-scroll-openbook.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center opacity-75 select-none"
+          />
+        </div>
+
+        {/* Volumetric Emerald + Violet + Obsidian Vignette Overlay for High Text Contrast */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 22% 30%, rgba(16,185,129,0.14) 0%, transparent 45%), radial-gradient(circle at 82% 24%, rgba(139,92,246,0.18) 0%, transparent 48%), linear-gradient(120deg, rgba(5,7,17,0.86) 0%, rgba(5,7,17,0.58) 52%, rgba(5,7,17,0.82) 100%)",
+          }}
         />
+
+        {/* 3D Depth Particle Universe & Orbital Geometry */}
+        <canvas ref={canvasRef} className="absolute inset-0" />
       </div>
 
-      {/* Scene 2: Veined Black Marble Desk + Glowing Open Book (Scroll Reveal) */}
+      {/* Minimal Awwwards Spatial HUD Scroll Telemetry (Bottom-Left above <main> z-10) */}
       <div
-        ref={deskLayerRef}
-        className="absolute inset-0 opacity-0 will-change-transform"
-        style={{ transition: "opacity 120ms linear" }}
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-4 left-4 z-30 hidden items-center gap-3 rounded-full border border-white/15 bg-[#070914]/85 px-3.5 py-2 shadow-lg backdrop-blur-xl sm:inline-flex"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/study-scroll-openbook.jpg"
-          alt=""
-          className="h-full w-full object-cover object-center opacity-75 select-none"
-        />
-      </div>
-
-      {/* Volumetric Emerald + Violet + Obsidian Vignette Overlay for High Text Contrast */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 22% 30%, rgba(16,185,129,0.14) 0%, transparent 45%), radial-gradient(circle at 82% 24%, rgba(139,92,246,0.18) 0%, transparent 48%), linear-gradient(120deg, rgba(5,7,17,0.86) 0%, rgba(5,7,17,0.58) 52%, rgba(5,7,17,0.82) 100%)",
-        }}
-      />
-
-      {/* 3D Depth Particle Universe & Orbital Geometry */}
-      <canvas ref={canvasRef} className="absolute inset-0" />
-
-      {/* Minimal Awwwards Spatial HUD Scroll Telemetry (Bottom-Left) */}
-      <div className="fixed bottom-4 left-4 z-30 hidden items-center gap-3 rounded-full border border-white/15 bg-[#070914]/75 px-3.5 py-2 backdrop-blur-xl sm:inline-flex">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
         <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-slate-200">
           {stageLabel}
@@ -291,6 +296,6 @@ export function StudyCanvasEngine({ onProgress }: StudyCanvasEngineProps) {
         </span>
         <span className="font-mono text-[10px] font-bold text-amber-200">{pctText}</span>
       </div>
-    </div>
+    </>
   );
 }
