@@ -150,15 +150,92 @@ export class QuotaExceededError extends Error {
   }
 }
 
+export const TOPIO_TOKEN_STORAGE_KEY = "topio_auth_token_v1";
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOPIO_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TOPIO_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearStoredAuthToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(TOPIO_TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: "student" | "teacher";
+}
+
+export async function authSignUp(payload: {
+  email: string;
+  password: string;
+  full_name: string;
+  role: "student" | "teacher";
+}): Promise<AuthTokenResponse> {
+  const res = await fetch(`${API_BASE_URL}/v1/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Failed to create account.");
+  }
+  return res.json();
+}
+
+export async function authLogin(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthTokenResponse> {
+  const res = await fetch(`${API_BASE_URL}/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Invalid email or password.");
+  }
+  return res.json();
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      return {};
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (url && key) {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (token) {
+        return { Authorization: `Bearer ${token}` };
+      }
     }
-    const supabase = createClient();
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const localToken = getStoredAuthToken();
+    return localToken ? { Authorization: `Bearer ${localToken}` } : {};
   } catch {
     return {};
   }
@@ -286,6 +363,18 @@ export async function getBlueprints(classLevel?: number, subject?: string) {
 export async function getQuota(): Promise<QuotaResponse> {
   try {
     const authHeaders = await getAuthHeaders();
+    if (!authHeaders.Authorization) {
+      return {
+        user_id: "guest",
+        tier: "free",
+        daily_limit: 3,
+        used: 0,
+        remaining: 3,
+        allow_institute_branding: false,
+        is_dev_bypass: false,
+        backend_online: true,
+      };
+    }
     const res = await fetch(`${API_BASE_URL}/v1/me/quota`, {
       headers: authHeaders,
     });
@@ -296,9 +385,9 @@ export async function getQuota(): Promise<QuotaResponse> {
         daily_limit: 3,
         used: 0,
         remaining: 3,
-        allow_institute_branding: true,
-        is_dev_bypass: true,
-        backend_online: false,
+        allow_institute_branding: false,
+        is_dev_bypass: false,
+        backend_online: res.status === 401,
       };
     }
     const data = (await res.json()) as QuotaResponse;
@@ -310,8 +399,8 @@ export async function getQuota(): Promise<QuotaResponse> {
       daily_limit: 3,
       used: 0,
       remaining: 3,
-      allow_institute_branding: true,
-      is_dev_bypass: true,
+      allow_institute_branding: false,
+      is_dev_bypass: false,
       backend_online: false,
     };
   }

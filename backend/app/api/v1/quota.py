@@ -19,13 +19,14 @@ def get_my_quota(user: AuthenticatedUser = Depends(get_current_user)) -> dict:
     """Return remaining daily credits and subscription tier for the navbar badge."""
     sb = get_supabase_admin()
     if sb is None or user.is_dev_bypass:
+        is_teacher = user.role == "institute_admin" or user.is_dev_bypass
         return {
             "user_id": user.user_id,
             "tier": "institute_pro" if user.is_dev_bypass else "free",
             "daily_limit": 3,
             "used": 0,
             "remaining": 3,
-            "allow_institute_branding": True if user.is_dev_bypass else False,
+            "allow_institute_branding": is_teacher,
             "is_dev_bypass": user.is_dev_bypass,
         }
 

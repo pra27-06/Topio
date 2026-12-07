@@ -7,7 +7,9 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+
+from app.core.auth import AuthenticatedUser, get_current_user
 
 from app.schemas.ingestion import (
     IngestResponse,
@@ -40,7 +42,10 @@ _INGEST_WORK_ROOT = Path(tempfile.gettempdir()) / "topio_ingest"
 
 
 @router.post("/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)
-async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
+async def ingest_pdfs(
+    files: list[UploadFile] = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> IngestResponse:
     """Ingest 1-N uploaded PDFs, extract page text, hash bundle, and crop native diagrams."""
     if not files:
         raise HTTPException(
@@ -100,7 +105,10 @@ async def fetch_ncert_catalog(
 
 
 @router.post("/ncert/prepare", status_code=status.HTTP_200_OK)
-async def prepare_ncert_selected_chapters(req: NcertIngestRequest) -> dict[str, list[int]]:
+async def prepare_ncert_selected_chapters(
+    req: NcertIngestRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, list[int]]:
     """Warm-cache 1-N NCERT chapter PDFs in small batches before unified ingestion."""
     try:
         ready = await asyncio.to_thread(
@@ -116,7 +124,10 @@ async def prepare_ncert_selected_chapters(req: NcertIngestRequest) -> dict[str, 
 
 
 @router.post("/ncert/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)
-async def ingest_ncert_selected_chapters(req: NcertIngestRequest) -> IngestResponse:
+async def ingest_ncert_selected_chapters(
+    req: NcertIngestRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> IngestResponse:
     """Fetch 1-N selected NCERT official chapter PDFs and extract text & diagrams."""
     try:
         return await asyncio.to_thread(
@@ -133,6 +144,7 @@ async def ingest_ncert_selected_chapters(req: NcertIngestRequest) -> IngestRespo
 @router.post("/syllabus-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)
 async def extract_syllabus_upload(
     files: list[UploadFile] = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> SyllabusExtractResponse:
     """Extract readable syllabus units/topics from uploaded syllabus photos (PNG/JPG/WEBP) or PDFs."""
     if not files:

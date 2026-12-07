@@ -8,7 +8,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: DEV_BYPASS_AUTH
-        value: "true"
+        value: "false"
       - key: LLM_PROVIDER_MODE
         value: hybrid
       - key: GEMINI_API_KEY

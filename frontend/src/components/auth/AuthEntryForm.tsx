@@ -29,7 +29,7 @@ export function AuthEntryForm({
   compact = false,
 }: AuthEntryFormProps) {
   const router = useRouter();
-  const { signIn, signUp, enterDemoRole, authConfigured } = useWorkspace();
+  const { signIn, signUp } = useWorkspace();
 
   const [tab, setTab] = useState<"signin" | "signup">(defaultTab);
   const [role, setRole] = useState<AccountRole>(defaultRole);
@@ -67,12 +67,6 @@ export function AuthEntryForm({
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function handleDemo(chosenRole: AccountRole) {
-    enterDemoRole(chosenRole);
-    onSuccess?.();
-    router.push("/studio");
   }
 
   return (
@@ -270,31 +264,6 @@ export function AuthEntryForm({
           )}
         </button>
       </form>
-
-      {/* Instant One-Click Preview Entry */}
-      <div className="border-t border-slate-200/80 pt-3">
-        <div className="mb-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          {authConfigured ? "Or Instant Local Preview" : "Quick Instant Access (Local Studio)"}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => handleDemo("student")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/80 px-2.5 py-2 text-[11px] font-bold text-sky-900 transition hover:bg-sky-100"
-          >
-            <GraduationCap className="h-3.5 w-3.5 text-sky-600" />
-            Enter as Student
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDemo("teacher")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50/80 px-2.5 py-2 text-[11px] font-bold text-violet-900 transition hover:bg-violet-100"
-          >
-            <School className="h-3.5 w-3.5 text-violet-600" />
-            Enter as Teacher
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -270,13 +270,24 @@ export default function EntryLandingPage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/studio"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:bg-slate-800"
-                >
-                  <span>Open Study Studio</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {isAuthenticated ? (
+                  <Link
+                    href="/studio"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:bg-slate-800"
+                  >
+                    <span>Open Study Studio</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal("signup", "student")}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:bg-slate-800"
+                  >
+                    <span>Open Study Studio</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
                 <a
                   href="#features"
                   className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/85 px-4 py-3 text-sm font-bold text-slate-700 backdrop-blur-md transition hover:bg-white"
@@ -360,12 +371,22 @@ export default function EntryLandingPage() {
                 Every Study &amp; Teaching Tool Available Inside Topio Studio
               </h2>
             </div>
-            <Link
-              href="/studio"
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-violet-700 hover:text-violet-900"
-            >
-              Launch Studio <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                href="/studio"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-violet-700 hover:text-violet-900"
+              >
+                Launch Studio <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal("signup", "student")}
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-violet-700 hover:text-violet-900"
+              >
+                Launch Studio <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -630,12 +651,33 @@ export default function EntryLandingPage() {
             <span>· Exam-Ready Study &amp; Teaching Studio</span>
           </div>
           <div className="flex items-center gap-5 font-semibold">
-            <Link href="/studio" className="hover:text-violet-700">
-              Generate Studio
-            </Link>
-            <Link href="/history" className="hover:text-violet-700">
-              Library
-            </Link>
+            {isAuthenticated ? (
+              <>
+                <Link href="/studio" className="hover:text-violet-700">
+                  Generate Studio
+                </Link>
+                <Link href="/history" className="hover:text-violet-700">
+                  Library
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin", "student")}
+                  className="hover:text-violet-700"
+                >
+                  Generate Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin", "student")}
+                  className="hover:text-violet-700"
+                >
+                  Library
+                </button>
+              </>
+            )}
             {accountRole === "teacher" && (
               <Link href="/branding" className="inline-flex items-center gap-1 hover:text-violet-700">
                 <Building2 className="h-3.5 w-3.5" />

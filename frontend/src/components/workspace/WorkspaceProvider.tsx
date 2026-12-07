@@ -9,7 +9,15 @@ import {
   type ReactNode,
 } from "react";
 
-import { getQuota, type QuotaResponse } from "@/lib/api-client";
+import {
+  authLogin,
+  authSignUp,
+  clearStoredAuthToken,
+  getQuota,
+  getStoredAuthToken,
+  setStoredAuthToken,
+  type QuotaResponse,
+} from "@/lib/api-client";
 import type { GenerationMode, OutputKind, OutputLanguage } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,12 +27,10 @@ export type OutputViewMode = "notes" | "ppt";
 
 interface LocalAccountRecord {
   email: string;
-  password: string;
   fullName: string;
   role: AccountRole;
 }
 
-const LOCAL_ACCOUNTS_KEY = "topio_local_accounts_v1";
 const LOCAL_SESSION_KEY = "topio_local_session_v1";
 
 interface WorkspaceContextValue {
@@ -47,6 +53,7 @@ interface WorkspaceContextValue {
   userName: string | null;
   accountRole: AccountRole;
   isAuthenticated: boolean;
+  authReady: boolean;
   setAccountRole: (role: AccountRole) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (
@@ -54,45 +61,23 @@ interface WorkspaceContextValue {
     password: string,
     options?: { role?: AccountRole; fullName?: string },
   ) => Promise<string | null>;
-  enterDemoRole: (role: AccountRole) => void;
   signOut: () => Promise<void>;
   refreshQuota: () => Promise<void>;
   setQuotaRemaining: (remaining: number | null, dailyLimit?: number | null) => void;
 }
 
 const DEFAULT_QUOTA: QuotaResponse = {
-  user_id: "local",
+  user_id: "guest",
   tier: "free",
   daily_limit: 3,
   used: 0,
   remaining: 3,
-  allow_institute_branding: true,
-  is_dev_bypass: true,
+  allow_institute_branding: false,
+  is_dev_bypass: false,
   backend_online: true,
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
-function loadLocalAccounts(): LocalAccountRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(LOCAL_ACCOUNTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as LocalAccountRecord[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalAccounts(accounts: LocalAccountRecord[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
-  } catch {
-    // ignore storage quota errors
-  }
-}
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<GenerationMode>("school_cbse");
@@ -106,6 +91,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [accountRole, setAccountRoleState] = useState<AccountRole>("student");
+  const [authReady, setAuthReady] = useState<boolean>(false);
 
   const authConfigured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -125,12 +111,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void refreshQuota();
   }, [refreshQuota]);
 
-  // Restore local account session when running without Supabase keys (or saved role metadata)
+  // Restore Topio backend JWT session when running without Supabase keys
   useEffect(() => {
     if (authConfigured || typeof window === "undefined") return;
     try {
+      const token = getStoredAuthToken();
       const raw = window.localStorage.getItem(LOCAL_SESSION_KEY);
-      if (!raw) return;
+      if (!token || !raw) {
+        clearStoredAuthToken();
+        window.localStorage.removeItem(LOCAL_SESSION_KEY);
+        setAuthReady(true);
+        return;
+      }
+      // Verify token has not expired client-side
+      const parts = token.split(".");
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+        if (payload.exp && payload.exp * 1000 < Date.now()) {
+          clearStoredAuthToken();
+          window.localStorage.removeItem(LOCAL_SESSION_KEY);
+          setAuthReady(true);
+          return;
+        }
+      }
       const parsed = JSON.parse(raw) as Partial<LocalAccountRecord>;
       if (parsed.email) setUserEmail(parsed.email);
       if (parsed.fullName) setUserName(parsed.fullName);
@@ -139,7 +142,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setStudioTrackState(parsed.role === "teacher" ? "teacher" : "school_student");
       }
     } catch {
-      // ignore invalid session payload
+      clearStoredAuthToken();
+    } finally {
+      setAuthReady(true);
     }
   }, [authConfigured]);
 
@@ -162,6 +167,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setAccountRoleState("student");
         setStudioTrackState((prev) => (prev === "teacher" ? "school_student" : prev));
       }
+      setAuthReady(true);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -211,25 +217,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const normalizedEmail = email.trim().toLowerCase();
       if (!authConfigured) {
-        const accounts = loadLocalAccounts();
-        const match = accounts.find((a) => a.email.toLowerCase() === normalizedEmail);
-        if (!match) {
-          throw new Error("No account found for that email. Switch to Create Account first.");
+        const res = await authLogin({ email: normalizedEmail, password });
+        setStoredAuthToken(res.access_token);
+        setUserEmail(res.email);
+        setUserName(res.full_name || null);
+        setAccountRoleState(res.role);
+        setStudioTrackState(res.role === "teacher" ? "teacher" : "school_student");
+        if (res.role === "teacher") {
+          setModeState("school_cbse");
         }
-        if (match.password !== password) {
-          throw new Error("Incorrect password. Please try again.");
-        }
-        setUserEmail(match.email);
-        setUserName(match.fullName || null);
-        setAccountRoleState(match.role);
-        setStudioTrackState(match.role === "teacher" ? "teacher" : "school_student");
         if (typeof window !== "undefined") {
           window.localStorage.setItem(
             LOCAL_SESSION_KEY,
             JSON.stringify({
-              email: match.email,
-              fullName: match.fullName,
-              role: match.role,
+              email: res.email,
+              fullName: res.full_name,
+              role: res.role,
             }),
           );
         }
@@ -259,29 +262,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const cleanName = (options?.fullName || "").trim();
 
       if (!authConfigured) {
-        const accounts = loadLocalAccounts();
-        if (accounts.some((a) => a.email.toLowerCase() === normalizedEmail)) {
-          throw new Error("An account with this email already exists. Please Log In instead.");
-        }
-        const newAcc: LocalAccountRecord = {
+        const res = await authSignUp({
           email: normalizedEmail,
           password,
-          fullName: cleanName || (chosenRole === "teacher" ? "Teacher Studio" : "Student Learner"),
+          full_name: cleanName,
           role: chosenRole,
-        };
-        saveLocalAccounts([...accounts, newAcc]);
-        setUserEmail(newAcc.email);
-        setUserName(newAcc.fullName);
-        setAccountRoleState(chosenRole);
-      setStudioTrackState(chosenRole === "teacher" ? "teacher" : "school_student");
-        setStudioTrackState(chosenRole === "teacher" ? "teacher" : "school_student");
+        });
+        setStoredAuthToken(res.access_token);
+        setUserEmail(res.email);
+        setUserName(res.full_name);
+        setAccountRoleState(res.role);
+        setStudioTrackState(res.role === "teacher" ? "teacher" : "school_student");
+        if (res.role === "teacher") {
+          setModeState("school_cbse");
+        }
         if (typeof window !== "undefined") {
           window.localStorage.setItem(
             LOCAL_SESSION_KEY,
             JSON.stringify({
-              email: newAcc.email,
-              fullName: newAcc.fullName,
-              role: chosenRole,
+              email: res.email,
+              fullName: res.full_name,
+              role: res.role,
             }),
           );
         }
@@ -314,29 +315,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [authConfigured, refreshQuota],
   );
 
-  const enterDemoRole = useCallback((role: AccountRole) => {
-    const demoEmail = role === "teacher" ? "teacher@topio.local" : "student@topio.local";
-    const demoName = role === "teacher" ? "Teacher Demo" : "Student Demo";
-    setUserEmail(demoEmail);
-    setUserName(demoName);
-    setAccountRoleState(role);
-    setStudioTrackState(role === "teacher" ? "teacher" : "school_student");
-    if (role === "teacher") {
-      setModeState("school_cbse");
-    }
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(
-          LOCAL_SESSION_KEY,
-          JSON.stringify({ email: demoEmail, fullName: demoName, role }),
-        );
-      } catch {
-        // ignore
-      }
-    }
-  }, []);
-
   const signOut = useCallback(async () => {
+    clearStoredAuthToken();
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(LOCAL_SESSION_KEY);
     }
@@ -418,10 +398,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         userName,
         accountRole,
         isAuthenticated: Boolean(userEmail),
+        authReady,
         setAccountRole,
         signIn,
         signUp,
-        enterDemoRole,
         signOut,
         refreshQuota,
         setQuotaRemaining,

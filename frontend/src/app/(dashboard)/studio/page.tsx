@@ -74,6 +74,7 @@ export default function WorkspacePage() {
     studioTrack,
     setStudioTrack,
     accountRole,
+    isAuthenticated,
     language,
     setLanguage,
     outputKind,
@@ -163,6 +164,10 @@ export default function WorkspacePage() {
   }
 
   async function runGeneration(overrideOutputKind?: OutputKind) {
+    if (!isAuthenticated) {
+      setErrorMsg("Please log in or create an account to generate study material.");
+      return;
+    }
     const targetKind = overrideOutputKind ?? outputKind;
     if (!hasSources) {
       setErrorMsg("Select NCERT chapters, upload PDFs, or paste your written syllabus first.");

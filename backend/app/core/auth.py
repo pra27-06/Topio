@@ -26,9 +26,31 @@ class AuthenticatedUser(BaseModel):
     is_dev_bypass: bool = False
 
 
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
 def _b64url_decode(segment: str) -> bytes:
     padded = segment + "=" * (-len(segment) % 4)
     return base64.urlsafe_b64decode(padded.encode("ascii"))
+
+
+def get_app_jwt_secret() -> str:
+    """Return signing secret for app-issued HS256 tokens."""
+    settings = get_settings()
+    if settings.supabase_jwt_secret:
+        return settings.supabase_jwt_secret
+    seed = settings.gemini_api_key or settings.openai_api_key or "topio-dev-secret-change-me"
+    return hashlib.sha256(f"topio_auth_v1:{seed}".encode("utf-8")).hexdigest()
+
+
+def sign_hs256_jwt(payload: dict[str, Any], secret: str) -> str:
+    """Sign a compact HS256 JWT token."""
+    header_b64 = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    sig = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    return f"{header_b64}.{payload_b64}.{_b64url_encode(sig)}"
 
 
 def verify_hs256_jwt(token: str, secret: str) -> dict[str, Any]:
@@ -94,12 +116,25 @@ def get_current_user(
                 email=str(claims.get("email", "")),
                 role=str(claims.get("role", "student")),
             )
-        except ValueError as exc:
+        except ValueError:
+            pass
+
+    # Verify Topio-issued HS256 token (signup/login via /v1/auth)
+    try:
+        claims = verify_hs256_jwt(token, get_app_jwt_secret())
+        if claims.get("iss") == "topio":
+            return AuthenticatedUser(
+                user_id=str(claims["sub"]),
+                email=str(claims.get("email", "")),
+                role=str(claims.get("role", "student")),
+            )
+    except ValueError as app_exc:
+        if not settings.supabase_jwt_secret and get_supabase_admin() is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=str(exc),
+                detail=str(app_exc),
                 headers={"WWW-Authenticate": "Bearer"},
-            ) from exc
+            ) from app_exc
 
     # Fallback: verify via Supabase Auth API when JWT secret isn't set locally
     sb = get_supabase_admin()
@@ -120,16 +155,8 @@ def get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             ) from exc
 
-    if settings.dev_bypass_auth:
-        return AuthenticatedUser(
-            user_id=settings.dev_bypass_user_id,
-            email=settings.dev_bypass_user_email,
-            role="institute_admin",
-            is_dev_bypass=True,
-        )
-
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Authentication is not configured on the server.",
+        detail="Invalid or expired authentication token.",
         headers={"WWW-Authenticate": "Bearer"},
     )

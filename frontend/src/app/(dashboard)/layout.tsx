@@ -55,11 +55,51 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     userEmail,
     userName,
     accountRole,
+    isAuthenticated,
+    authReady,
     searchQuery,
     setSearchQuery,
     signOut,
   } = useWorkspace();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#F4F3FF] via-[#F9FAFF] to-[#EEF4FF] p-4">
+        <div className="glass-card px-6 py-4 text-xs font-bold text-slate-600">
+          Checking your Topio account session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#F4F3FF] via-[#F9FAFF] to-[#EEF4FF] p-4">
+        <div className="glass-card animate-enter-up w-full max-w-md border-white/95 bg-white/95 p-6 shadow-xl">
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <Link href="/" className="flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/topio-logo.png" alt="Topio" className="h-9 w-auto object-contain" />
+            </Link>
+            <Link
+              href="/"
+              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50"
+            >
+              Back to Home
+            </Link>
+          </div>
+          <div className="mb-4">
+            <h1 className="text-lg font-extrabold text-slate-900">Account Required</h1>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Please log in or create your Student / Teacher account to access Topio Studio and generate notes, PPTs, cheat sheets, or question papers.
+            </p>
+          </div>
+          <AuthEntryForm defaultTab="signin" compact />
+        </div>
+      </div>
+    );
+  }
 
   const navItems =
     accountRole === "teacher"
