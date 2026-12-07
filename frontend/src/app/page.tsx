@@ -21,45 +21,46 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { AuthEntryForm } from "@/components/auth/AuthEntryForm";
 import { StudyCanvasEngine } from "@/components/landing/StudyCanvasEngine";
 import { TopioIntroSplash } from "@/components/landing/TopioIntroSplash";
 import { type AccountRole, useWorkspace } from "@/components/workspace/WorkspaceProvider";
 
-/** Interactive 3D perspective card responding smoothly to pointer position (Reel 3 aesthetic). */
+interface SpatialTiltCardProps {
+  children: ReactNode;
+  className?: string;
+  shiftX?: number;
+  shiftY?: number;
+}
+
 function SpatialTiltCard({
   children,
   className = "",
   shiftX = 0,
   shiftY = 0,
-}: {
-  children: ReactNode;
-  className?: string;
-  shiftX?: number;
-  shiftY?: number;
-}) {
+}: SpatialTiltCardProps) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, hover: false });
 
-  function handleMove(e: MouseEvent<HTMLDivElement>) {
+  function handleMove(e: React.MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    setTilt({ rx: -ny * 8, ry: nx * 9, hover: true });
+    setTilt({ rx: -ny * 7, ry: nx * 9, hover: true });
   }
 
   return (
     <div
       onMouseMove={handleMove}
       onMouseLeave={() => setTilt({ rx: 0, ry: 0, hover: false })}
+      className={`transition-transform duration-300 ease-out will-change-transform ${className}`}
       style={{
-        transform: `perspective(1000px) translate3d(${shiftX}px, ${shiftY}px, 0) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tilt.hover ? 1.015 : 1})`,
-        transition: tilt.hover
-          ? "transform 110ms ease-out, box-shadow 200ms ease"
-          : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease",
+        transform: `perspective(950px) translate3d(${shiftX}px, ${shiftY}px, 0) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) ${
+          tilt.hover ? "scale(1.015)" : "scale(1)"
+        }`,
       }}
-      className={className}
     >
       {children}
     </div>
@@ -71,11 +72,11 @@ export default function EntryLandingPage() {
 
   const [showIntro, setShowIntro] = useState(true);
   const [introKey, setIntroKey] = useState(0);
-  const [scrollP, setScrollP] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"signin" | "signup">("signup");
   const [modalRole, setModalRole] = useState<AccountRole>("student");
   const [activeOutputIdx, setActiveOutputIdx] = useState(0);
+  const [scrollP, setScrollP] = useState(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -103,11 +104,12 @@ export default function EntryLandingPage() {
       icon: BookOpen,
       badge: "HINGLISH OR FORMAL ENGLISH",
       headline: "Zero-to-Hero Concept & Exam Mastery",
-      pillClass: "bg-emerald-400 text-slate-950",
+      pillClass: "bg-violet-600 text-white shadow-xs",
+      cardClass: "border-violet-200 bg-violet-50/90 text-violet-950",
       points: [
-        "Intuitive everyday hooks before formal textbook definitions",
-        "Line-by-line C++ / Python / Java code walkthroughs & dry runs",
-        "Basic -> Medium -> Hard solved Q&As + cropped textbook figures",
+        "Every subtopic explained from zero — with real C++/Python/Java code + dry runs",
+        "Auto-cropped textbook diagrams, clean KaTeX formulas & zero wasted page gaps",
+        "Solved Basic, Medium & Hard Q&As mapped strictly to your uploaded syllabus",
       ],
     },
     {
@@ -115,10 +117,11 @@ export default function EntryLandingPage() {
       icon: Presentation,
       badge: "EDITABLE 16:9 SLIDE DECK",
       headline: "Direct Exam-Writable Answers",
-      pillClass: "bg-amber-300 text-slate-950",
+      pillClass: "bg-sky-600 text-white shadow-xs",
+      cardClass: "border-sky-200 bg-sky-50/90 text-sky-950",
       points: [
         "Crisp Simple English points students can write directly in exams",
-        "Comparison tables, code walkthrough slides & solved Q&A cards",
+        "Comparison tables, code walkthrough slides & solved Q&A checklists",
         "Rapid-recall summary deck built for night-before revision",
       ],
     },
@@ -127,9 +130,10 @@ export default function EntryLandingPage() {
       icon: Smartphone,
       badge: "VERTICAL A4 POSTER · PDF + PNG",
       headline: "Entire Chapter on One Printable Page",
-      pillClass: "bg-violet-400 text-slate-950",
+      pillClass: "bg-pink-600 text-white shadow-xs",
+      cardClass: "border-pink-200 bg-pink-50/90 text-pink-950",
       points: [
-        "Color-coded Bento grid with every key formula & definition",
+        "Color-coded Bento grid with every key formula, law & definition",
         "High-DPI printable A4 poster + crisp phone-ready PNG",
         "Built for fast morning-of-exam scanning",
       ],
@@ -139,11 +143,12 @@ export default function EntryLandingPage() {
       icon: FileCheck2,
       badge: "5 TO 100 MARKS · EDUDEL / CBSE PATTERN",
       headline: "Hardest Board-Level Papers & Keys",
-      pillClass: "bg-sky-300 text-slate-950",
+      pillClass: "bg-emerald-600 text-white shadow-xs",
+      cardClass: "border-emerald-200 bg-emerald-50/90 text-emerald-950",
       points: [
         "Multi-statement competency MCQs, Assertion-Reason traps & Case Studies",
-        "Custom 5–100 marks strictly grounded in your exact syllabus",
-        "Separate step-by-step Teacher Marking Scheme + institute branding",
+        "Custom 5–100 marks strictly grounded in your uploaded chapter or syllabus",
+        "Separate step-by-step Teacher Answer Key + school/institute branding",
       ],
     },
     {
@@ -151,10 +156,11 @@ export default function EntryLandingPage() {
       icon: ClipboardCheck,
       badge: "COLLEGE STUDENT ASSIGNMENT SOLVER",
       headline: "Concise Point-Wise Solutions + Derivations",
-      pillClass: "bg-emerald-300 text-slate-950",
+      pillClass: "bg-indigo-600 text-white shadow-xs",
+      cardClass: "border-indigo-200 bg-indigo-50/90 text-indigo-950",
       points: [
         "Upload assignment PDFs or paste questions for exact answers",
-        "Point-wise criteria coverage with zero unnecessary filler",
+        "Concise point-wise coverage meeting every rubric requirement",
         "Full step-by-step derivations & verified final numerical values",
       ],
     },
@@ -162,16 +168,16 @@ export default function EntryLandingPage() {
 
   const activeShowcase = outputShowcase[activeOutputIdx];
 
-  // Smooth scroll-linked horizontal & vertical kinetic typography offsets (non-negative so left edges never clip)
-  const heroLine1X = Math.round(Math.min(96, scrollP * 140));
-  const heroLine2X = Math.round(Math.max(0, 34 - scrollP * 160));
-  const heroLine3Y = Math.round(Math.min(28, scrollP * 42));
-  const formatsHeadingX = Math.round(Math.max(0, Math.min(44, scrollP * 110)));
-  const editorialHeadingX = Math.round(Math.max(0, (0.72 - scrollP) * 85));
-  const rolesHeadingX = Math.round(Math.max(-24, Math.min(40, (scrollP - 0.78) * 120)));
+  // Smooth kinetic typography motion (left->right, right->left, up->down) with zero left-edge clipping
+  const heroLine1X = Math.round(Math.min(72, scrollP * 120));
+  const heroLine2X = Math.round(Math.max(0, 32 - scrollP * 140));
+  const heroLine3Y = Math.round(Math.min(22, scrollP * 38));
+  const formatsHeadingX = Math.round(Math.max(0, Math.min(46, scrollP * 110)));
+  const editorialHeadingY = Math.round((0.58 - scrollP) * 24);
+  const rolesHeadingX = Math.round(Math.max(0, Math.min(36, (scrollP - 0.65) * 90)));
 
   const marqueeItemsA = [
-    "ZERO-TO-HERO NOTES",
+    "ZERO-TO-HERO HINGLISH NOTES",
     "WORKING C++ & PYTHON CODE",
     "HARDEST EDUDEL BOARD PAPERS",
     "SYLLABUS PHOTO OCR",
@@ -179,31 +185,31 @@ export default function EntryLandingPage() {
     "STEP-BY-STEP DERIVATIONS",
   ];
   const marqueeItemsB = [
-    "WHATSAPP HINGLISH",
+    "LINE-BY-LINE CODE EXPLANATIONS",
     "16:9 EDITABLE PPTX",
     "VERTICAL A4 CHEAT SHEETS",
     "COLLEGE ASSIGNMENT SOLVER",
     "BASIC → MEDIUM → HARD Q&AS",
-    "INSTITUTE BRANDING STUDIO",
+    "TEACHER BRANDING STUDIO",
   ];
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#050711] text-slate-100">
-      {/* Opening Pixel-Mosaic Reveal Curtain (Zero Cartoons) */}
+    <div className="relative min-h-screen overflow-x-clip bg-[#FCFBF8] text-slate-900">
+      {/* Original Topio Intro Splash (Restored Verbatim) */}
       {showIntro && (
         <TopioIntroSplash key={introKey} onComplete={() => setShowIntro(false)} />
       )}
 
-      {/* Continuous Natural Live Photography + 3D Particle Nebula + Scroll Telemetry */}
+      {/* Continuous Natural Sunlit Study Live Wallpaper + Light Particle Canvas */}
       <StudyCanvasEngine onProgress={setScrollP} />
 
       {/* Auth Modal */}
       {authModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-lg">
-          <div className="animate-enter-up w-full max-w-md rounded-2xl border border-white/25 bg-white/95 p-6 text-slate-900 shadow-[0_25px_80px_rgba(0,0,0,0.65)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-md">
+          <div className="animate-enter-up w-full max-w-md rounded-2xl border border-violet-200/80 bg-white p-6 text-slate-900 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-100 bg-white shadow-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-100 bg-violet-50/70 shadow-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/topio-icon.png"
@@ -235,30 +241,24 @@ export default function EntryLandingPage() {
         </div>
       )}
 
-      {/* Sleek Minimal Obsidian Glass Header */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#060813]/70 backdrop-blur-xl">
+      {/* Bright Light-Theme Frosted Navbar */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link href="/" className="flex shrink-0 items-center gap-2.5">
-              <span className="rounded-xl bg-white/95 px-2.5 py-1 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/topio-logo.png"
-                  alt="Topio"
-                  className="h-7 w-auto object-contain"
-                />
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/topio-logo.png" alt="Topio" className="h-10 w-auto object-contain" />
             </Link>
 
-            <nav className="hidden items-center gap-5 border-l border-white/15 pl-5 font-mono text-[11px] font-semibold tracking-wider text-slate-300 uppercase md:flex">
-              <a href="#formats" className="transition hover:text-emerald-300">
+            <nav className="hidden items-center gap-5 border-l border-slate-200 pl-5 font-mono text-[11px] font-bold tracking-wider text-slate-600 uppercase md:flex">
+              <a href="#formats" className="transition hover:text-violet-700">
                 Formats
               </a>
-              <a href="#features" className="transition hover:text-amber-200">
-                Architecture
+              <a href="#features" className="transition hover:text-violet-700">
+                Features
               </a>
-              <a href="#roles" className="transition hover:text-violet-300">
-                Access
+              <a href="#roles" className="transition hover:text-violet-700">
+                Portals
               </a>
             </nav>
           </div>
@@ -267,7 +267,7 @@ export default function EntryLandingPage() {
             <button
               type="button"
               onClick={replayIntro}
-              className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider text-emerald-200 uppercase transition hover:border-emerald-300/40 hover:bg-white/10 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-violet-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-bold text-violet-700 shadow-xs transition hover:bg-violet-50 sm:inline-flex"
             >
               <Sparkles className="h-3 w-3" />
               <span>Replay Intro</span>
@@ -275,7 +275,7 @@ export default function EntryLandingPage() {
             {isAuthenticated ? (
               <Link
                 href="/studio"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-200 to-violet-400 px-4 py-1.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:brightness-105"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-105"
               >
                 <UserCheck className="h-3.5 w-3.5" />
                 <span>
@@ -288,16 +288,16 @@ export default function EntryLandingPage() {
                 <button
                   type="button"
                   onClick={() => openAuthModal("signin", "student")}
-                  className="rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/15"
+                  className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50"
                 >
                   Log In
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal("signup", "student")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#F5EFE6] px-4 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm transition hover:bg-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-slate-800"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-violet-700" />
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                   Create Account
                 </button>
               </>
@@ -308,63 +308,63 @@ export default function EntryLandingPage() {
 
       {/* Main Content Foreground */}
       <main className="relative z-10">
-        {/* ================= 1. CINEMATIC KINETIC HERO + AUTH PORTAL ================= */}
-        <section className="mx-auto max-w-7xl px-4 pt-10 pb-14 sm:px-6 lg:pt-14 lg:pb-20">
+        {/* ================= 1. LIGHT EDITORIAL KINETIC HERO + AUTH PORTAL ================= */}
+        <section className="mx-auto max-w-7xl px-4 pt-9 pb-14 sm:px-6 lg:pt-12 lg:pb-16">
           <div className="grid items-start gap-8 lg:grid-cols-12">
-            {/* Hero Left: Moving Kinetic Typography + Interactive Format Lens */}
-            <div className="space-y-6 lg:col-span-7">
-              <div className="animate-drift-horizontal inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-400/30 bg-[#0B111E]/75 px-3.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] text-emerald-300 uppercase backdrop-blur-md">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+            {/* Hero Left: Moving Kinetic Typography + Interactive Output Preview */}
+            <div className="space-y-5 lg:col-span-7">
+              <div className="animate-drift-horizontal inline-flex flex-wrap items-center gap-2 rounded-full border border-violet-200/90 bg-white/90 px-3.5 py-1.5 font-mono text-[10px] font-extrabold tracking-[0.14em] text-violet-800 uppercase shadow-xs backdrop-blur-md">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-violet-600" />
                 <span>CBSE Classes 6–12 · B.Tech &amp; College · Coaching Institutes</span>
               </div>
 
-              {/* Scroll-Scrubbed Moving Split Display Headline */}
+              {/* Scroll-Scrubbed Moving Split Display Headline (Left->Right, Right->Left, Up->Down) */}
               <div className="py-1">
                 <h1 className="space-y-1">
                   <span
-                    className="font-display-syne block text-4xl font-extrabold tracking-tight text-white will-change-transform sm:text-5xl lg:text-6xl"
+                    className="font-display-syne block text-4xl font-extrabold tracking-tight text-slate-950 will-change-transform sm:text-5xl lg:text-6xl"
                     style={{
                       transform: `translate3d(${heroLine1X}px, 0, 0)`,
-                      transition: "transform 80ms linear",
+                      transition: "transform 85ms linear",
                     }}
                   >
-                    DON&apos;T JUST READ.
+                    TURN EVERY PAGE.
                   </span>
                   <span
-                    className="font-editorial block text-5xl italic tracking-tight text-[#F5E6C8] will-change-transform sm:text-6xl lg:text-7xl"
+                    className="font-editorial block text-5xl italic tracking-tight text-violet-700 will-change-transform sm:text-6xl lg:text-[4.25rem]"
                     style={{
                       transform: `translate3d(${heroLine2X}px, 0, 0)`,
-                      transition: "transform 80ms linear",
+                      transition: "transform 85ms linear",
                     }}
                   >
-                    Conquer Every
+                    Into Pure
                   </span>
                   <span
-                    className="animate-float-vertical font-display-syne block bg-gradient-to-r from-emerald-300 via-amber-200 to-violet-300 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl lg:text-7xl"
+                    className="font-display-syne block bg-gradient-to-r from-violet-700 via-sky-600 to-emerald-600 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent will-change-transform sm:text-5xl lg:text-6xl"
                     style={{
-                      marginTop: `${Math.min(18, heroLine3Y * 0.25)}px`,
+                      transform: `translate3d(0, ${heroLine3Y}px, 0)`,
+                      transition: "transform 85ms linear",
                     }}
                   >
-                    EXAM PAPER.
+                    EXAM MASTERY.
                   </span>
                 </h1>
               </div>
 
-              <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                Drop textbook chapters, upload a syllabus photo, or pick NCERT Classes 6–12. Get{" "}
-                <span className="font-semibold text-[#F5E6C8]">
-                  zero-to-hero Hinglish / English Notes
-                </span>{" "}
-                with full working code, <span className="font-semibold text-emerald-300">16:9 PPTs</span>,{" "}
-                <span className="font-semibold text-violet-300">A4 Cheat Sheets</span>, and{" "}
-                <span className="font-semibold text-sky-300">hardest Board-Level Papers</span>.
+              <p className="max-w-xl rounded-2xl border border-white/90 bg-white/80 px-4 py-3 text-sm font-medium leading-relaxed text-slate-700 shadow-xs backdrop-blur-md">
+                Fetch official <strong>NCERT chapters</strong>, upload up to{" "}
+                <strong>10 chapter PDFs</strong>, or snap your <strong>syllabus photo</strong>. Get{" "}
+                <strong>WhatsApp Hinglish / English Notes</strong> with full working code,{" "}
+                <strong>16:9 Exam PPTs</strong>, <strong>A4 Cheat Sheets</strong>,{" "}
+                <strong>Hardest Board-Level Papers</strong>, and{" "}
+                <strong>College Assignment Solutions</strong>.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
                 {isAuthenticated ? (
                   <Link
                     href="/studio"
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-200 to-violet-300 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-[0_12px_36px_rgba(16,185,129,0.28)] transition hover:scale-[1.02]"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-slate-800"
                   >
                     <span>Open Study Studio</span>
                     <ArrowRight className="h-4 w-4" />
@@ -373,22 +373,22 @@ export default function EntryLandingPage() {
                   <button
                     type="button"
                     onClick={() => openAuthModal("signup", "student")}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-200 to-violet-300 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-[0_12px_36px_rgba(16,185,129,0.28)] transition hover:scale-[1.02]"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-slate-800"
                   >
-                    <span>Enter Topio Studio</span>
+                    <span>Open Study Studio</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 )}
                 <a
-                  href="#formats"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/8 px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/15"
+                  href="#features"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-sm font-bold text-slate-800 shadow-xs backdrop-blur-md transition hover:bg-white"
                 >
-                  <span>Explore the System</span>
+                  <span>Explore Features</span>
                 </a>
               </div>
 
-              {/* Frosted Obsidian Interactive Output Lens */}
-              <SpatialTiltCard className="rounded-2xl border border-white/15 bg-[#080B17]/78 p-4 shadow-2xl backdrop-blur-xl">
+              {/* Interactive Light Output Format Previewer */}
+              <div className="rounded-2xl border border-white/95 bg-white/88 p-4 shadow-md backdrop-blur-xl">
                 <div className="mb-3 flex flex-wrap gap-1.5">
                   {outputShowcase.map((item, idx) => {
                     const Icon = item.icon;
@@ -397,10 +397,10 @@ export default function EntryLandingPage() {
                         key={item.label}
                         type="button"
                         onClick={() => setActiveOutputIdx(idx)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
                           activeOutputIdx === idx
                             ? item.pillClass
-                            : "border border-white/10 bg-white/5 text-slate-300 hover:bg-white/12 hover:text-white"
+                            : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70"
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" />
@@ -409,48 +409,39 @@ export default function EntryLandingPage() {
                     );
                   })}
                 </div>
-                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+                <div className={`rounded-xl border p-3.5 transition ${activeShowcase.cardClass}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-amber-200 uppercase">
+                    <span className="font-mono text-[10px] font-extrabold tracking-wider uppercase">
                       {activeShowcase.badge}
                     </span>
-                    <span className="text-xs font-extrabold text-white">
-                      {activeShowcase.headline}
-                    </span>
+                    <span className="text-xs font-extrabold">{activeShowcase.headline}</span>
                   </div>
-                  <ul className="mt-2.5 space-y-1.5 text-xs font-medium text-slate-300">
+                  <ul className="mt-2.5 space-y-1.5 text-xs font-semibold">
                     {activeShowcase.points.map((pt) => (
                       <li key={pt} className="flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{pt}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
-              </SpatialTiltCard>
+              </div>
             </div>
 
-            {/* Hero Right: Crisp Account Portal Over Volumetric Halo */}
-            <div className="relative lg:col-span-5">
-              <div
-                className="pointer-events-none absolute -inset-3 rounded-3xl opacity-55 blur-2xl"
-                style={{
-                  background:
-                    "linear-gradient(135deg, rgba(16,185,129,0.28), rgba(251,191,36,0.2), rgba(139,92,246,0.34))",
-                }}
-              />
-              <div className="relative rounded-2xl border border-white/30 bg-white/95 p-5 text-slate-900 shadow-[0_28px_80px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:p-6">
-                <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+            {/* Hero Right: Crisp Light-Mode Auth Portal */}
+            <div className="animate-enter-up lg:col-span-5" style={{ animationDelay: "0.08s" }}>
+              <div className="rounded-3xl border border-violet-200/80 bg-white/95 p-5 shadow-2xl backdrop-blur-xl sm:p-6">
+                <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-violet-700 uppercase">
-                      Verified Account Portal
+                    <span className="font-mono text-[10px] font-bold tracking-wider text-violet-700 uppercase">
+                      Student &amp; Teacher Portal
                     </span>
-                    <h2 className="text-lg font-extrabold text-slate-900">
+                    <h2 className="text-lg font-extrabold text-slate-950">
                       Sign In or Create Account
                     </h2>
                   </div>
-                  <span className="rounded-full bg-slate-900 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-200">
-                    REQUIRED
+                  <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-bold text-violet-800">
+                    Required
                   </span>
                 </div>
 
@@ -460,35 +451,32 @@ export default function EntryLandingPage() {
           </div>
         </section>
 
-        {/* ================= COUNTER-MOVING KINETIC TYPOGRAPHY RIBBONS ================= */}
-        <section className="relative my-4 -rotate-1 overflow-hidden border-y border-white/12 bg-[#070A15]/85 py-3.5 backdrop-blur-md">
-          <div className="animate-marquee-left items-center gap-8">
+        {/* ================= DUAL COUNTER-MOVING LIGHT KINETIC MARQUEES ================= */}
+        <section
+          aria-label="Topio live moving highlights"
+          className="relative z-10 my-2 overflow-hidden border-y border-slate-200/80 bg-white/75 py-3 backdrop-blur-md"
+        >
+          <div className="animate-marquee-left flex items-center gap-8 font-display-syne text-sm font-extrabold tracking-wider text-slate-900 uppercase">
             {[...marqueeItemsA, ...marqueeItemsA].map((item, idx) => (
-              <span
-                key={`ma-${idx}`}
-                className="font-display-syne inline-flex shrink-0 items-center gap-6 text-sm font-extrabold tracking-[0.2em] text-emerald-200/90 uppercase sm:text-base"
-              >
+              <span key={`ma-${idx}`} className="flex items-center gap-8 whitespace-nowrap">
                 <span>{item}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                <span className="text-violet-600">✦</span>
               </span>
             ))}
           </div>
-          <div className="animate-marquee-right mt-2 items-center gap-8">
+          <div className="animate-marquee-right mt-2 flex items-center gap-8 font-editorial text-lg italic tracking-wide text-violet-800">
             {[...marqueeItemsB, ...marqueeItemsB].map((item, idx) => (
-              <span
-                key={`mb-${idx}`}
-                className="font-editorial inline-flex shrink-0 items-center gap-6 text-lg italic tracking-wider text-[#F5E6C8]/90 sm:text-xl"
-              >
+              <span key={`mb-${idx}`} className="flex items-center gap-8 whitespace-nowrap">
                 <span>{item}</span>
-                <span className="font-mono text-xs not-italic text-violet-300">//</span>
+                <span className="text-amber-500 not-italic">◆</span>
               </span>
             ))}
           </div>
         </section>
 
-        {/* ================= 2. SPATIAL STAGGERED FORMATS (REEL 3 DEPTH CARDS) ================= */}
-        <section id="formats" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
+        {/* ================= 2. 5 STUDIO OUTPUTS STAGGERED 3D GALLERY ================= */}
+        <section id="formats" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
             <div
               className="will-change-transform"
               style={{
@@ -496,19 +484,19 @@ export default function EntryLandingPage() {
                 transition: "transform 90ms linear",
               }}
             >
-              <span className="font-mono text-xs font-bold tracking-[0.25em] text-emerald-300 uppercase">
+              <span className="font-mono text-xs font-extrabold tracking-[0.2em] text-violet-700 uppercase">
                 02 // One Workspace · Five Artifacts
               </span>
-              <h2 className="mt-2 flex flex-wrap items-baseline gap-x-3 text-3xl font-extrabold text-white sm:text-5xl">
+              <h2 className="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-3xl font-extrabold text-slate-950 sm:text-5xl">
                 <span className="font-display-syne">FIVE FORMATS.</span>
-                <span className="font-editorial italic text-[#F5E6C8]">Zero Fluff.</span>
+                <span className="font-editorial italic text-violet-700">Zero Shortcuts.</span>
               </h2>
             </div>
 
             {isAuthenticated ? (
               <Link
                 href="/studio"
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 font-mono text-xs font-bold text-amber-200 backdrop-blur-md transition hover:bg-white/20"
+                className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/90 px-4 py-2 font-mono text-xs font-extrabold text-violet-800 shadow-xs transition hover:bg-violet-50"
               >
                 LAUNCH STUDIO <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -516,7 +504,7 @@ export default function EntryLandingPage() {
               <button
                 type="button"
                 onClick={() => openAuthModal("signup", "student")}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 font-mono text-xs font-bold text-amber-200 backdrop-blur-md transition hover:bg-white/20"
+                className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/90 px-4 py-2 font-mono text-xs font-extrabold text-violet-800 shadow-xs transition hover:bg-violet-50"
               >
                 LAUNCH STUDIO <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -529,182 +517,214 @@ export default function EntryLandingPage() {
                 icon: Layers,
                 tag: "NOTES PDF",
                 title: "Deep Hinglish & English Study Notes",
-                desc: "Every syllabus subtopic explained from zero with full C++/Python/Java programs, line-by-line explanations, dry runs, KaTeX math, and solved Basic -> Hard Q&As.",
-                chip: "Full Subtopic Depth",
-                accent: "from-emerald-400/20 to-teal-500/5 border-emerald-400/25 text-emerald-300",
+                desc: "Every syllabus subtopic explained from zero with working C++/Python/Java code, line-by-line walkthroughs, dry runs, KaTeX math, and solved Basic → Hard Q&As.",
+                chip: "Zero-to-Hero Depth",
+                chipBg: "bg-violet-100 text-violet-800",
+                iconBg: "bg-violet-600 text-white",
+                border: "border-violet-200/80",
                 staggerY: 0,
               },
               {
                 icon: Presentation,
                 tag: "EDITABLE PPTX",
                 title: "16:9 Exam-Writable Slide Decks",
-                desc: "Crisp Simple English slides paired with Code Walkthrough decks, comparison tables, visual diagrams, and solved university/board Q&A checklists.",
+                desc: "Crisp Simple English points with clean indentation, comparison tables, code walkthrough slides, score boosters, and rapid-recall summary cards.",
                 chip: "16:9 Widescreen",
-                accent: "from-sky-400/20 to-indigo-500/5 border-sky-400/25 text-sky-300",
-                staggerY: 18,
+                chipBg: "bg-sky-100 text-sky-800",
+                iconBg: "bg-sky-600 text-white",
+                border: "border-sky-200/80",
+                staggerY: 16,
               },
               {
                 icon: Smartphone,
                 tag: "A4 CHEAT SHEET",
-                title: "One-Page High-DPI Revision Poster",
-                desc: "Condenses an entire chapter's equations, laws, reactions, and differences cleanly edge-to-edge on one printable A4 PDF + phone PNG.",
-                chip: "PDF + High-DPI PNG",
-                accent: "from-amber-400/20 to-orange-500/5 border-amber-300/25 text-amber-200",
-                staggerY: -10,
+                title: "Full-Page Revision Poster",
+                desc: "Packs an entire chapter's formulas, chemical reactions, differences, and key terms edge-to-edge on one printable A4 PDF + phone-ready PNG.",
+                chip: "High-DPI Print + Mobile",
+                chipBg: "bg-pink-100 text-pink-800",
+                iconBg: "bg-pink-600 text-white",
+                border: "border-pink-200/80",
+                staggerY: -8,
               },
               {
                 icon: FileCheck2,
                 tag: "QUESTION PAPER",
-                title: "Hardest Edudel / CBSE Board Exams",
-                desc: "Calibrated from recent Delhi DoE & CBSE papers: multi-statement MCQs, tricky Assertion-Reason traps, numericals, Case Studies, and full Teacher Keys.",
-                chip: "5–100 Marks + Key",
-                accent: "from-violet-400/20 to-fuchsia-500/5 border-violet-400/25 text-violet-300",
-                staggerY: 10,
+                title: "5 to 100 Marks Practice & Board Papers",
+                desc: "Calibrated from recent 3-year CBSE / Delhi DoE (Edudel) papers with multi-statement MCQs, tricky Assertion-Reason traps, Case Studies & Answer Keys.",
+                chip: "Custom Marks + Key",
+                chipBg: "bg-emerald-100 text-emerald-800",
+                iconBg: "bg-emerald-600 text-white",
+                border: "border-emerald-200/80",
+                staggerY: 8,
               },
               {
                 icon: ClipboardCheck,
-                tag: "ASSIGNMENT SOLVER",
-                title: "College Assignments: Concise & Verified",
-                desc: "Drop any college assignment PDF or questions to get concise point-wise answers meeting every criterion with step-by-step derivations.",
-                chip: "College Exclusive",
-                accent: "from-teal-400/20 to-emerald-500/5 border-teal-300/25 text-teal-200",
-                staggerY: 26,
+                tag: "COLLEGE ASSIGNMENTS",
+                title: "Assignment Solutions (Upload & Solve)",
+                desc: "Exclusive to College students: drop assignment PDFs or paste questions for concise, point-wise solutions covering every criterion, derivations, and final answers.",
+                chip: "Point-Wise + Derivations",
+                chipBg: "bg-indigo-100 text-indigo-800",
+                iconBg: "bg-indigo-600 text-white",
+                border: "border-indigo-200/80",
+                staggerY: 22,
               },
               {
                 icon: Building2,
                 tag: "TEACHER BRANDING",
-                title: "Institute Watermark & Paper Headers",
-                desc: "Teachers & coaching centers stamp their school/academy name, test series banner, optional logo, and diagonal watermark directly on Papers.",
-                chip: "Teacher Pro Studio",
-                accent: "from-pink-400/20 to-rose-500/5 border-pink-400/25 text-pink-300",
+                title: "Test Series & Coaching Branding Studio",
+                desc: "Teachers enter their school or institute name, optional logo, custom test-series banner, and subtle diagonal watermark directly onto generated papers.",
+                chip: "Optional Logo Support",
+                chipBg: "bg-amber-100 text-amber-800",
+                iconBg: "bg-amber-600 text-white",
+                border: "border-amber-200/80",
                 staggerY: 4,
               },
             ].map((card, i) => {
               const Icon = card.icon;
-              const driftX = Math.round((scrollP - 0.35) * (i % 2 === 0 ? -18 : 18));
+              const driftX = Math.max(0, Math.round((scrollP - 0.15) * (i % 2 === 0 ? 12 : 24)));
               return (
                 <SpatialTiltCard
                   key={card.title}
                   shiftX={driftX}
                   shiftY={card.staggerY}
-                  className={`rounded-2xl border bg-gradient-to-br ${card.accent} bg-[#090D1C]/80 p-5 shadow-2xl backdrop-blur-xl`}
+                  className={`rounded-2xl border ${card.border} bg-white/88 p-5 shadow-lg backdrop-blur-xl hover:bg-white`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                    <span
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl shadow-xs ${card.iconBg}`}
+                    >
                       <Icon className="h-5 w-5" />
                     </span>
-                    <span className="rounded-full border border-white/15 bg-black/30 px-2.5 py-1 font-mono text-[10px] font-bold text-slate-200">
+                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${card.chipBg}`}>
                       {card.chip}
                     </span>
                   </div>
-                  <div className="mt-4 font-mono text-[10px] font-bold tracking-[0.2em] uppercase opacity-80">
+                  <div className="mt-4 font-mono text-[10px] font-bold tracking-[0.18em] text-slate-500 uppercase">
                     {card.tag}
                   </div>
-                  <h3 className="mt-1 text-base font-extrabold text-white">{card.title}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-300">{card.desc}</p>
+                  <h3 className="mt-1 text-base font-extrabold text-slate-950">{card.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{card.desc}</p>
                 </SpatialTiltCard>
               );
             })}
           </div>
         </section>
 
-        {/* ================= 3. WARM EDITORIAL CONTRAST BAND (REEL 2 SWIRL FEEL) ================= */}
+        {/* ================= 3. WARM IVORY SCROLLYTELLING SPLIT SHOWCASE ================= */}
         <section
           id="features"
-          className="relative mx-auto my-8 max-w-7xl rounded-3xl border border-[#E7DEC8]/50 bg-[#F5EFE6]/95 px-6 py-14 text-slate-900 shadow-[0_30px_90px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:px-10 lg:py-16"
+          className="mx-auto my-6 max-w-7xl rounded-3xl border border-[#E6DEC8] bg-[#F5EFE6]/92 px-6 py-14 text-slate-900 shadow-xl backdrop-blur-xl sm:px-10 lg:py-16"
         >
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div className="grid items-start gap-10 lg:grid-cols-12">
+            {/* Left Floating Scroll-Linked Manifesto */}
             <div
-              className="will-change-transform"
+              className="space-y-5 lg:sticky lg:top-24 lg:col-span-5 will-change-transform"
               style={{
-                transform: `translate3d(${editorialHeadingX}px, 0, 0)`,
-                transition: "transform 90ms linear",
+                transform: `translate3d(0, ${editorialHeadingY}px, 0)`,
+                transition: "transform 110ms linear",
               }}
             >
-              <span className="font-mono text-xs font-bold tracking-[0.22em] text-amber-800 uppercase">
+              <span className="font-mono text-xs font-extrabold tracking-[0.22em] text-amber-800 uppercase">
                 03 // Architectural Precision
               </span>
-              <h2 className="mt-1.5 text-3xl font-extrabold text-slate-950 sm:text-5xl">
-                <span className="font-editorial italic">Engineered</span>{" "}
-                <span className="font-display-syne">For Full Marks.</span>
+              <h2 className="text-3xl font-extrabold leading-tight text-slate-950 sm:text-5xl">
+                <span className="font-editorial italic text-violet-800">Every Concept,</span>{" "}
+                <span className="font-display-syne block">Built Print-Ready.</span>
               </h2>
-            </div>
-            <p className="animate-drift-horizontal max-w-md text-xs font-medium leading-relaxed text-slate-700 sm:text-sm">
-              Every chapter PDF, syllabus screenshot, and diagram passes through strict verification so
-              formulas, derivations, code snippets, and page formatting render print-ready on Try #1.
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-6">
-            <div className="rounded-2xl border border-slate-900/10 bg-white/80 p-5 shadow-xs transition duration-300 hover:-translate-y-1 md:col-span-3">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-amber-200">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <h3 className="mt-3 text-base font-extrabold text-slate-950">
-                1-Click NCERT Chapters + Smart Diagram Cropping
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Fetch official Classes 6–12 NCERT chapters straight inside Studio — crops authentic
-                circuits, ray optics, and biology diagrams cleanly while filtering decorative clutter.
+              <p className="animate-drift-horizontal text-sm font-medium leading-relaxed text-slate-700">
+                Unlike generic summaries that skip formulas or leave blank half-pages, Topio binds
+                chapter PDFs, syllabus photo OCR, NCERT figures, working programs, and live board
+                rigor into one complete exam engine.
               </p>
+              <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px] font-bold text-slate-700">
+                <span className="rounded-full border border-slate-900/15 bg-white/80 px-3 py-1">
+                  KaTeX Equations
+                </span>
+                <span className="rounded-full border border-slate-900/15 bg-white/80 px-3 py-1">
+                  Auto-Cropped Diagrams
+                </span>
+                <span className="rounded-full border border-slate-900/15 bg-white/80 px-3 py-1">
+                  Zero Empty Gaps
+                </span>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-900/10 bg-white/80 p-5 shadow-xs transition duration-300 hover:-translate-y-1 md:col-span-3">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-950 text-emerald-200">
-                <Award className="h-5 w-5" />
+            {/* Right Rising Staggered Feature Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+              <div className="animate-float-vertical rounded-2xl border border-white bg-white/90 p-5 shadow-md sm:col-span-2">
+                <div className="flex items-start gap-3.5">
+                  <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+                    <BookOpen className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-950">
+                      1-Click NCERT Chapters + Smart Diagram Cropping
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      Select Classes 6–12 right inside Topio Studio — fetches official NCERT chapters
+                      and cleanly crops circuit, ray-optics, and biology diagrams without page noise.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <h3 className="mt-3 text-base font-extrabold text-slate-950">
-                Live Delhi DoE / Edudel Hardest Exam Calibration
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Inspects recent 3-year Edudel papers across Sections A–E to match true board rigor:
-                statement MCQs, deceptive Assertion-Reason traps, quantitative problems, and Case Studies.
-              </p>
-            </div>
 
-            <div className="rounded-2xl border border-slate-900/10 bg-white/80 p-5 shadow-xs transition duration-300 hover:-translate-y-1 md:col-span-2">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-violet-950 text-violet-200">
-                <Upload className="h-5 w-5" />
+              <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-md transition duration-300 hover:-translate-y-1">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                  <Upload className="h-5 w-5" />
+                </div>
+                <h3 className="mt-3 text-sm font-extrabold text-slate-950">
+                  10 Chapter PDFs + Syllabus Pic OCR
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Upload your chapter PDFs alongside a photo or PDF of your unit syllabus — OCR
+                  extracts every topic so not a single subtopic is missed.
+                </p>
               </div>
-              <h3 className="mt-3 text-sm font-extrabold text-slate-950">
-                Chapter PDFs + Syllabus Pic OCR
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Upload up to 10 chapter PDFs together with a screenshot/photo of your unit syllabus —
-                OCR aligns every note strictly to your syllabus checklist.
-              </p>
-            </div>
 
-            <div className="rounded-2xl border border-slate-900/10 bg-white/80 p-5 shadow-xs transition duration-300 hover:-translate-y-1 md:col-span-2">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-950 text-amber-200">
-                <FileText className="h-5 w-5" />
+              <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-md transition duration-300 hover:-translate-y-1">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <h3 className="mt-3 text-sm font-extrabold text-slate-950">
+                  Zero-Skip Code &amp; Derivations
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Every coding unit includes prerequisite definitions, working code blocks,
+                  line-by-line explanations, dry runs, and Basic → Medium → Hard questions.
+                </p>
               </div>
-              <h3 className="mt-3 text-sm font-extrabold text-slate-950">
-                Full-Depth Code &amp; Derivations
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Every programming concept ships with prerequisite definitions, working code, line-by-line
-                walkthroughs, dry runs, and zero-skip step-by-step math.
-              </p>
-            </div>
 
-            <div className="rounded-2xl border border-slate-900/10 bg-white/80 p-5 shadow-xs transition duration-300 hover:-translate-y-1 md:col-span-2">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-pink-200">
-                <Palette className="h-5 w-5" />
+              <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-md transition duration-300 hover:-translate-y-1">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <Award className="h-5 w-5" />
+                </div>
+                <h3 className="mt-3 text-sm font-extrabold text-slate-950">
+                  Live Edudel / Board Calibration
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Pulls real Sections A–E rigor from recent Delhi DoE &amp; CBSE exams: statement
+                  MCQs, deceptive Assertion-Reason traps, and Case Studies.
+                </p>
               </div>
-              <h3 className="mt-3 text-sm font-extrabold text-slate-950">
-                Coaching Institute Branding
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Teachers add institute headers, logos, and subtle watermarks onto custom 5–100 mark
-                question papers and marking keys.
-              </p>
+
+              <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-md transition duration-300 hover:-translate-y-1">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <Palette className="h-5 w-5" />
+                </div>
+                <h3 className="mt-3 text-sm font-extrabold text-slate-950">
+                  Institute Watermark &amp; Headers
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Teachers brand custom 5–100 mark papers and answer keys with school/coaching
+                  titles, logos, and subtle watermarks.
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* ================= 4. STUDENT VS TEACHER SPATIAL PORTALS ================= */}
-        <section id="roles" className="mx-auto max-w-7xl px-4 pt-12 pb-24 sm:px-6">
+        {/* ================= 4. FOR STUDENTS & FOR TEACHERS PORTALS ================= */}
+        <section id="roles" className="mx-auto max-w-7xl px-4 pt-12 pb-20 sm:px-6">
           <div
             className="mb-10 text-center will-change-transform"
             style={{
@@ -712,120 +732,113 @@ export default function EntryLandingPage() {
               transition: "transform 90ms linear",
             }}
           >
-            <span className="font-mono text-xs font-bold tracking-[0.24em] text-violet-300 uppercase">
+            <span className="font-mono text-xs font-extrabold tracking-[0.22em] text-violet-700 uppercase">
               04 // Choose Your Account
             </span>
-            <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-5xl">
+            <h2 className="mt-1.5 text-3xl font-extrabold text-slate-950 sm:text-5xl">
               <span className="font-display-syne">STUDENT</span>{" "}
-              <span className="font-editorial italic text-amber-200">or</span>{" "}
+              <span className="font-editorial italic text-violet-700">or</span>{" "}
               <span className="font-display-syne">TEACHER.</span>
             </h2>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <SpatialTiltCard className="animate-float-vertical rounded-3xl border border-sky-400/25 bg-[#080C1B]/82 p-7 shadow-2xl backdrop-blur-xl">
+            <SpatialTiltCard className="rounded-3xl border border-sky-200/90 bg-white/88 p-6 shadow-xl backdrop-blur-xl">
               <div className="flex items-center justify-between">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/30 bg-sky-400/15 text-sky-300">
-                  <GraduationCap className="h-6 w-6" />
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                  <GraduationCap className="h-5 w-5" />
                 </div>
-                <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 font-mono text-[10px] font-bold text-sky-200 uppercase">
+                <span className="rounded-full bg-sky-100 px-3 py-1 text-[11px] font-bold text-sky-800">
                   School 6–12 &amp; College
                 </span>
               </div>
-              <h3 className="mt-5 font-display-syne text-2xl font-extrabold text-white">
-                Student Mode
+              <h3 className="mt-4 font-display-syne text-2xl font-extrabold text-slate-950">
+                For Students
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                Decode tough units with Hinglish or English Notes, practice Basic-to-Hard problems,
-                solve college assignments, and print single-page A4 Cheat Sheets.
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Turn heavy NCERT or engineering chapters into Hinglish/English notes with real
+                code, one-page A4 posters, and solved assignments.
               </p>
-              <ul className="mt-5 space-y-2.5 text-xs font-semibold text-slate-200">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  Chapter PDFs + Syllabus Pic OCR combined in one workspace
+              <ul className="mt-4 space-y-2 text-xs font-semibold text-slate-700">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600" />
+                  1-Click NCERT chapters OR up to 10 uploaded chapter PDFs + syllabus photo
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  Code walkthroughs, derivations &amp; Basic/Medium/Hard Q&amp;As
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600" />
+                  Detailed code explanations, dry runs &amp; Basic → Hard questions
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  College Assignment Solver with concise criteria-checked answers
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600" />
+                  College Track: Assignment Solver with point-wise verified derivations
                 </li>
               </ul>
               <button
                 type="button"
                 onClick={() => openAuthModal("signup", "student")}
-                className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-300 to-emerald-300 py-3 text-xs font-extrabold text-slate-950 shadow-lg transition hover:brightness-105"
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-sky-700"
               >
-                Create Student Account <ArrowRight className="h-3.5 w-3.5" />
+                Start as Student <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </SpatialTiltCard>
 
-            <SpatialTiltCard
-              className="animate-float-vertical rounded-3xl border border-violet-400/25 bg-[#0A091A]/82 p-7 shadow-2xl backdrop-blur-xl"
-              shiftY={12}
-            >
+            <SpatialTiltCard className="rounded-3xl border border-violet-200/90 bg-white/88 p-6 shadow-xl backdrop-blur-xl">
               <div className="flex items-center justify-between">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-400/15 text-violet-300">
-                  <School className="h-6 w-6" />
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                  <School className="h-5 w-5" />
                 </div>
-                <span className="rounded-full border border-violet-400/30 bg-violet-400/10 px-3 py-1 font-mono text-[10px] font-bold text-violet-200 uppercase">
-                  Schools &amp; Coaching
+                <span className="rounded-full bg-violet-100 px-3 py-1 text-[11px] font-bold text-violet-800">
+                  Schools &amp; Coaching Centers
                 </span>
               </div>
-              <h3 className="mt-5 font-display-syne text-2xl font-extrabold text-white">
-                Teacher Mode
+              <h3 className="mt-4 font-display-syne text-2xl font-extrabold text-slate-950">
+                For Teachers
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                Build board-caliber test series, step-by-step Teacher Marking Schemes, classroom
-                16:9 PPTX decks, and institute-branded handouts in seconds.
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Generate custom test series, marking schemes, classroom PPTs, and institute-branded
+                handouts in seconds.
               </p>
-              <ul className="mt-5 space-y-2.5 text-xs font-semibold text-slate-200">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
-                  5–100 marks Board-Level papers with separate Teacher Answer Key PDF
+              <ul className="mt-4 space-y-2 text-xs font-semibold text-slate-700">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-violet-600" />
+                  Custom 5–100 marks tests + separate Teacher Answer Key PDF
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
-                  Custom institute header, optional logo &amp; diagonal watermark
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-violet-600" />
+                  Dedicated Test Series + Institute Name &amp; Watermark Branding
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
-                  School NCERT (6–12) + College / Coaching upload modes
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-violet-600" />
+                  Optional logo support tailored for schools &amp; coaching centers
                 </li>
               </ul>
               <button
                 type="button"
                 onClick={() => openAuthModal("signup", "teacher")}
-                className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-300 to-amber-200 py-3 text-xs font-extrabold text-slate-950 shadow-lg transition hover:brightness-105"
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-violet-700"
               >
-                Create Teacher Account <ArrowRight className="h-3.5 w-3.5" />
+                Start as Teacher <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </SpatialTiltCard>
           </div>
         </section>
       </main>
 
-      {/* Sleek Dark Footer */}
-      <footer className="relative z-10 border-t border-white/10 bg-[#050711]/85 py-6 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-400 sm:px-6">
-          <div className="flex items-center gap-3 font-bold text-slate-200">
-            <span className="rounded-lg bg-white/95 px-2 py-0.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/topio-logo.png" alt="Topio" className="h-6 w-auto object-contain" />
-            </span>
-            <span className="font-mono text-[11px] tracking-wide text-slate-400">
-              · Exam-Ready Study &amp; Teaching Architecture
-            </span>
+      {/* Crisp Light Footer */}
+      <footer className="relative z-10 border-t border-slate-200/80 bg-white/85 py-6 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-600 sm:px-6">
+          <div className="flex items-center gap-2.5 font-bold text-slate-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/topio-logo.png" alt="Topio" className="h-7 w-auto object-contain" />
+            <span>· Exam-Ready Study &amp; Teaching Studio</span>
           </div>
-          <div className="flex items-center gap-5 font-mono text-[11px] font-semibold uppercase">
+          <div className="flex items-center gap-5 font-semibold">
             {isAuthenticated ? (
               <>
-                <Link href="/studio" className="transition hover:text-emerald-300">
+                <Link href="/studio" className="hover:text-violet-700">
                   Generate Studio
                 </Link>
-                <Link href="/history" className="transition hover:text-emerald-300">
+                <Link href="/history" className="hover:text-violet-700">
                   Library
                 </Link>
               </>
@@ -834,29 +847,26 @@ export default function EntryLandingPage() {
                 <button
                   type="button"
                   onClick={() => openAuthModal("signin", "student")}
-                  className="transition hover:text-emerald-300"
+                  className="hover:text-violet-700"
                 >
                   Generate Studio
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal("signin", "student")}
-                  className="transition hover:text-emerald-300"
+                  className="hover:text-violet-700"
                 >
                   Library
                 </button>
               </>
             )}
-            {accountRole === "teacher" && isAuthenticated && (
-              <Link
-                href="/branding"
-                className="inline-flex items-center gap-1 transition hover:text-violet-300"
-              >
+            {accountRole === "teacher" && (
+              <Link href="/branding" className="inline-flex items-center gap-1 hover:text-violet-700">
                 <Building2 className="h-3.5 w-3.5" />
                 Branding
               </Link>
             )}
-            <Link href="/upgrade" className="transition hover:text-amber-300">
+            <Link href="/upgrade" className="hover:text-amber-700">
               Upgrade
             </Link>
           </div>
