@@ -456,6 +456,18 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_CPP_HEADER_FIX_RE = re.compile(
+    r"(?m)^([ \t]*)#(iostream|iomanip|fstream|sstream|cmath|cstdlib|cstring|string|vector|map|set|algorithm|bits/stdc\+\+\.h|stdio\.h|stdlib\.h|math\.h|string\.h)\b"
+)
+
+
+def _heal_code_snippet(code: str) -> str:
+    """Restore accidentally dropped `#include <header>` syntax in C/C++ snippets."""
+    if not code:
+        return code
+    return _CPP_HEADER_FIX_RE.sub(r"\1#include <\2>", code)
+
+
 def normalize_college_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
     out = dict(data)
     out.setdefault("doc_type", "college_notes")
@@ -511,6 +523,15 @@ def normalize_college_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
         t["derivations"] = _to_list(t.get("derivations"))
         t["solved_numericals"] = _to_list(t.get("solved_numericals"))
         t["comparison_tables"] = _to_list(t.get("comparison_tables"))
+        code_examples_out = []
+        for ce in _to_list(t.get("code_examples")):
+            if isinstance(ce, dict):
+                cec = dict(ce)
+                if isinstance(cec.get("code"), str):
+                    cec["code"] = _heal_code_snippet(cec["code"])
+                code_examples_out.append(cec)
+        if t.get("code_examples") is not None:
+            t["code_examples"] = code_examples_out
         slides_out = []
         for s_idx, sl in enumerate(_to_list(t.get("ppt_slides")), start=1):
             if not isinstance(sl, dict):

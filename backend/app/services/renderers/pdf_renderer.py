@@ -36,11 +36,13 @@ _TEXT_MACRO_RE = re.compile(r"\\text\{([^{}]+)\}")
 
 
 def _sanitize_katex_latex(text: str) -> str:
-    """Escape unescaped `&` inside `\\text{...}` so KaTeX never mistakes it for an alignment tab."""
-    return _TEXT_MACRO_RE.sub(
-        lambda m: r"\text{" + re.sub(r"(?<!\\)&", r"\&", m.group(1)) + "}",
-        text,
-    )
+    """Escape unescaped `&` and `~` inside `\\text{...}` so KaTeX renders operators cleanly."""
+    def _fix_text_macro(m: re.Match[str]) -> str:
+        inner = re.sub(r"(?<!\\)&", r"\&", m.group(1))
+        inner = re.sub(r"(?<!\\)~", r"\\textasciitilde{}", inner)
+        return r"\text{" + inner + "}"
+
+    return _TEXT_MACRO_RE.sub(_fix_text_macro, text)
 
 
 def _ensure_display_math(text: str) -> str:

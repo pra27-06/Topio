@@ -145,7 +145,7 @@
 {% endfor %}
 
 {% for ce in topic.code_examples %}
-<div class="callout-box" style="page-break-inside: avoid;">
+<div class="callout-box">
   <div class="callout-title">{{ ce.code_id }} · {{ ce.title }} [{{ ce.language }}]</div>
   {% if ce.prerequisite_terms %}
   <p style="margin: 4px 0 3px 0; font-size: 9pt;"><strong>Before Reading the Code — Terms You Need:</strong></p>
@@ -155,7 +155,7 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <pre style="background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: 'Consolas', 'Courier New', monospace; font-size: 8.5pt; line-height: 1.45; margin: 6px 0;"><code>{{ ce.code }}</code></pre>
+  <pre style="background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: 'Consolas', 'Courier New', monospace; font-size: 8.5pt; line-height: 1.45; margin: 6px 0; break-inside: avoid;"><code>{{ ce.code }}</code></pre>
   {% if ce.line_by_line_explanation %}
   <p style="margin: 6px 0 3px 0; font-size: 9pt;"><strong>Line-by-Line Explanation:</strong></p>
   <table style="margin: 4px 0 8px 0;">
@@ -228,8 +228,7 @@
 </div>
 {% endfor %}
 
-<div class="page-break"></div>
-<h2>Possible University Exam Questions (5–7 Marks)</h2>
+<h2 style="margin-top: 18px;">Possible University Exam Questions (5–7 Marks)</h2>
 {% for uq in doc.possible_university_exam_questions %}
 <div class="callout-box">
   <div class="callout-title">Q{{ uq.question_number }} [{{ uq.marks }} Marks · Expected: {{ uq.expected_length_pages }}] — {{ uq.topic_covered }}</div>

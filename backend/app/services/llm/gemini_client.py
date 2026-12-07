@@ -43,21 +43,20 @@ from app.services.llm.prompts.school_notes import (
 logger = logging.getLogger(__name__)
 
 _MIN_GEMINI_OUTPUT_TOKENS = 32768
-_THINKING_BUDGET_TOKENS = 1024
+_THINKING_BUDGET_TOKENS = 512
 _FALLBACK_GEMINI_MODELS = (
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-flash-lite-latest",
     "gemini-3-flash-preview",
-    "gemini-3.1-flash-lite-preview",
     "gemini-flash-latest",
-    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
 _GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
 _GEO_PROXY_ACTIVE = False
 _TRANSIENT_ERROR_MARKERS = (
     "503",
+    "504",
     "unavailable",
     "overloaded",
     "high demand",
@@ -195,6 +194,24 @@ def _without_thinking_config(config: types.GenerateContentConfig) -> types.Gener
     return config.model_copy(update={"thinking_config": None})
 
 
+def _thinking_config_for_model(
+    candidate_model: str,
+    config: types.GenerateContentConfig,
+) -> types.GenerateContentConfig:
+    """Use minimal thinking level on Gemini 3 models so rich structured JSON finishes fast."""
+    if not (hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields):
+        return config
+    low = (candidate_model or "").lower()
+    if low.startswith("gemini-3-") or low.startswith("gemini-3.1-"):
+        try:
+            return config.model_copy(
+                update={"thinking_config": types.ThinkingConfig(thinking_level="MINIMAL")}
+            )
+        except Exception:
+            return config
+    return config
+
+
 class GeminiLLMClient:
     """Async Gemini Structured Outputs client supporting all 4 Topio v1 pipelines."""
 
@@ -204,7 +221,7 @@ class GeminiLLMClient:
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
         retry_backoff_seconds: float = 1.0,
-        request_timeout_seconds: float = 90.0,
+        request_timeout_seconds: float = 120.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -249,12 +266,13 @@ class GeminiLLMClient:
     ) -> str:
         global _GEO_PROXY_ACTIVE
         active = self._active_client()
+        eff_config = _thinking_config_for_model(candidate_model, config)
         try:
             response = await asyncio.wait_for(
                 active.aio.models.generate_content(
                     model=candidate_model,
                     contents=contents,
-                    config=config,
+                    config=eff_config,
                 ),
                 timeout=self._request_timeout_seconds,
             )
@@ -278,12 +296,12 @@ class GeminiLLMClient:
                     contents=contents,
                     config=config,
                 )
-            if "400" in msg and "thinking" in msg and getattr(config, "thinking_config", None) is not None:
+            if "400" in msg and getattr(eff_config, "thinking_config", None) is not None:
                 response = await asyncio.wait_for(
                     active.aio.models.generate_content(
                         model=candidate_model,
                         contents=contents,
-                        config=_without_thinking_config(config),
+                        config=_without_thinking_config(eff_config),
                     ),
                     timeout=self._request_timeout_seconds,
                 )
@@ -325,8 +343,9 @@ class GeminiLLMClient:
                     continue
                 if is_transient:
                     logger.warning(
-                        "Transient Gemini error on '%s', trying next fallback: %s",
+                        "Transient Gemini error on '%s', trying next fallback: %s (%r)",
                         candidate_model,
+                        exc,
                         exc,
                     )
                     transient_candidates.append(candidate_model)

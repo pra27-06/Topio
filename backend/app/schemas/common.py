@@ -36,8 +36,11 @@ class OutputKind(str, Enum):
 class LLMModelName(str, Enum):
     GPT_4O_MINI = "gpt-4o-mini"
     GEMINI_2_5_FLASH = "gemini-2.5-flash"
+    GEMINI_3_FLASH_PREVIEW = "gemini-3-flash-preview"
+    GEMINI_3_5_FLASH = "gemini-3.5-flash"
     GEMINI_3_5_FLASH_LITE = "gemini-3.5-flash-lite"
     GEMINI_FLASH_LATEST = "gemini-flash-latest"
+    GEMINI_3_1_PRO_PREVIEW = "gemini-3.1-pro-preview"
 
 
 class DiagramSourceType(str, Enum):

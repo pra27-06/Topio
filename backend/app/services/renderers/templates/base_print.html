@@ -9,7 +9,7 @@
   <style>
     @page {
       size: A4 portrait;
-      margin: 18mm 14mm 18mm 14mm;
+      margin: 13mm 12mm 13mm 12mm;
       @bottom-left {
         content: "{{ footer_left }}";
         font-family: "Liberation Sans", "Noto Sans", Arial, sans-serif;
@@ -162,8 +162,8 @@
       border-left: 4px solid {{ theme.pdf_accent }};
       border-radius: 5px;
       padding: 8px 12px;
-      margin: 8px 0;
-      page-break-inside: avoid;
+      margin: 7px 0;
+      break-inside: auto;
     }
 
     .callout-title {
@@ -171,6 +171,7 @@
       font-size: 9.5pt;
       color: {{ theme.pdf_accent }};
       margin-bottom: 3px;
+      break-after: avoid;
     }
 
     .formula-box {
@@ -178,8 +179,8 @@
       border: 1.2px solid {{ theme.pdf_accent }};
       border-radius: 5px;
       padding: 8px 12px;
-      margin: 8px 0;
-      page-break-inside: avoid;
+      margin: 7px 0;
+      break-inside: auto;
     }
 
     .formula-label {
@@ -187,6 +188,7 @@
       font-weight: 700;
       color: {{ theme.pdf_accent }};
       margin-bottom: 4px;
+      break-after: avoid;
     }
 
     .diagram-figure {
@@ -215,9 +217,17 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      margin: 9px 0;
+      margin: 8px 0;
       font-size: 9.5pt;
-      page-break-inside: avoid;
+      break-inside: auto;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
     }
 
     th, td {
