@@ -149,10 +149,13 @@ def validate_school_notes(doc: SchoolNotesDocument) -> list[str]:
 
 
 def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
-    """Verify syllabus check-sheet presence and PPT slide pacing per topic scope."""
+    """Verify syllabus check-sheet presence, section depth, code examples, Q&A tiers, and PPT slide pacing."""
     errors: list[str] = []
     if not doc.syllabus_check_sheet:
         errors.append("syllabus_check_sheet must not be empty")
+
+    has_any_code = any(len(t.code_examples) > 0 for t in doc.topics)
+    few_topics = len(doc.topics) <= 4
 
     for topic in doc.topics:
         slide_count = len(topic.ppt_slides)
@@ -163,6 +166,14 @@ def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
         if topic.scope_size == "small" and not (1 <= slide_count <= 2):
             errors.append(
                 f"College topic '{topic.topic_title}' has scope_size='small' (1-2 slides), got {slide_count}"
+            )
+        if topic.scope_size == "normal" and len(topic.detailed_theory_sections) < 3:
+            errors.append(
+                f"College topic '{topic.topic_title}' has scope_size='normal' and needs >= 3 detailed_theory_sections covering all subtopics (got {len(topic.detailed_theory_sections)})"
+            )
+        if has_any_code and few_topics and topic.scope_size == "normal" and len(topic.code_examples) < 2:
+            errors.append(
+                f"Coding unit topic '{topic.topic_title}' needs >= 2 working code_examples covering its programming subtopics (got {len(topic.code_examples)})"
             )
         diffs = {pq.difficulty for pq in topic.practice_questions}
         missing = {"Basic", "Medium", "Hard"} - diffs

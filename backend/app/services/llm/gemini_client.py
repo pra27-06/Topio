@@ -198,18 +198,20 @@ def _thinking_config_for_model(
     candidate_model: str,
     config: types.GenerateContentConfig,
 ) -> types.GenerateContentConfig:
-    """Use minimal thinking level on Gemini 3 models so rich structured JSON finishes fast."""
-    if not (hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields):
-        return config
+    """Tune thinking & max_output_tokens per model: 65K + MINIMAL for Gemini 3 Flash; <=32K for -lite models."""
     low = (candidate_model or "").lower()
-    if low.startswith("gemini-3-") or low.startswith("gemini-3.1-"):
-        try:
-            return config.model_copy(
-                update={"thinking_config": types.ThinkingConfig(thinking_level="MINIMAL")}
-            )
-        except Exception:
-            return config
-    return config
+    updates: dict[str, Any] = {}
+    if "lite" in low:
+        cur_max = getattr(config, "max_output_tokens", None) or 32768
+        if cur_max > 32768:
+            updates["max_output_tokens"] = 32768
+    if hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields:
+        if low.startswith("gemini-3-") or low.startswith("gemini-3.1-"):
+            try:
+                updates["thinking_config"] = types.ThinkingConfig(thinking_level="MINIMAL")
+            except Exception:
+                pass
+    return config.model_copy(update=updates) if updates else config
 
 
 class GeminiLLMClient:

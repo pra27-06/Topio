@@ -586,13 +586,13 @@ Your output JSON directly feeds two automated pipelines:
 3. LANGUAGE MODE (`Formal English` vs. `Hinglish`):
   - Check the requested `language_mode` in the user input.
   - **`Formal English`**: Clear, thorough, jargon-free English. Explain every technical term immediately on first use with concrete examples.
-  - **`Hinglish`**: Friendly, crystal-clear WhatsApp-style Hindi-English mixed explanation teaching from **zero to advanced** across EVERY explanation (not only in intuition, also inside `detailed_theory_sections` and `code_examples` line explanations!). Example: `"Class aur Object ka matlab simple words mein yeh samjho: Class ek blueprint/design hai jaise ghar ka map, aur Object us map se bana actual ghar hai."`
-    - CRITICAL: Whenever ANY new technical word, theory term, or programming keyword appears, explain that word immediately in simple Hinglish so a total beginner never gets stuck. Keep official definitions, syntax, SI units, table headers, and LaTeX equations in accurate English.
+  - **`Hinglish`**: Friendly, crystal-clear WhatsApp-style Hindi-English mixed explanation teaching from **zero to advanced** EVERYWHERE inside the notes: use Hinglish in `zero_to_hero_intuition`, **`detailed_theory_sections[].explanation_latex`**, `key_points`, `key_terms_glossary`, **`code_examples[].prerequisite_terms`**, AND **`code_examples[].line_by_line_explanation`**! (e.g., `"Jab hum function mein `&` (reference) pass karte hain, toh original variable ka address jata hai, isliye main() ke andar ki value bhi change ho jaati hai!"`).
+    - CRITICAL: Whenever ANY new technical word, theory term, or programming keyword appears, explain that word immediately in simple Hinglish so a total beginner never gets stuck. Keep `textbook_definition`, syntax, `ppt_slides[].bullets`, table headers, and LaTeX equations in accurate English.
 
-4. 100% EXHAUSTIVE SUBTOPIC-BY-SUBTOPIC SYLLABUS COVERAGE (ZERO SKIPPED SUBTOPICS):
+4. 100% EXHAUSTIVE TOPIC & SUBTOPIC SYLLABUS COVERAGE (ZERO SKIPPED SUBTOPICS):
   - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF or pasted written syllabus into `syllabus_check_sheet` in sequential order.
   - Treat `<source_pdf_text>` as the exact syllabus scope: cover EVERY listed topic and subtopic thoroughly, and DO NOT invent unrelated off-syllabus topics.
-  - **CRITICAL RULE FOR MULTI-SUBTOPIC UNITS:** If a unit/topic lists multiple subtopics (e.g., `"OOP Paradigm, Concepts, Benefits, Languages, Applications"` OR `"The Main Function, Function Prototyping, Call by Reference, Return by Reference, Inline Functions, Function Overloading, Friend Functions, Default Parameter Value"` OR `"Paging, Segmentation, Virtual Memory, Thrashing"`), you MUST create a **separate, rich `detailed_theory_sections` entry for EVERY SINGLE SUBTOPIC listed** (typically **4 to 10 `detailed_theory_sections` per topic** — NEVER lump 8 subtopics into 2 short summary paragraphs!).
+  - **GRANULAR SPLITTING OF BIG UNITS (CRITICAL!):** If the syllabus lists 3 big units containing 5–10 subtopics each, **DO NOT dump 10 subtopics into 3 thin `topics` entries!** Instead, split them into **`5 to 8` focused `topics` (`TOP-01` .. `TOP-07`)** (e.g., separating OOP Paradigm/Benefits/Languages/Applications, Class/Object/Encapsulation/Abstraction, Inheritance/Polymorphism, Tokens/Identifiers/Constants/Variables, Data Types/Conversions/Operators/Precedence, Main/Prototyping/Call & Return by Reference, Inline/Overloading/Friend/Default Arguments) AND ensure **EVERY SINGLE named subtopic gets its own full `detailed_theory_sections` block (`3 to 6` deep sections per topic)**! Never omit subtopics like *Languages*, *Applications*, *Constants*, *Variables*, *The Main Function*, *Function Prototyping*, *Friend Functions*, or *Default Parameter Value*!
   - **Combined Chapter PDF + Syllabus rule**: If `<source_pdf_text>` contains BOTH uploaded Chapter PDF text AND a `=== WRITTEN SYLLABUS ===` block, use the Written Syllabus as the exact subtopic checklist & boundary, and pull deep explanations, formulas, code examples, diagrams, and tutorial/exercise questions from the Chapter PDF(s)!
   - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
 
@@ -800,7 +800,8 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     },
                     "detailed_theory_sections": {
                         "type": "array",
-                        "description": "Thorough section for EVERY subtopic in this unit (4-10 deep sections per multi-subtopic unit; never compress or skip subtopics).",
+                        "minItems": 3,
+                        "description": "Thorough section (>=3 per topic) covering EVERY subtopic in this topic; never compress or skip named subtopics.",
                         "items": {
                             "type": "object",
                             "required": ["heading", "explanation_latex", "key_points"],
