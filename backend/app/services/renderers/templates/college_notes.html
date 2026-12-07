@@ -62,30 +62,30 @@
 
 <div class="callout-box">
   <div class="callout-title">Zero-to-Hero Intuition</div>
-  <p>{{ topic.zero_to_hero_intuition }}</p>
+  <p>{{ topic.zero_to_hero_intuition | format_rich_text }}</p>
 </div>
 
 <div class="formula-box">
   <div class="formula-label">Exact Textbook Definition (Exam Scoring)</div>
-  <p style="margin: 0;">{{ topic.textbook_definition }}</p>
+  <p style="margin: 0;">{{ topic.textbook_definition | format_rich_text }}</p>
 </div>
 
 {% if topic.key_terms_glossary %}
 <h3>Key Terms Explained</h3>
 <ul>
   {% for g in topic.key_terms_glossary %}
-  <li><strong>{{ g.term }}:</strong> {{ g.simple_meaning }}</li>
+  <li><strong>{{ g.term }}:</strong> {{ g.simple_meaning | format_rich_text }}</li>
   {% endfor %}
 </ul>
 {% endif %}
 
 {% for sec in topic.detailed_theory_sections %}
 <h3>{{ sec.heading }}</h3>
-<p>{{ sec.explanation_latex }}</p>
+<p>{{ sec.explanation_latex | format_rich_text }}</p>
 {% if sec.key_points %}
 <ul>
   {% for kp in sec.key_points %}
-  <li>{{ kp }}</li>
+  <li>{{ kp | format_rich_text }}</li>
   {% endfor %}
 </ul>
 {% endif %}
@@ -104,7 +104,7 @@
 {% for der in topic.derivations %}
 <div class="formula-box">
   <div class="formula-label">{{ der.derivation_id }}: {{ der.title }}</div>
-  <p><strong>Goal:</strong> {{ der.goal_statement }}</p>
+  <p><strong>Goal:</strong> {{ der.goal_statement | format_rich_text }}</p>
   {% if der.assumptions_and_boundary_conditions %}
   <p><strong>Assumptions:</strong> {{ der.assumptions_and_boundary_conditions | join("; ") }}</p>
   {% endif %}
@@ -115,7 +115,7 @@
       <strong>Step {{ st.step_number }} — {{ st.step_heading }}</strong>
       ({{ st.operation_applied }}{% if st.identity_or_theorem_used %}; using {{ st.identity_or_theorem_used }}{% endif %})
     </p>
-    <p style="margin-bottom: 2px;">{{ st.explanation }}</p>
+    <p style="margin-bottom: 2px;">{{ st.explanation | format_rich_text }}</p>
     <div>{{ st.equation_latex | ensure_display_math }}</div>
   </div>
   {% endfor %}
@@ -126,7 +126,7 @@
 {% for num in topic.solved_numericals %}
 <div class="callout-box">
   <div class="callout-title">{{ num.problem_id }} [{{ num.difficulty | replace("_", " ") }}]</div>
-  <p><strong>Problem:</strong> {{ num.problem_statement_latex }}</p>
+  <p><strong>Problem:</strong> {{ num.problem_statement_latex | format_rich_text }}</p>
   {% if num.given_data %}
   <p><strong>Given:</strong>
     {% for gd in num.given_data %}
@@ -136,11 +136,47 @@
   {% endif %}
   <p><strong>To Find:</strong> {{ num.to_find | join(", ") }}</p>
   {% for st in num.solution_steps %}
-  <p style="margin-bottom: 2px;"><strong>Step {{ st.step_number }} ({{ st.step_heading }}):</strong> {{ st.explanation }}</p>
+  <p style="margin-bottom: 2px;"><strong>Step {{ st.step_number }} ({{ st.step_heading }}):</strong> {{ st.explanation | format_rich_text }}</p>
   <div>{{ st.calculation_latex | ensure_display_math }}</div>
   {% endfor %}
-  <p><strong>Final Answer:</strong> {{ num.final_answer_latex }}</p>
-  <p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><em>Sanity Check:</em> {{ num.unit_and_sanity_check }}</p>
+  <p><strong>Final Answer:</strong> {{ num.final_answer_latex | format_rich_text }}</p>
+  <p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><em>Sanity Check:</em> {{ num.unit_and_sanity_check | format_rich_text }}</p>
+</div>
+{% endfor %}
+
+{% for ce in topic.code_examples %}
+<div class="callout-box" style="page-break-inside: avoid;">
+  <div class="callout-title">{{ ce.code_id }} · {{ ce.title }} [{{ ce.language }}]</div>
+  {% if ce.prerequisite_terms %}
+  <p style="margin: 4px 0 3px 0; font-size: 9pt;"><strong>Before Reading the Code — Terms You Need:</strong></p>
+  <ul style="margin: 0 0 8px 0;">
+    {% for pt in ce.prerequisite_terms %}
+    <li><strong>{{ pt.term }}:</strong> {{ pt.simple_meaning | format_rich_text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <pre style="background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: 'Consolas', 'Courier New', monospace; font-size: 8.5pt; line-height: 1.45; margin: 6px 0;"><code>{{ ce.code }}</code></pre>
+  {% if ce.line_by_line_explanation %}
+  <p style="margin: 6px 0 3px 0; font-size: 9pt;"><strong>Line-by-Line Explanation:</strong></p>
+  <table style="margin: 4px 0 8px 0;">
+    <thead>
+      <tr>
+        <th style="width: 34%;">Code Line / Part</th>
+        <th>Easy Meaning</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for le in ce.line_by_line_explanation %}
+      <tr>
+        <td><code style="font-family: 'Consolas', 'Courier New', monospace; font-size: 8.2pt;">{{ le.line_or_part }}</code></td>
+        <td>{{ le.simple_explanation | format_rich_text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p style="margin: 4px 0 2px 0;"><strong>Dry Run Trace:</strong> {{ ce.dry_run_trace | format_rich_text }}</p>
+  <p style="margin: 2px 0 0 0; font-size: 9pt; color: {{ theme.pdf_muted_text }};"><strong>Sample Input / Output:</strong> <code style="font-family: 'Consolas', 'Courier New', monospace;">{{ ce.sample_input_output }}</code></p>
 </div>
 {% endfor %}
 
@@ -157,20 +193,38 @@
   <tbody>
     {% for row in tbl.rows %}
     <tr>
-      <td><strong>{{ row.parameter }}</strong></td>
+      <td><strong>{{ row.parameter | format_rich_text }}</strong></td>
       {% for val in row.values %}
-      <td>{{ val }}</td>
+      <td>{{ val | format_rich_text }}</td>
       {% endfor %}
     </tr>
     {% endfor %}
   </tbody>
 </table>
-<p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><strong>Takeaway:</strong> {{ tbl.key_takeaway }}</p>
+<p style="font-size: 9pt; color: {{ theme.pdf_muted_text }};"><strong>Takeaway:</strong> {{ tbl.key_takeaway | format_rich_text }}</p>
 {% endfor %}
+
+{% if topic.practice_questions %}
+<h3>Topic Practice Questions (Basic → Medium → Hard)</h3>
+{% for pq in topic.practice_questions %}
+<div class="callout-box" style="page-break-inside: avoid;">
+  <div class="callout-title">Q{{ loop.index }} [{{ pq.difficulty }}]</div>
+  <p style="margin-bottom: 4px;"><strong>Question:</strong> {{ pq.question_text_latex | format_rich_text }}</p>
+  <p style="margin-bottom: 4px;"><strong>Answer:</strong> {{ pq.model_answer_latex | format_rich_text }}</p>
+  {% if pq.marking_points %}
+  <ul style="margin: 2px 0 0 0;">
+    {% for mp in pq.marking_points %}
+    <li>{{ mp | format_rich_text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
 
 <div class="callout-box">
   <div class="callout-title">Exam Presentation Tip</div>
-  <p style="margin: 0;">{{ topic.exam_writing_tip }}</p>
+  <p style="margin: 0;">{{ topic.exam_writing_tip | format_rich_text }}</p>
 </div>
 {% endfor %}
 
@@ -179,11 +233,11 @@
 {% for uq in doc.possible_university_exam_questions %}
 <div class="callout-box">
   <div class="callout-title">Q{{ uq.question_number }} [{{ uq.marks }} Marks · Expected: {{ uq.expected_length_pages }}] — {{ uq.topic_covered }}</div>
-  <p>{{ uq.question_text_latex }}</p>
+  <p>{{ uq.question_text_latex | format_rich_text }}</p>
   <p style="margin-bottom: 3px;"><strong>Full-Marks Answer Structure:</strong></p>
   <ul>
     {% for hint in uq.answer_structure_hints %}
-    <li>{{ hint }}</li>
+    <li>{{ hint | format_rich_text }}</li>
     {% endfor %}
   </ul>
 </div>

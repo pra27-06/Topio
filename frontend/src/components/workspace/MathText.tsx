@@ -38,6 +38,38 @@ function renderLatexSegment(raw: string, forceDisplay: boolean): string {
   }
 }
 
+const INLINE_MD_RE = /(\*\*[^*\n]+?\*\*|`[^`\n]+?`)/g;
+
+function renderRichPlainText(text: string, keyPrefix: number) {
+  const chunks = text.split(INLINE_MD_RE);
+  if (chunks.length === 1) return <span key={keyPrefix}>{text}</span>;
+  return (
+    <span key={keyPrefix}>
+      {chunks.map((chunk, i) => {
+        if (!chunk) return null;
+        if (chunk.startsWith("**") && chunk.endsWith("**") && chunk.length > 4) {
+          return (
+            <strong key={i} className="font-bold text-slate-900">
+              {chunk.slice(2, -2)}
+            </strong>
+          );
+        }
+        if (chunk.startsWith("`") && chunk.endsWith("`") && chunk.length > 2) {
+          return (
+            <code
+              key={i}
+              className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.88em] text-slate-900"
+            >
+              {chunk.slice(1, -1)}
+            </code>
+          );
+        }
+        return <span key={i}>{chunk}</span>;
+      })}
+    </span>
+  );
+}
+
 export function MathText({ text, display = false, className = "" }: MathTextProps) {
   const parts = useMemo(() => {
     const safe = text || "";
@@ -72,7 +104,7 @@ export function MathText({ text, display = false, className = "" }: MathTextProp
             }}
           />
         ) : (
-          <span key={idx}>{part.value}</span>
+          renderRichPlainText(part.value, idx)
         ),
       )}
     </span>

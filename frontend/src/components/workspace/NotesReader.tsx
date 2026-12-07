@@ -706,6 +706,87 @@ export function NotesReader({
               </div>
             ))}
 
+            {(topic.code_examples ?? []).map((ce) => (
+              <div
+                key={ce.code_id}
+                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-extrabold text-slate-900">
+                    {ce.code_id}: {ce.title}
+                  </div>
+                  <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {ce.language}
+                  </span>
+                </div>
+
+                {ce.prerequisite_terms.length > 0 && (
+                  <div>
+                    <div className="mb-1 text-[11px] font-bold text-violet-900">
+                      Before Reading the Code — Terms You Need:
+                    </div>
+                    <ul className="space-y-1">
+                      {ce.prerequisite_terms.map((pt, pti) => (
+                        <li key={pti} className="text-slate-700">
+                          <span className="font-bold text-slate-900">{pt.term}:</span>{" "}
+                          <MathText text={pt.simple_meaning} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-50">
+                  <code>{ce.code}</code>
+                </pre>
+
+                {ce.line_by_line_explanation.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <div className="mb-1 text-[11px] font-bold text-slate-800">
+                      Line-by-Line Explanation:
+                    </div>
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-200/80 text-slate-900">
+                          <th className="w-1/3 border border-slate-300 px-2.5 py-1 font-bold">
+                            Code Line / Part
+                          </th>
+                          <th className="border border-slate-300 px-2.5 py-1 font-bold">
+                            Easy Meaning
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ce.line_by_line_explanation.map((le, lei) => (
+                          <tr key={lei} className="bg-white">
+                            <td className="border border-slate-200 px-2.5 py-1 font-mono text-[11px] text-slate-900">
+                              {le.line_or_part}
+                            </td>
+                            <td className="border border-slate-200 px-2.5 py-1 text-slate-700">
+                              <MathText text={le.simple_explanation} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <div className="space-y-1 text-slate-700">
+                  <div>
+                    <strong className="text-slate-900">Dry Run Trace:</strong>{" "}
+                    <MathText text={ce.dry_run_trace} />
+                  </div>
+                  <div>
+                    <strong className="text-slate-900">Sample Input / Output:</strong>{" "}
+                    <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
+                      {ce.sample_input_output}
+                    </code>
+                  </div>
+                </div>
+              </div>
+            ))}
+
             {topic.comparison_tables.map((tbl) => (
               <div key={tbl.table_id} className="overflow-x-auto">
                 <div className="mb-1 text-xs font-bold text-slate-800">{tbl.table_title}</div>
@@ -736,6 +817,43 @@ export function NotesReader({
                 </table>
               </div>
             ))}
+
+            {(topic.practice_questions ?? []).length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-extrabold text-slate-800">
+                  Topic Practice Questions (Basic → Medium → Hard)
+                </div>
+                {(topic.practice_questions ?? []).map((pq, pqi) => (
+                  <div
+                    key={pqi}
+                    className="rounded-xl border border-slate-200/80 bg-white/90 p-3 text-xs"
+                  >
+                    <div className="mb-1 flex items-center gap-2">
+                      <span
+                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                          pq.difficulty === "Basic"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : pq.difficulty === "Medium"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {pq.difficulty}
+                      </span>
+                      <span className="font-bold text-slate-900">Q{pqi + 1}</span>
+                    </div>
+                    <div className="text-slate-800">
+                      <MathText text={pq.question_text_latex} />
+                    </div>
+                    <ToggleAnswer
+                      label="Show Solved Answer"
+                      answer={pq.model_answer_latex}
+                      points={pq.marking_points}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="rounded-xl bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950">
               <strong>Exam Presentation Tip:</strong> <MathText text={topic.exam_writing_tip} />

@@ -97,6 +97,29 @@ class ComparisonTable(StrictBaseModel):
     key_takeaway: str = Field(..., min_length=2)
 
 
+class CodeLineExplanation(StrictBaseModel):
+    line_or_part: str = Field(..., min_length=1)
+    simple_explanation: str = Field(..., min_length=2)
+
+
+class CollegeCodeExample(StrictBaseModel):
+    code_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=2)
+    language: str = Field(..., min_length=1)
+    prerequisite_terms: list[KeyTermGlossaryItem] = Field(default_factory=list)
+    code: str = Field(..., min_length=5)
+    line_by_line_explanation: list[CodeLineExplanation] = Field(..., min_length=1)
+    dry_run_trace: str = Field(..., min_length=3)
+    sample_input_output: str = Field(..., min_length=2)
+
+
+class CollegeTopicPracticeQA(StrictBaseModel):
+    difficulty: Literal["Basic", "Medium", "Hard"]
+    question_text_latex: str = Field(..., min_length=5)
+    model_answer_latex: str = Field(..., min_length=5)
+    marking_points: list[str] = Field(default_factory=list)
+
+
 class CollegePptSlide(StrictBaseModel):
     slide_number_in_topic: int = Field(..., ge=1)
     slide_title: str = Field(..., min_length=2)
@@ -124,6 +147,8 @@ class CollegeTopic(StrictBaseModel):
     diagram: Optional[DiagramReference] = None
     derivations: list[CollegeDerivation] = Field(default_factory=list)
     solved_numericals: list[SolvedNumerical] = Field(default_factory=list)
+    code_examples: list[CollegeCodeExample] = Field(default_factory=list)
+    practice_questions: list[CollegeTopicPracticeQA] = Field(default_factory=list)
     comparison_tables: list[ComparisonTable] = Field(default_factory=list)
     exam_writing_tip: str = Field(..., min_length=3)
     ppt_slides: list[CollegePptSlide] = Field(..., min_length=1)

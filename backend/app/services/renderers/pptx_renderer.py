@@ -1327,6 +1327,86 @@ def _render_college_deck(
                     theme,
                 )
 
+            for ce in topic.code_examples:
+                c_slide = prs.slides.add_slide(prs.slide_layouts[6])
+                _apply_slide_background(c_slide, theme)
+                _add_header_bar(
+                    c_slide,
+                    f"{ce.code_id}: {ce.title}",
+                    f"{topic.topic_title} · {ce.language} Walkthrough",
+                    theme,
+                    slide_num=slide_num,
+                )
+                slide_num += 1
+                _add_card_shape(
+                    c_slide,
+                    left=0.5,
+                    top=1.35,
+                    width=6.15,
+                    height=5.65,
+                    fill_rgb=RGBColor(0x0F, 0x17, 0x2A),
+                    border_rgb=_rgb(theme.pptx_border),
+                )
+                code_tb = c_slide.shapes.add_textbox(
+                    Inches(0.68), Inches(1.50), Inches(5.79), Inches(5.35)
+                )
+                code_tf = code_tb.text_frame
+                _clear_tf_margins(code_tf)
+                code_tf.word_wrap = True
+                code_lines = ce.code.splitlines()[:22]
+                for c_idx, c_line in enumerate(code_lines):
+                    cp = code_tf.paragraphs[0] if c_idx == 0 else code_tf.add_paragraph()
+                    cp.space_after = Pt(2)
+                    cr = cp.add_run()
+                    cr.text = c_line
+                    cr.font.name = "Consolas"
+                    cr.font.size = Pt(11 if len(code_lines) > 14 else 12.5)
+                    cr.font.color.rgb = RGBColor(0xF8, 0xFA, 0xFC)
+
+                walk_bullets: list[str] = []
+                if ce.prerequisite_terms:
+                    prereq_str = ", ".join(
+                        f"{pt.term}: {pt.simple_meaning}" for pt in ce.prerequisite_terms[:2]
+                    )
+                    walk_bullets.append(f"Terms: {prereq_str}")
+                for le in ce.line_by_line_explanation[:4]:
+                    walk_bullets.append(f"{le.line_or_part} -> {le.simple_explanation}")
+                walk_bullets.append(f"Dry Run: {ce.dry_run_trace}")
+                walk_bullets.append(f"I/O: {ce.sample_input_output}")
+                _add_bullets_card(
+                    c_slide,
+                    walk_bullets,
+                    theme,
+                    left=6.82,
+                    top=1.35,
+                    width=6.01,
+                    height=5.65,
+                    font_pt=12,
+                    prefix="→",
+                    card_title="Line-by-Line & Dry Run",
+                    hug_content=True,
+                )
+
+            if topic.practice_questions:
+                topic_qa = [
+                    (
+                        f"Q{idx + 1} [{pq.difficulty}]",
+                        pq.question_text_latex,
+                        pq.model_answer_latex,
+                    )
+                    for idx, pq in enumerate(topic.practice_questions[:6])
+                ]
+                slide_num = _add_qa_slides(
+                    prs,
+                    qa_pairs=topic_qa,
+                    header_title=f"{topic.topic_id}: Practice Q&A (Basic → Hard)",
+                    header_badge=f"{topic.topic_title} · Solved Questions",
+                    theme=theme,
+                    start_slide_num=slide_num,
+                    per_slide=3,
+                    force_single_slide=False,
+                )
+
     if is_rich_college:
         slide_num = _render_unused_diagrams_slides(
             prs,

@@ -140,6 +140,40 @@ def _render_flowchart_svg(fc: FlowchartBlock) -> str:
     return "".join(parts)
 
 
+import html as _html_lib
+import re as _re_mod
+from markupsafe import Markup as _Markup
+
+_RICH_MATH_SPLIT_RE = _re_mod.compile(
+    r"(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))"
+)
+_BOLD_MD_RE = _re_mod.compile(r"\*\*([^*\n]+?)\*\*")
+_CODE_MD_RE = _re_mod.compile(r"`([^`\n]+?)`")
+
+
+def _format_rich_text(value: str) -> _Markup:
+    """Safely render markdown **bold** and `code` outside KaTeX math segments."""
+    if not value:
+        return _Markup("")
+    parts = _RICH_MATH_SPLIT_RE.split(str(value))
+    out: list[str] = []
+    for idx, part in enumerate(parts):
+        if not part:
+            continue
+        if idx % 2 == 1:
+            # Preserve math delimiters intact while sanitizing LaTeX quirks.
+            out.append(_html_lib.escape(_sanitize_katex_latex(part)))
+        else:
+            escaped = _html_lib.escape(part)
+            escaped = _BOLD_MD_RE.sub(r"<strong>\1</strong>", escaped)
+            escaped = _CODE_MD_RE.sub(
+                r'<code style="background:#f1f5f9;color:#0f172a;padding:1px 4px;border-radius:3px;font-family:\'Consolas\',\'Courier New\',monospace;font-size:0.9em;">\1</code>',
+                escaped,
+            )
+            out.append(escaped)
+    return _Markup("".join(out))
+
+
 def _build_jinja_env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
@@ -148,6 +182,7 @@ def _build_jinja_env() -> Environment:
     env.filters["ensure_display_math"] = _ensure_display_math
     env.filters["ensure_inline_math"] = _ensure_inline_math
     env.filters["render_flowchart_svg"] = _render_flowchart_svg
+    env.filters["format_rich_text"] = _format_rich_text
     return env
 
 

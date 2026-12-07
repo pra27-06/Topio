@@ -261,6 +261,29 @@ export interface CollegePptSlide {
   table_id_ref: string | null;
 }
 
+export interface CodeLineExplanation {
+  line_or_part: string;
+  simple_explanation: string;
+}
+
+export interface CollegeCodeExample {
+  code_id: string;
+  title: string;
+  language: string;
+  prerequisite_terms: KeyTermGlossaryItem[];
+  code: string;
+  line_by_line_explanation: CodeLineExplanation[];
+  dry_run_trace: string;
+  sample_input_output: string;
+}
+
+export interface CollegeTopicPracticeQA {
+  difficulty: "Basic" | "Medium" | "Hard";
+  question_text_latex: string;
+  model_answer_latex: string;
+  marking_points: string[];
+}
+
 export interface CollegeTopic {
   topic_id: string;
   topic_title: string;
@@ -272,6 +295,8 @@ export interface CollegeTopic {
   diagram: DiagramReference | null;
   derivations: CollegeDerivation[];
   solved_numericals: SolvedNumerical[];
+  code_examples?: CollegeCodeExample[];
+  practice_questions?: CollegeTopicPracticeQA[];
   comparison_tables: ComparisonTable[];
   exam_writing_tip: string;
   ppt_slides: CollegePptSlide[];

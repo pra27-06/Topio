@@ -24,11 +24,14 @@ from app.schemas.cheatsheet import (
     CheatTopicRevision,
 )
 from app.schemas.college_notes import (
+    CodeLineExplanation,
+    CollegeCodeExample,
     CollegeDerivation,
     CollegeDerivationStep,
     CollegeNotesDocument,
     CollegePptSlide,
     CollegeTopic,
+    CollegeTopicPracticeQA,
     ComparisonTable,
     ComparisonTableRow,
     DetailedTheorySection,

@@ -585,22 +585,29 @@ Your output JSON directly feeds two automated pipelines:
 3. LANGUAGE MODE (`Formal English` vs. `Hinglish`):
   - Check the requested `language_mode` in the user input.
   - **`Formal English`**: Simple, crystal-clear, jargon-free English. Avoid unnecessarily dense academic phrasing; explain every technical term immediately on first use.
-  - **`Hinglish`**: Natural Indian engineering coaching style in Romanized Hindi + English (e.g., "Impulse response ka matlab simple words mein yeh hai ki jab hum system ko ek sharp unit pulse input dete hain, toh system ka output reaction kaisa hota hai.").
-    - CRITICAL: Keep ALL technical engineering terms, theorem names, textbook definitions (you may add a short Hinglish explanation right after), SI units, table column headers, and LaTeX equations in standard English. Always clearly explain every new technical term in simple Hinglish.
+  - **`Hinglish`**: Friendly, crystal-clear WhatsApp-style Hindi-English mixed explanation teaching from **zero to advanced** (e.g., `"Class aur Object ka matlab simple words mein yeh samjho: Class ek blueprint/design hai jaise ghar ka map, aur Object us map se bana actual ghar hai."`).
+    - CRITICAL: Whenever ANY new technical word, OOPs/DSA concept, or programming keyword appears, explain that word immediately in simple Hinglish so a total beginner never gets stuck. Keep technical terms, definitions, code syntax, SI units, table headers, and LaTeX equations in accurate English.
 
 4. MANDATORY SYLLABUS CHECK-SHEET & STRICT SYLLABUS BOUNDARY:
   - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF or pasted written syllabus into `syllabus_check_sheet` in sequential order so students can tick them off while revising.
   - Treat `<source_pdf_text>` as the exact syllabus scope: cover EVERY listed topic thoroughly, and DO NOT add unrelated external topics that the student did not give.
   - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
 
-5. ZERO-SKIP STEP-BY-STEP DERIVATIONS & SOLVED NUMERICALS:
+5. ZERO-SKIP STEP-BY-STEP DERIVATIONS, SOLVED NUMERICALS & MANDATORY CODING EXAMPLES:
   - NEVER skip algebraic, calculus, or trigonometric steps. Never write "simplifying, we get..." or "it can be shown that...".
   - Each mathematical manipulation MUST be its own discrete step in `derivations[].steps` naming the exact `operation_applied` and `identity_or_theorem_used`.
   - For `solved_numericals`, list `given_data` with SI units, symbolic formula first, numeric substitution, intermediate calculations, boxed final answer with units, and a `unit_and_sanity_check`. Double-check all arithmetic.
+  - **CODING TOPICS RULE (CRITICAL FOR CS / IT / OOPS / DSA / C / C++ / PYTHON / JAVA / SQL):**
+    - Whenever a subject or topic is related to programming, algorithms, OOPs, Data Structures, C, C++, Python, Java, or DBMS/SQL, **you MUST populate `code_examples` (1–2 clean, complete, beginner-friendly working programs per coding topic)**! Do NOT give theory-only notes on a coding topic!
+    - Keep every code snippet written in **very easy, clean, exam-writable syntax** (C++/Python/C/Java as appropriate to the syllabus).
+    - **Explain prerequisites BEFORE the code (`prerequisite_terms`):** explain every new keyword, header, operator, or concept (`class`, `public:`, `void`, `this`, `swap`, `pivot`, recursion base case, etc.) first so a beginner understands before reading line 1.
+    - **Line-by-Line Code Walkthrough (`line_by_line_explanation`):** explain EVERY single meaningful line/statement of the code in very simple language (`line_or_part` + `simple_explanation`) + include `dry_run_trace` and `sample_input_output`.
+    - *(For purely non-coding subjects/topics, set `code_examples` to `[]`.)*
 
-6. MANDATORY PPT SLIDE PACING & EXAM-READY SIMPLE ENGLISH:
+6. PER-TOPIC BASIC / MEDIUM / HARD QUESTIONS + PPT SLIDE PACING:
+  - **Inside EVERY topic's `practice_questions` array**, include **Basic**, **Medium**, and **Hard** solved exam questions (`3 to 5` questions per topic covering all 3 difficulty levels) with complete `model_answer_latex` (full answer/code, NOT just hints!) and `marking_points`. If the uploaded PDF contains questions or tutorial problems, map and solve them directly inside the matching topic!
   - Inside every topic/sub-topic's `ppt_slides` array:
-    - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Core Definition & Exam Takeaways; Slide 2: Mechanism / Key Equations & Diagram; Slide 3: Applications / Comparison Table / Common Mistakes).
+    - If `scope_size == "normal"`: generate **3 slides** (e.g., Slide 1: Core Definition & Exam Takeaways; Slide 2: Mechanism / Key Equations / Algorithm Logic & Diagram; Slide 3: Applications / Comparison Table / Code Takeaways).
     - If `scope_size == "small"`: generate **1 to 2 slides**.
   - Even if `language_mode == "Hinglish"`, ALWAYS write `ppt_slides[].bullets` in **Simple English complete exam-ready sentences** (max **5 bullets per slide**, crisp, direct points that students can remember easily and write directly in university exams). Avoid Hinglish stories inside `ppt_slides[].bullets` (keep Hinglish intuition in `zero_to_hero_intuition`).
   - Include `comparison_tables` and `diagram` objects wherever concepts compare methods, architectures, or circuits so the PPTX includes rich tables and diagrams. Put display equations in `featured_equation_latex`.
@@ -756,6 +763,8 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     "diagram",
                     "derivations",
                     "solved_numericals",
+                    "code_examples",
+                    "practice_questions",
                     "comparison_tables",
                     "exam_writing_tip",
                     "ppt_slides",
@@ -988,6 +997,74 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                                     },
                                 },
                                 "key_takeaway": {"type": "string"},
+                            },
+                        },
+                    },
+                    "code_examples": {
+                        "type": "array",
+                        "description": "Mandatory for ALL coding/programming/DSA/OOPs/SQL topics (1-2 easy programs with line-by-line explanations); [] only for non-coding topics.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "code_id",
+                                "title",
+                                "language",
+                                "prerequisite_terms",
+                                "code",
+                                "line_by_line_explanation",
+                                "dry_run_trace",
+                                "sample_input_output",
+                            ],
+                            "properties": {
+                                "code_id": {"type": "string", "description": "e.g., CODE-01"},
+                                "title": {"type": "string"},
+                                "language": {"type": "string", "description": "e.g., C++, Python, C, Java, SQL"},
+                                "prerequisite_terms": {
+                                    "type": "array",
+                                    "description": "Keywords/terms explained BEFORE reading the code.",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["term", "simple_meaning"],
+                                        "properties": {
+                                            "term": {"type": "string"},
+                                            "simple_meaning": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "code": {"type": "string", "description": "Clean beginner-friendly complete working code."},
+                                "line_by_line_explanation": {
+                                    "type": "array",
+                                    "description": "Simple line-by-line explanation of every meaningful line in the code.",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["line_or_part", "simple_explanation"],
+                                        "properties": {
+                                            "line_or_part": {"type": "string"},
+                                            "simple_explanation": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "dry_run_trace": {"type": "string"},
+                                "sample_input_output": {"type": "string"},
+                            },
+                        },
+                    },
+                    "practice_questions": {
+                        "type": "array",
+                        "description": "Topic-wise solved Basic, Medium, and Hard questions (grounded in uploaded PDF questions when present).",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "difficulty",
+                                "question_text_latex",
+                                "model_answer_latex",
+                                "marking_points",
+                            ],
+                            "properties": {
+                                "difficulty": {"type": "string", "enum": ["Basic", "Medium", "Hard"]},
+                                "question_text_latex": {"type": "string"},
+                                "model_answer_latex": {"type": "string"},
+                                "marking_points": {"type": "array", "items": {"type": "string"}},
                             },
                         },
                     },

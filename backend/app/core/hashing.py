@@ -40,8 +40,10 @@ def compute_request_hash(
         **(
             {"sheet_version": "v3_two_halves"}
             if kind_val == OutputKind.CHEAT_SHEET.value
+            else {"deck_version": "v4_college_code_qa"}
+            if kind_val == OutputKind.COLLEGE_NOTES.value
             else {"deck_version": "v3_demo_ppt"}
-            if kind_val in (OutputKind.SCHOOL_NOTES.value, OutputKind.COLLEGE_NOTES.value)
+            if kind_val == OutputKind.SCHOOL_NOTES.value
             else {}
         ),
     }

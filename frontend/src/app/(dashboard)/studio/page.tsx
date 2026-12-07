@@ -114,6 +114,18 @@ export default function WorkspacePage() {
     }
   }, [setOutputKind]);
 
+  useEffect(() => {
+    setSubject((prev) => {
+      if (mode === "college_ug" && prev.trim() === "Science") {
+        return "";
+      }
+      if (mode === "school_cbse" && prev.trim() === "") {
+        return "Science";
+      }
+      return prev;
+    });
+  }, [mode]);
+
   const trimmedSyllabus = syllabusText.trim();
   const hasSyllabus = trimmedSyllabus.length >= 10;
   const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
@@ -182,8 +194,15 @@ export default function WorkspacePage() {
           }))
         : [];
 
+      const effectiveSubject =
+        mode === "college_ug" && (!subject.trim() || subject.trim() === "Science")
+          ? syllabusTitle.trim() ||
+            (ingestResult?.documents?.[0]?.chapter_title ?? "").slice(0, 80) ||
+            "Engineering Studies"
+          : subject.trim() || "General Studies";
+
       if (hasSyllabus) {
-        const cleanTitle = syllabusTitle.trim() || `${subject.trim() || "Written"} Syllabus`;
+        const cleanTitle = syllabusTitle.trim() || `${effectiveSubject || "Written"} Syllabus`;
         const syllabusHash = await computeTextSha256(`${cleanTitle}\n${trimmedSyllabus}`);
         inputHashes.push(`syllabus_${syllabusHash}`);
         chapters.push({ name: cleanTitle, content: trimmedSyllabus });
@@ -194,14 +213,14 @@ export default function WorkspacePage() {
         combinedParts.push(ingestResult.combined_text_for_prompt);
       }
       if (hasSyllabus) {
-        const cleanTitle = syllabusTitle.trim() || `${subject.trim() || "Written"} Syllabus`;
+        const cleanTitle = syllabusTitle.trim() || `${effectiveSubject || "Written"} Syllabus`;
         combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
       }
 
       const payloadWithoutBranding = {
         mode,
         class_level: mode === "school_cbse" ? classLevel : null,
-        subject: subject.trim() || "General Studies",
+        subject: effectiveSubject,
         language,
         output_kind: targetKind,
         total_marks: totalMarks,
