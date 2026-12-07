@@ -544,6 +544,29 @@ def normalize_college_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _clean_latex_tabular(text: str) -> str:
+    """Convert unsupported LaTeX \\begin{tabular}...\\end{tabular} blocks into clean text rows."""
+    if not text or "\\begin{tabular}" not in text:
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        body = match.group(1)
+        body = re.sub(r"\\hline", "", body)
+        body = re.sub(r"\\textbf\{([^}]*)\}", r"**\1**", body)
+        rows = []
+        for raw_row in re.split(r"\\\\", body):
+            cells = [" ".join(c.strip().split()) for c in raw_row.split("&") if c.strip()]
+            if cells:
+                rows.append(" | ".join(cells))
+        return "\n" + "\n".join(rows) + "\n"
+
+    return re.sub(
+        r"\\begin\{tabular\}\s*(?:\{[^}]*\})?([\s\S]*?)\\end\{tabular\}",
+        _repl,
+        text,
+    ).strip()
+
+
 def normalize_cbse_paper_dict(data: dict[str, Any]) -> dict[str, Any]:
     out = dict(data)
     out.setdefault("doc_type", "cbse_paper")
@@ -556,6 +579,61 @@ def normalize_cbse_paper_dict(data: dict[str, Any]) -> dict[str, Any]:
             "All questions are compulsory."
         ]
         out["paper_metadata"] = meta
+
+    sections = []
+    for sec in _to_list(out.get("sections")):
+        if not isinstance(sec, dict):
+            continue
+        sec_copy = dict(sec)
+        qs = []
+        for q in _to_list(sec_copy.get("questions")):
+            if not isinstance(q, dict):
+                continue
+            qc = dict(q)
+            if isinstance(qc.get("question_text_latex"), str):
+                qc["question_text_latex"] = _clean_latex_tabular(qc["question_text_latex"])
+            or_alt = qc.get("or_alternative")
+            if isinstance(or_alt, dict):
+                oc = dict(or_alt)
+                if isinstance(oc.get("question_text_latex"), str):
+                    oc["question_text_latex"] = _clean_latex_tabular(oc["question_text_latex"])
+                qc["or_alternative"] = oc
+            ms = qc.get("marking_scheme")
+            if isinstance(ms, dict):
+                msc = dict(ms)
+                opt = _to_opt_str(msc.get("correct_option"))
+                ans = _to_str(msc.get("final_answer_latex"))
+                if opt and ans:
+                    ans = re.sub(rf"^(?:\*\*)?{re.escape(opt)}(?:\*\*)?\s*[:\-—–]?\s*", "", ans).strip() or ans
+                msc["final_answer_latex"] = ans
+                qc["marking_scheme"] = msc
+            subs = []
+            for sq in _to_list(qc.get("case_study_sub_questions")):
+                if not isinstance(sq, dict):
+                    continue
+                sqc = dict(sq)
+                lbl = _to_str(sqc.get("sub_label"))
+                for key in ("question_text_latex",):
+                    val = _to_str(sqc.get(key))
+                    if lbl and val:
+                        val = re.sub(rf"^(?:\*\*)?{re.escape(lbl)}(?:\*\*)?\s*", "", val).strip() or val
+                    sqc[key] = _clean_latex_tabular(val)
+                sq_or = sqc.get("or_alternative")
+                if isinstance(sq_or, dict):
+                    sq_orc = dict(sq_or)
+                    oval = _to_str(sq_orc.get("question_text_latex"))
+                    if lbl and oval:
+                        oval = re.sub(rf"^(?:\*\*)?{re.escape(lbl)}(?:\*\*)?\s*", "", oval).strip() or oval
+                    sq_orc["question_text_latex"] = _clean_latex_tabular(oval)
+                    sqc["or_alternative"] = sq_orc
+                subs.append(sqc)
+            if qc.get("case_study_sub_questions") is not None:
+                qc["case_study_sub_questions"] = subs
+            qs.append(qc)
+        sec_copy["questions"] = qs
+        sections.append(sec_copy)
+    if out.get("sections") is not None:
+        out["sections"] = sections
     return out
 
 

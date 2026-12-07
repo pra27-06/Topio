@@ -227,6 +227,8 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
 6. CLEAN LATEX & JSON ESCAPING:
   - Wrap inline math/chemistry/units in `$ ... $` (e.g., `$v = u + at$`, `$\text{H}_2\text{SO}_4$`, `$9.8\text{ m/s}^2$`) and standalone display equations in `$$ ... $$`.
   - Escape all LaTeX backslashes properly for valid JSON strings (`\\frac`, `\\sqrt`, `\\theta`, `\\rightarrow`, `\\text{}`).
+  - Do NOT emit `\begin{tabular}...\end{tabular}` (KaTeX does not support `tabular`); format small data tables using clean pipe rows like `Group | DDT (ppm)` separated by `\n`.
+  - Do NOT repeat `correct_option` like `(B)` at the start of `final_answer_latex`, and do NOT repeat `sub_label` like `(c)` at the start of `or_alternative.question_text_latex`.
   - Do NOT emit raw HTML tags or Markdown code fences inside JSON string values.
 
 Output strictly valid JSON conforming to the provided response schema.
