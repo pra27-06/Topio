@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import html as html_lib
 import re
 import warnings
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
@@ -24,6 +26,16 @@ from app.services.themes.registry import get_theme
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 _KATEX_DIST_DIR = Path(__file__).parent / "assets" / "katex"
+_BRANDING_DIR = Path(__file__).parent / "assets" / "branding"
+
+
+@lru_cache(maxsize=4)
+def _load_branding_data_uri(filename: str) -> str | None:
+    path = _BRANDING_DIR / filename
+    if not path.exists():
+        return None
+    b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{b64}"
 
 
 @dataclass
@@ -337,6 +349,9 @@ async def render_pdf_and_png(
         else f"Topio · {payload.meta.subject}"
     )
 
+    topio_logo_uri = _load_branding_data_uri("topio-logo.png")
+    topio_t_watermark_uri = _load_branding_data_uri("topio-t-watermark.png")
+
     template = env.get_template(template_name)
     rendered_html = template.render(
         doc=doc,
@@ -347,6 +362,8 @@ async def render_pdf_and_png(
         footer_left=footer_left,
         meta_right_label=f"{payload.meta.subject} | {payload.meta.language.value}",
         logo_uri=logo_uri,
+        topio_logo_uri=topio_logo_uri,
+        topio_t_watermark_uri=topio_t_watermark_uri,
         katex_css_uri=katex_css_uri,
         katex_js_uri=katex_js_uri,
         katex_autorender_uri=katex_autorender_uri,

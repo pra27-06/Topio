@@ -337,6 +337,13 @@ export interface CheatTopicRevision {
   key_equation_or_flow: string | null;
 }
 
+export interface CheatCodeSyntaxItem {
+  title: string;
+  language: string;
+  syntax_snippet: string;
+  purpose_note: string;
+}
+
 export interface CheatSheetDocument {
   doc_type: "cheat_sheet";
   aspect_ratio: "A4" | "9:16";
@@ -346,6 +353,7 @@ export interface CheatSheetDocument {
   subject: string;
   class_band: ClassBand;
   topic_revisions?: CheatTopicRevision[];
+  code_syntax_blocks?: CheatCodeSyntaxItem[];
   formula_cards: CheatFormulaCard[];
   key_definitions: CheatDefinition[];
   high_yield_points: string[];

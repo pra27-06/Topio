@@ -33,6 +33,9 @@ from app.services.themes.registry import ThemeTokens, get_theme
 
 _SLIDE_W = Inches(13.333)
 _SLIDE_H = Inches(7.5)
+_BRANDING_DIR = Path(__file__).parent / "assets" / "branding"
+_TOPIO_LOGO_PATH = _BRANDING_DIR / "topio-logo.png"
+_TOPIO_T_WATERMARK_PATH = _BRANDING_DIR / "topio-t-watermark.png"
 
 _COMPLEX_MATH_TOKENS = ("\\frac", "\\int", "\\sum", "\\sqrt", "\\begin", "\\partial", "\\lim")
 
@@ -57,6 +60,26 @@ def _apply_slide_background(slide, theme: ThemeTokens) -> None:
     fill = slide.background.fill
     fill.solid()
     fill.fore_color.rgb = _rgb(theme.pptx_bg)
+    if _TOPIO_T_WATERMARK_PATH.exists():
+        try:
+            slide.shapes.add_picture(
+                str(_TOPIO_T_WATERMARK_PATH),
+                Inches(4.86),
+                Inches(1.95),
+                height=Inches(3.6),
+            )
+        except Exception:
+            pass
+    if _TOPIO_LOGO_PATH.exists():
+        try:
+            slide.shapes.add_picture(
+                str(_TOPIO_LOGO_PATH),
+                Inches(0.45),
+                Inches(0.13),
+                height=Inches(0.28),
+            )
+        except Exception:
+            pass
 
 
 def _add_card_shape(
@@ -136,7 +159,10 @@ def _add_header_bar(
     theme: ThemeTokens,
     slide_num: Optional[int] = None,
 ) -> None:
-    badge_box = slide.shapes.add_textbox(Inches(0.5), Inches(0.18), Inches(11.1), Inches(0.28))
+    badge_left = 1.05 if _TOPIO_LOGO_PATH.exists() else 0.5
+    badge_box = slide.shapes.add_textbox(
+        Inches(badge_left), Inches(0.16), Inches(11.1 - (badge_left - 0.5)), Inches(0.28)
+    )
     tf_b = badge_box.text_frame
     _clear_tf_margins(tf_b)
     tf_b.word_wrap = True

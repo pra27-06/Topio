@@ -54,6 +54,18 @@
       z-index: 0;
     }
 
+    .topio-t-watermark {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 280px;
+      height: auto;
+      pointer-events: none;
+      z-index: 0;
+      user-select: none;
+    }
+
     /* Deep Navy Hero Header matching reference sheet */
     .poster-header {
       position: relative;
@@ -405,6 +417,61 @@
       line-height: 1.15;
     }
 
+    /* Code Syntax Cards for Coding / CS Subjects */
+    .syntax-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 4.5px;
+    }
+
+    .syntax-card {
+      border: 1px solid #C7D2FE;
+      background: #FFFFFF;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .syntax-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 2.5px 6px;
+      background: #E0E7FF;
+      color: #1E1B4B;
+      font-size: 7.2pt;
+      font-weight: 800;
+    }
+
+    .syntax-lang {
+      background: #4F46E5;
+      color: #FFFFFF;
+      padding: 0.5px 4px;
+      border-radius: 3px;
+      font-size: 6pt;
+      text-transform: uppercase;
+    }
+
+    .syntax-pre {
+      margin: 0;
+      padding: 4px 6px;
+      background: #0F172A;
+      color: #E2E8F0;
+      font-family: "Consolas", "DejaVu Sans Mono", monospace;
+      font-size: 6.5pt;
+      line-height: 1.24;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .syntax-note {
+      padding: 2px 6px 3px 6px;
+      font-size: 6.4pt;
+      color: #475569;
+      background: #F8FAFC;
+      line-height: 1.15;
+    }
+
     /* Visual Diagrams Showcase */
     .diag-grid {
       display: grid;
@@ -472,6 +539,9 @@
   {% set palettes = ['pal-pink', 'pal-blue', 'pal-lavender', 'pal-mint', 'pal-peach'] %}
 
   <div id="posterPage" class="poster-page">
+    {% if topio_t_watermark_uri %}
+    <img class="topio-t-watermark" src="{{ topio_t_watermark_uri }}" alt="" />
+    {% endif %}
     {% if branding.enabled and branding.watermark_text %}
     <div class="watermark">{{ branding.watermark_text }}</div>
     {% endif %}
@@ -479,9 +549,12 @@
     <!-- Deep Navy Poster Header Banner -->
     <header id="posterHeader" class="poster-header">
       <div class="header-left">
+        {% if topio_logo_uri %}
+        <img src="{{ topio_logo_uri }}" alt="Topio" style="height: 26px; width: auto; object-fit: contain; background: rgba(255,255,255,0.96); padding: 2px 6px; border-radius: 5px;" />
+        {% endif %}
         {% if branding.enabled and logo_uri %}
-        <img src="{{ logo_uri }}" alt="Logo" style="max-height: 30px; max-width: 78px; object-fit: contain; background: rgba(255,255,255,0.92); padding: 2px 4px; border-radius: 5px;" />
-        {% else %}
+        <img src="{{ logo_uri }}" alt="Logo" style="max-height: 28px; max-width: 72px; object-fit: contain; background: rgba(255,255,255,0.92); padding: 2px 4px; border-radius: 5px;" />
+        {% elif not topio_logo_uri %}
         <span class="header-pill">{{ doc.subject }} · A4 Poster</span>
         {% endif %}
       </div>
@@ -605,6 +678,31 @@
       </section>
       {% set card_no.val = card_no.val + 1 %}
       {% endfor %}
+      {% endif %}
+
+      {% if doc.code_syntax_blocks %}
+      <section class="bento-card pal-indigo" data-priority="1">
+        <div class="bento-card-head">
+          <span>{{ card_no.val }}. Essential Code Syntax</span>
+        </div>
+        <div class="bento-card-body">
+          <div class="syntax-grid">
+            {% for syn in doc.code_syntax_blocks %}
+            <div class="syntax-card">
+              <div class="syntax-head">
+                <span>{{ syn.title }}</span>
+                <span class="syntax-lang">{{ syn.language }}</span>
+              </div>
+              <pre class="syntax-pre">{{ syn.syntax_snippet }}</pre>
+              {% if syn.purpose_note %}
+              <div class="syntax-note">{{ syn.purpose_note }}</div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      {% set card_no.val = card_no.val + 1 %}
       {% endif %}
 
       {% if doc.formula_cards %}

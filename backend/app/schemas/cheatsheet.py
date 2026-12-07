@@ -21,6 +21,13 @@ class CheatTopicRevision(StrictBaseModel):
     key_equation_or_flow: Optional[str] = Field(None, max_length=200)
 
 
+class CheatCodeSyntaxItem(StrictBaseModel):
+    title: str = Field(..., min_length=2, max_length=90)
+    language: str = Field(default="C++", min_length=1, max_length=24)
+    syntax_snippet: str = Field(..., min_length=5, max_length=420)
+    purpose_note: str = Field(..., min_length=3, max_length=140)
+
+
 class CheatSheetDocument(StrictBaseModel):
     """Vertical A4 Deep Revision Poster — Always Simple English, A4 PDF & High-DPI PNG."""
 
@@ -32,6 +39,7 @@ class CheatSheetDocument(StrictBaseModel):
     subject: str = Field(..., min_length=2, max_length=80)
     class_band: ClassBand
     topic_revisions: list[CheatTopicRevision] = Field(default_factory=list, max_length=10)
+    code_syntax_blocks: list[CheatCodeSyntaxItem] = Field(default_factory=list, max_length=6)
     formula_cards: list[CheatFormulaCard] = Field(default_factory=list, max_length=12)
     key_definitions: list[CheatDefinition] = Field(..., min_length=2, max_length=16)
     high_yield_points: list[str] = Field(..., min_length=3, max_length=18)

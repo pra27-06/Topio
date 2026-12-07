@@ -396,6 +396,32 @@ export default function WorkspacePage() {
               </div>
             )}
 
+            {activeDoc.code_syntax_blocks && activeDoc.code_syntax_blocks.length > 0 && (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {activeDoc.code_syntax_blocks.map((syn, idx) => (
+                  <div
+                    key={idx}
+                    className="overflow-hidden rounded-xl border border-indigo-200 bg-white/95 text-xs shadow-xs"
+                  >
+                    <div className="flex items-center justify-between bg-indigo-50 px-3 py-1.5 font-extrabold text-indigo-950">
+                      <span>{syn.title}</span>
+                      <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                        {syn.language}
+                      </span>
+                    </div>
+                    <pre className="overflow-x-auto bg-slate-900 p-2.5 font-mono text-[11px] leading-relaxed text-slate-100">
+                      <code>{syn.syntax_snippet}</code>
+                    </pre>
+                    {syn.purpose_note && (
+                      <p className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+                        {syn.purpose_note}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {activeDoc.topic_revisions && activeDoc.topic_revisions.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {activeDoc.topic_revisions.map((tr, idx) => (
@@ -659,34 +685,32 @@ export default function WorkspacePage() {
               />
             </div>
 
-            {/* 3. Output Format (Notes | PPT | Cheat Sheet | Question Paper) + Language */}
-            <div className="space-y-2.5 border-t border-slate-100 pt-2.5">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
-              {/* Output Format Pills */}
-              <div className="space-y-2 md:col-span-9">
+            {/* 3. Output Format (Full Width — Notes | PPT | Cheat Sheet | Question Paper | Assignments) */}
+            <div className="space-y-3 border-t border-slate-100 pt-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
                   <Wand2 className="h-4 w-4 text-violet-600" />
                   <span>Output Format</span>
                 </div>
                 <div
-                  className={`grid grid-cols-2 gap-1.5 ${
+                  className={`grid grid-cols-2 gap-2 ${
                     showCollegeAssignments ? "sm:grid-cols-5" : "sm:grid-cols-4"
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => selectFormat("notes")}
-                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "notes"
                         ? "border-violet-500 bg-violet-50 text-violet-950 ring-2 ring-violet-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                    <span className="inline-flex max-w-full items-center gap-1 text-xs font-extrabold">
                       <FileText className="h-3.5 w-3.5 shrink-0 text-violet-600" />
-                      Notes
+                      <span className="truncate">Notes</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                    <span className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                       Zoom &amp; read
                     </span>
                   </button>
@@ -694,17 +718,17 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("ppt")}
-                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "ppt"
                         ? "border-indigo-500 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                    <span className="inline-flex max-w-full items-center gap-1 text-xs font-extrabold">
                       <Presentation className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                      PPT
+                      <span className="truncate">PPT</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                    <span className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                       Exam answers
                     </span>
                   </button>
@@ -712,17 +736,17 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("cheat_sheet")}
-                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "cheat_sheet"
                         ? "border-pink-500 bg-pink-50 text-pink-950 ring-2 ring-pink-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                    <span className="inline-flex max-w-full items-center gap-1 text-xs font-extrabold">
                       <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-pink-600" />
-                      Cheat Sheet
+                      <span className="truncate">Cheat Sheet</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                    <span className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                       Vertical A4
                     </span>
                   </button>
@@ -730,17 +754,17 @@ export default function WorkspacePage() {
                   <button
                     type="button"
                     onClick={() => selectFormat("question_paper")}
-                    className={`flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
+                    className={`flex min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition ${
                       activeFormatKey === "question_paper"
                         ? "border-sky-500 bg-sky-50 text-sky-950 ring-2 ring-sky-200/80"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                    <span className="inline-flex max-w-full items-center gap-1 text-xs font-extrabold">
                       <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                      Question Paper
+                      <span className="truncate">Question Paper</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                    <span className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                       5–100M &amp; key
                     </span>
                   </button>
@@ -749,17 +773,17 @@ export default function WorkspacePage() {
                     <button
                       type="button"
                       onClick={() => selectFormat("assignment_solutions")}
-                      className={`col-span-2 flex min-w-0 flex-col items-start rounded-xl border px-2.5 py-2 text-left transition sm:col-span-1 ${
+                      className={`col-span-2 flex min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition sm:col-span-1 ${
                         activeFormatKey === "assignment_solutions"
                           ? "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200/80"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                      <span className="inline-flex max-w-full items-center gap-1 text-xs font-extrabold">
                         <ClipboardCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                        Assignments
+                        <span className="truncate">Assignments</span>
                       </span>
-                      <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+                      <span className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                         Upload &amp; solve
                       </span>
                     </button>
@@ -773,107 +797,110 @@ export default function WorkspacePage() {
                 )}
               </div>
 
-              {/* Language Selector */}
-              <div className="space-y-2 md:col-span-3">
-                <div className="text-xs font-extrabold text-slate-900">Language</div>
-                {isCheatSheet ? (
-                  <div
-                    title="Cheat Sheets are always generated in Simple English for maximum clarity."
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2.5 text-xs font-bold text-pink-800"
-                  >
-                    <Lock className="h-3.5 w-3.5" />
-                    Simple English
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setLanguage("Hinglish")}
-                      className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
-                        language === "Hinglish"
-                          ? "bg-violet-600 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Hinglish
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLanguage("Formal English")}
-                      className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
-                        language === "Formal English"
-                          ? "bg-violet-600 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      English
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Subject & Class Fine-Tuning + Question Paper Options */}
-            <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                  {mode === "school_cbse" ? "Subject (or Preset)" : "Subject / Engineering Unit"}
-                </label>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder={
-                    mode === "school_cbse"
-                      ? "e.g., Science, Mathematics"
-                      : "e.g., Digital Electronics, DBMS"
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-violet-400"
-                />
-                {mode === "school_cbse" && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {SCHOOL_SUBJECT_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setSubject(preset)}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
-                          subject === preset
-                            ? "bg-violet-100 text-violet-800"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {mode === "school_cbse" && (
-                <div>
+              {/* Subject & Language Side-by-Side Row */}
+              <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-12">
+                <div className="sm:col-span-7">
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                    Class Level
+                    {mode === "school_cbse" ? "Subject (or Preset)" : "Subject / Engineering Unit"}
                   </label>
-                  <div className="grid grid-cols-7 gap-1">
-                    {[6, 7, 8, 9, 10, 11, 12].map((cls) => (
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder={
+                      mode === "school_cbse"
+                        ? "e.g., Science, Mathematics"
+                        : "e.g., Digital Electronics, DBMS"
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                  />
+                </div>
+
+                <div className="sm:col-span-5">
+                  <div className="mb-1 text-[11px] font-bold text-slate-600">Language</div>
+                  {isCheatSheet ? (
+                    <div
+                      title="Cheat Sheets are always generated in Simple English for maximum clarity."
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2 text-xs font-bold text-pink-800"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      Simple English
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
                       <button
-                        key={cls}
                         type="button"
-                        onClick={() => setClassLevel(cls)}
-                        className={`rounded-lg py-1.5 text-xs font-bold transition ${
-                          classLevel === cls
+                        onClick={() => setLanguage("Hinglish")}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                          language === "Hinglish"
                             ? "bg-violet-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-700 hover:bg-violet-50"
+                            : "text-slate-600 hover:text-slate-900"
                         }`}
                       >
-                        {cls}
+                        Hinglish
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setLanguage("Formal English")}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                          language === "Formal English"
+                            ? "bg-violet-600 text-white shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        English
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* School Presets & Class Level (shown when in School mode) */}
+              {mode === "school_cbse" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <div className="mb-1 text-[11px] font-bold text-slate-600">Subject Presets</div>
+                    <div className="flex flex-wrap gap-1">
+                      {SCHOOL_SUBJECT_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setSubject(preset)}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                            subject === preset
+                              ? "bg-violet-100 text-violet-800"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Class Level
+                    </label>
+                    <div className="grid grid-cols-7 gap-1">
+                      {[6, 7, 8, 9, 10, 11, 12].map((cls) => (
+                        <button
+                          key={cls}
+                          type="button"
+                          onClick={() => setClassLevel(cls)}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                            classLevel === cls
+                              ? "bg-violet-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-700 hover:bg-violet-50"
+                          }`}
+                        >
+                          {cls}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
-            </div>
 
             {outputKind === "cbse_paper" && (
               <div className="space-y-2.5">

@@ -24,6 +24,9 @@ Your task is to pack the ENTIRE uploaded textbook/syllabus PDF text into an ultr
 3. STRUCTURED FULL-PAGE A4 BENTO POSTER SECTIONS:
   - `aspect_ratio` MUST be `"A4"` and `export_formats` MUST be `["pdf", "png"]`.
   - `formula_cards`: up to 12 essential equations/balanced reactions/laws (`name`, pure KaTeX `latex`, `condition_or_unit`). Keep KaTeX concise (`\rightarrow`, `\frac`, symbols).
+  - **`code_syntax_blocks` (REQUIRED FOR CODING / PROGRAMMING TOPICS):**
+    - Whenever the subject/unit involves coding, programming, CS, OOPs, DSA, C/C++, Python, Java, SQL, DBMS, or Web dev, you **MUST** populate `code_syntax_blocks` with **3 to 6 concise, accurate syntax patterns / code templates** (e.g., class/object syntax, constructor/virtual function syntax, loops/recursion, SQL queries — 4 to 10 compact lines each) and a crisp `purpose_note`. Always include necessary headers (`#include <iostream>`).
+    - If the topic is non-coding (e.g., Biology, History, Physics theory), leave `code_syntax_blocks` as `[]`.
   - `key_definitions`: 6 to 16 crisp terms & exact exam definitions (each <= 260 chars).
   - `high_yield_points`: 6 to 14 key exam takeaways / summary checklist points (used in the Key Takeaways panel).
   - `mini_diagrams`: REQUIRED — include 2 to 4 essential scientific/technical diagrams spanning DIFFERENT topics of the chapter so students can revise visually at a glance. Prefer `pdf_diagram_id` from `<available_pdf_diagrams>` (pick the most informative textbook diagrams across early/middle/late pages), or provide concise descriptive `web_search_query` values if `<available_pdf_diagrams>` is `NONE` or lacks a topic diagram (never set both on one entry).
