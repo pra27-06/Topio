@@ -230,12 +230,12 @@ export function AuthEntryForm({
           </span>
         </button>
 
-        <div className="relative mt-3 flex items-center justify-center">
-          <span className="h-px w-full bg-slate-200" />
-          <span className="bg-white px-2.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+        <div className="relative mt-3 flex items-center gap-2">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span className="shrink-0 whitespace-nowrap bg-white px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
             or use email
           </span>
-          <span className="h-px w-full bg-slate-200" />
+          <span className="h-px flex-1 bg-slate-200" />
         </div>
       </div>
 
