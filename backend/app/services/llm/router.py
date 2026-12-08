@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from app.services.pyq_dataset_service import fetch_dataset_pyq_exemplars
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
 from app.services.llm.validators import (
+    find_sparse_college_topics,
     validate_assignment_solutions,
     validate_cbse_paper_blueprint,
     validate_cheat_sheet,
@@ -251,7 +253,8 @@ class LLMRouter:
             return doc, validate_cbse_paper_blueprint(doc, expected_total_marks=req.total_marks)
 
         if kind == OutputKind.COLLEGE_NOTES:
-            doc = await self._get_gemini().generate_college_notes(
+            gemini = self._get_gemini()
+            doc = await gemini.generate_college_notes(
                 syllabus_or_chapter_text=req.combined_text,
                 language_mode=req.language,
                 subject_name=req.subject,
@@ -259,6 +262,33 @@ class LLMRouter:
                 reference_paper_text=req.reference_paper_text,
                 repair_errors=repair_errors,
             )
+            sparse = find_sparse_college_topics(doc)
+            if sparse and repair_errors is None and hasattr(gemini, "enrich_college_topic"):
+                logger.info(
+                    "Enriching %d sparse CollegeTopic sections in parallel for %s",
+                    len(sparse),
+                    req.subject,
+                )
+                indices = list(sparse.keys())
+                enriched_results = await asyncio.gather(
+                    *(
+                        gemini.enrich_college_topic(
+                            topic=doc.topics[idx],
+                            validation_errors=sparse[idx],
+                            subject_name=req.subject,
+                            language_mode=req.language,
+                            syllabus_or_chapter_text=req.combined_text,
+                            reference_paper_text=req.reference_paper_text,
+                        )
+                        for idx in indices
+                    ),
+                    return_exceptions=True,
+                )
+                for idx, res in zip(indices, enriched_results):
+                    if isinstance(res, Exception):
+                        logger.warning("Topic %d parallel enrichment failed: %s", idx, res)
+                    else:
+                        doc.topics[idx] = res
             return doc, validate_college_notes(doc)
 
         if kind == OutputKind.ASSIGNMENT_SOLUTIONS:

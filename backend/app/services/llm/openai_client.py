@@ -72,6 +72,7 @@ class OpenAILLMClient:
         completion = await self._client.chat.completions.create(
             model=self._model,
             temperature=0.25,
+            max_tokens=16384,
             response_format={
                 "type": "json_schema",
                 "json_schema": {

@@ -668,6 +668,9 @@ def normalize_and_validate(raw_json: str, model_cls: Type[TModel]) -> TModel:
         data = normalize_cheat_sheet_dict(data)
     elif name == "CollegeNotesDocument":
         data = normalize_college_notes_dict(data)
+    elif name == "CollegeTopic":
+        topics = normalize_college_notes_dict({"topics": [data]}).get("topics", [])
+        data = topics[0] if topics else data
     elif name == "CbseQuestionPaperDocument":
         data = normalize_cbse_paper_dict(data)
     return model_cls.model_validate(data)

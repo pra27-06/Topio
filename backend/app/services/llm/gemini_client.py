@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.schemas.assignment import AssignmentSolutionDocument
 from app.schemas.cbse_paper import CbseQuestionPaperDocument
 from app.schemas.cheatsheet import CheatSheetDocument
-from app.schemas.college_notes import CollegeNotesDocument
+from app.schemas.college_notes import CollegeNotesDocument, CollegeTopic
 from app.schemas.common import ClassBand
 from app.schemas.notes import SchoolNotesDocument
 from app.services.llm.normalizer import normalize_and_validate
@@ -208,14 +208,16 @@ def _thinking_config_for_model(
     if hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields:
         if low.startswith("gemini-3-") or low.startswith("gemini-3.1-"):
             try:
-                updates["thinking_config"] = types.ThinkingConfig(thinking_level="MINIMAL")
+                cur_tokens = getattr(config, "max_output_tokens", None) or 0
+                level = "LOW" if cur_tokens >= 16384 else "MINIMAL"
+                updates["thinking_config"] = types.ThinkingConfig(thinking_level=level)
             except Exception:
                 pass
     return config.model_copy(update=updates) if updates else config
 
 
 class GeminiLLMClient:
-    """Async Gemini Structured Outputs client supporting all 4 Topio v1 pipelines."""
+    """Async Gemini Structured Outputs client supporting all Topio pipelines."""
 
     def __init__(
         self,
@@ -223,7 +225,7 @@ class GeminiLLMClient:
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
         retry_backoff_seconds: float = 1.0,
-        request_timeout_seconds: float = 120.0,
+        request_timeout_seconds: float = 180.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -517,6 +519,50 @@ class GeminiLLMClient:
             ),
         )
         return normalize_and_validate(text, CollegeNotesDocument)
+
+    async def enrich_college_topic(
+        self,
+        *,
+        topic: CollegeTopic,
+        validation_errors: list[str],
+        subject_name: str | None,
+        language_mode: str,
+        syllabus_or_chapter_text: str,
+        reference_paper_text: str | None = None,
+    ) -> CollegeTopic:
+        """Deepen and repair one weak CollegeTopic in isolation with full token focus."""
+        import json as _json
+
+        topic_schema = copy.deepcopy(COLLEGE_NOTES_RESPONSE_SCHEMA["properties"]["topics"]["items"])
+        errors_txt = "\n".join(f"- {err}" for err in validation_errors)
+        ref_block = (
+            f"\n<pyq_reference>\n{reference_paper_text[:5000]}\n</pyq_reference>"
+            if reference_paper_text
+            else ""
+        )
+        prompt = (
+            f"<subject>{subject_name or 'Engineering / University Course'}</subject>\n"
+            f"<language_mode>{language_mode}</language_mode>\n"
+            f"<topic_to_upgrade>\n{_json.dumps(topic.model_dump(), ensure_ascii=False)}\n</topic_to_upgrade>\n"
+            f"<defects_to_fix>\n{errors_txt}\n</defects_to_fix>\n"
+            f"<syllabus_context>\n{syllabus_or_chapter_text[:10000]}\n</syllabus_context>"
+            f"{ref_block}\n"
+            "Rewrite ONLY this single CollegeTopic object at 10/10 exam mastery depth. "
+            "Fix every listed defect: write COMPLETE runnable code with ZERO placeholders/TODOs/stubs "
+            "covering EVERY algorithm named in this topic, include >= 6 line_by_line_explanation items per code, "
+            "full pass-by-pass dry_run_trace with real numbers, complete step-by-step derivations & solved_numericals "
+            "covering collisions/formulas/edge cases, >= 3 detailed_theory_sections, and Basic/Medium/Hard Q&As."
+        )
+        text = await self._call_gemini(
+            contents=prompt,
+            config=_build_generation_config(
+                system_instruction=COLLEGE_NOTES_PROMPT,
+                temperature=0.15,
+                max_output_tokens=min(self._max_output_tokens, 32768),
+                response_schema=topic_schema,
+            ),
+        )
+        return normalize_and_validate(text, CollegeTopic)
 
     async def generate_assignment_solutions(
         self,

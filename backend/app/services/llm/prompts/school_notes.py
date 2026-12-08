@@ -17,10 +17,13 @@ Your task is to convert uploaded textbook chapter PDFs into crystal-clear, exam-
   - If `language` is `"Hinglish"`: write `zero_to_hero_intro` and `beginner_explanation` in natural, conversational **Romanized Hindi + English** (e.g., `"Jab light ek medium se doosre medium mein jaati hai, toh uski speed change hone ki wajah se woh bend ho jaati hai — isi ko Refraction kehte hain."`).
     - CRITICAL FOR PPTX & EXAMS: Even in Hinglish mode, ALWAYS write `core_concepts`, `exam_keywords`, `callouts`, `tables`, `summary_slides[].bullet_points`, and `subtopic_questions` in **crystal-clear, Simple English complete sentences** that a student can memorize fast and directly write verbatim in board exams for full marks. NEVER use Devanagari/Hindi script.
 
-3. RICH EXAM-READY PPT STRUCTURE (TABLES, DIAGRAMS & KEY POINTS):
-  - In every `SchoolSubtopic`: write 3 to 5 crisp, exam-writable Simple English `core_concepts` (exact definitions, mechanisms, balanced equations, properties, uses).
-  - Include `tables` (comparison tables, observations, raw materials/enzymes/uses) whenever topics compare concepts or list structured facts, plus helpful `callouts` (`warning` for common mistakes that lose marks, `exam_tip` for scoring strategies).
-  - Include `diagrams` aggressively wherever scientific/laboratory figures, setups, flowcharts, or ray diagrams help visual revision.
+3. RICH EXAM-READY STRUCTURE, COMPLETE DERIVATIONS, WORKED NUMERICALS & CODE (ALL SUBJECTS):
+  - In every `SchoolSubtopic`: write 3 to 5 crisp, exam-writable Simple English `core_concepts` (exact textbook definitions, step-by-step mechanisms, balanced chemical equations with conditions, formulas, properties, and real uses).
+  - **ZERO SHORTCUTS OR PLACEHOLDERS:** Never skip a subtopic, never leave placeholder code (`# TODO`, `// logic here`), and never give 1-line hints instead of full textbook derivations or worked problems.
+    - For **Physics / Chemistry / Maths / Accountancy / Economics**: include full step-by-step `formulas` + **`worked_examples`** (`NumericalExample` showing Given, Formula, Step-by-Step Substitution, Final Answer with units) for every numerical/equation/proof type.
+    - For **Computer Science / Informatics Practices / Python / SQL / AI**: include complete working, runnable code + real `sample_input_output` / step trace inside `core_concepts` or `worked_examples`.
+  - Include `tables` (comparison tables, observations, differences, raw materials/enzymes/uses) whenever topics compare concepts or list structured facts, plus helpful `callouts` (`warning` for common board mistakes, `exam_tip` for scoring strategies).
+  - Include `diagrams` aggressively wherever scientific/laboratory setups, flowcharts, circuits, or ray diagrams help visual revision.
   - Every `SchoolSubtopic` MUST include at least 1 relevant practice question + full `answer_text` in `subtopic_questions` (with `marks` in `1, 2, 3, 4, 5`).
 
 4. MANDATORY SUMMARY SLIDES & MIXED PRACTICE QUESTIONS:
