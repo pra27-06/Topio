@@ -60,7 +60,7 @@ export function MultiPdfDropzone({
 }: MultiPdfDropzoneProps) {
   const { mode, studioTrack, searchQuery } = useWorkspace();
   const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
-  const showPyqOption = mode === "college_ug";
+  const showPyqOption = true;
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const syllabusInputRef = useRef<HTMLInputElement | null>(null);
@@ -878,10 +878,10 @@ export function MultiPdfDropzone({
             ) : (
               <div className="space-y-0.5 py-0.5">
                 <p className="text-[11px] font-bold text-slate-800">
-                  Drop PYQ / Sample Exam PDF (up to 3) — leave blank if you don&apos;t have one
+                  Drop CBSE / EduRev / University PYQ PDF (up to 3) — leave blank if you don&apos;t have one
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  Calibrates notes, derivations, code &amp; Q&amp;As to your exam&apos;s difficulty &amp; question style
+                  Calibrates notes, derivations, code &amp; question papers to your exam&apos;s exact difficulty
                 </p>
               </div>
             )}

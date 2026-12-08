@@ -139,7 +139,7 @@ export default function WorkspacePage() {
     if (ingestResult?.combined_text_for_prompt) {
       parts.push(`UPLOADED PDFs:\n${ingestResult.combined_text_for_prompt}`);
     }
-    if (mode === "college_ug" && pyqText.trim()) {
+    if (pyqText.trim()) {
       parts.push(`PYQ REFERENCE:\n${pyqText.trim()}`);
     }
     if (result?.payload?.document) {
@@ -263,7 +263,7 @@ export default function WorkspacePage() {
         combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
       }
 
-      const activePyqText = mode === "college_ug" && pyqText.trim() ? pyqText.trim() : null;
+      const activePyqText = pyqText.trim() ? pyqText.trim() : null;
       const activePyqHashes = activePyqText ? pyqHashes : [];
 
       const payloadWithoutBranding = {

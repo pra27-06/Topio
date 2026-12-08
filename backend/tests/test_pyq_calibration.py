@@ -12,6 +12,7 @@ from app.main import app
 from app.schemas.common import GenerationMode, OutputKind, OutputLanguage
 from app.schemas.generation import ChapterInput, GenerateRequest
 from app.services.llm.prompts.cbse_and_college import build_college_user_prompt
+from app.services.llm.prompts.school_notes import build_school_notes_user_prompt
 
 
 def _make_sample_pdf_bytes(text: str) -> bytes:
@@ -71,6 +72,16 @@ def test_college_prompt_includes_pyq_only_when_provided() -> None:
     )
     assert "<previous_year_question_paper_reference>" in with_pyq
     assert "polymorphism with virtual functions" in with_pyq
+
+    school_with_pyq = build_school_notes_user_prompt(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Chapter 1: Chemical Reactions",
+        reference_paper_text="Q14 Case-Based: 1600 pea seeds dihybrid cross ratio.",
+    )
+    assert "<previous_year_question_paper_reference>" in school_with_pyq
+    assert "1600 pea seeds" in school_with_pyq
 
 
 def test_generate_request_accepts_optional_pyq() -> None:

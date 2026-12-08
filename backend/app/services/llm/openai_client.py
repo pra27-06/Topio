@@ -50,6 +50,7 @@ class OpenAILLMClient:
         language: str,
         source_text: str,
         available_pdf_diagrams: list[dict[str, str]] | None = None,
+        reference_paper_text: str | None = None,
         repair_errors: list[str] | None = None,
     ) -> SchoolNotesDocument:
         user_prompt = build_school_notes_user_prompt(
@@ -58,6 +59,7 @@ class OpenAILLMClient:
             language=language,
             source_text=source_text,
             available_pdf_diagrams=available_pdf_diagrams,
+            reference_paper_text=reference_paper_text,
         )
         if repair_errors:
             errors_block = "\n".join(f"- {err}" for err in repair_errors)

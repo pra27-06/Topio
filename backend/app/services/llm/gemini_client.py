@@ -386,6 +386,7 @@ class GeminiLLMClient:
         language: str,
         source_text: str,
         available_pdf_diagrams: list[dict[str, str]] | None = None,
+        reference_paper_text: str | None = None,
         repair_errors: list[str] | None = None,
     ) -> SchoolNotesDocument:
         user_prompt = build_school_notes_user_prompt(
@@ -394,6 +395,7 @@ class GeminiLLMClient:
             language=language,
             source_text=source_text,
             available_pdf_diagrams=available_pdf_diagrams,
+            reference_paper_text=reference_paper_text,
         )
         user_prompt = _append_repair_feedback(
             user_prompt,

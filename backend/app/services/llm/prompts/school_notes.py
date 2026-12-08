@@ -45,6 +45,7 @@ def build_school_notes_user_prompt(
     language: str,
     source_text: str,
     available_pdf_diagrams: list[dict[str, str]] | None = None,
+    reference_paper_text: str | None = None,
 ) -> str:
     if language not in {"Formal English", "Hinglish"}:
         raise ValueError("language must be 'Formal English' or 'Hinglish'.")
@@ -60,11 +61,21 @@ def build_school_notes_user_prompt(
     else:
         diagrams_xml = "<available_pdf_diagrams>NONE</available_pdf_diagrams>\n"
 
+    pyq_xml = (
+        f"<previous_year_question_paper_reference>\n"
+        f"Match the board difficulty, HOTS numericals, Assertion-Reason traps, and practice question framing in this uploaded PYQ:\n"
+        f"{reference_paper_text}\n"
+        f"</previous_year_question_paper_reference>\n"
+        if reference_paper_text
+        else ""
+    )
+
     return (
         f"<class_level>{class_level}</class_level>\n"
         f"<subject>{subject}</subject>\n"
         f"<language>{language}</language>\n"
         f"{diagrams_xml}"
+        f"{pyq_xml}"
         f"<source_pdf_text>\n{source_text}\n</source_pdf_text>"
     )
 

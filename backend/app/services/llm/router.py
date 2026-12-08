@@ -163,6 +163,7 @@ class LLMRouter:
                 language=req.language,
                 source_text=req.combined_text,
                 available_pdf_diagrams=req.available_pdf_diagrams,
+                reference_paper_text=req.reference_paper_text,
                 repair_errors=repair_errors,
             )
             return doc, validate_school_notes(doc)
@@ -189,22 +190,34 @@ class LLMRouter:
                 if req.class_level is not None
                 else "College / University (UG)"
             )
-            edudel_exemplars = (
+            base_exemplars = (
                 fetch_edudel_pattern_context(
                     class_level=req.class_level,
                     subject=req.subject,
                     difficulty=req.difficulty,
                 )
                 if req.class_level is not None
-                else req.reference_paper_text
+                else None
             )
+            combined_exemplars = "\n\n".join(
+                part
+                for part in (
+                    base_exemplars,
+                    (
+                        f"Uploaded EduRev / Reference Previous-Year Question Paper (match its exact question rigor & pattern):\n{req.reference_paper_text}"
+                        if req.reference_paper_text
+                        else None
+                    ),
+                )
+                if part
+            ) or None
             doc = await self._get_gemini().generate_cbse_paper(
                 class_level=effective_class_level,
                 subject=req.subject,
                 total_marks=req.total_marks,
                 difficulty=req.difficulty,
                 chapters=req.chapters,
-                edudel_exemplars=edudel_exemplars,
+                edudel_exemplars=combined_exemplars,
                 repair_errors=repair_errors,
             )
             return doc, validate_cbse_paper_blueprint(doc, expected_total_marks=req.total_marks)
