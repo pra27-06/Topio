@@ -102,6 +102,7 @@ export interface GenerateRequestPayload {
   combined_text?: string | null;
   reference_paper_text?: string | null;
   reference_paper_hashes?: string[];
+  map_chapters?: string[];
   ingestion_diagrams?: DiagramAsset[];
   branding?: BrandingConfig;
 }

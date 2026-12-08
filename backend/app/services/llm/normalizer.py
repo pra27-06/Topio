@@ -565,10 +565,36 @@ def normalize_college_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_MATH_SPLIT_RE = re.compile(
+    r"(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))"
+)
+
+_LEGACY_SECTION_TITLE_MAP = {
+    "very short answer questions": "2-Mark Concept & Analytical Questions",
+    "short answer questions": "3-Mark Reasoning & Application Questions",
+    "long answer questions": "5-Mark Detailed & Multi-Part Questions",
+}
+
+
+def _heal_literal_newlines(text: str) -> str:
+    """Convert literal '\\n' escapes outside KaTeX math expressions into real newlines."""
+    if not text or "\\n" not in text:
+        return text
+    parts = _MATH_SPLIT_RE.split(text)
+    out: list[str] = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+        else:
+            out.append(part.replace("\\r\\n", "\n").replace("\\n", "\n"))
+    return "".join(out)
+
+
 def _clean_latex_tabular(text: str) -> str:
     """Convert unsupported LaTeX \\begin{tabular}...\\end{tabular} blocks into clean text rows."""
-    if not text or "\\begin{tabular}" not in text:
-        return text
+    healed = _heal_literal_newlines(text)
+    if not healed or "\\begin{tabular}" not in healed:
+        return healed
 
     def _repl(match: re.Match[str]) -> str:
         body = match.group(1)
@@ -584,20 +610,41 @@ def _clean_latex_tabular(text: str) -> str:
     return re.sub(
         r"\\begin\{tabular\}\s*(?:\{[^}]*\})?([\s\S]*?)\\end\{tabular\}",
         _repl,
-        text,
+        healed,
     ).strip()
 
 
+def _sanitize_section_label(title: str) -> str:
+    cleaned = _heal_literal_newlines(title).strip()
+    mapped = _LEGACY_SECTION_TITLE_MAP.get(cleaned.lower())
+    return mapped or cleaned
+
+
+def _heal_paper_text_tree(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return _clean_latex_tabular(obj)
+    if isinstance(obj, list):
+        return [_heal_paper_text_tree(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _heal_paper_text_tree(v) for k, v in obj.items()}
+    return obj
+
+
 def normalize_cbse_paper_dict(data: dict[str, Any]) -> dict[str, Any]:
-    out = dict(data)
+    out = _heal_paper_text_tree(dict(data))
     out.setdefault("doc_type", "cbse_paper")
     meta = out.get("paper_metadata")
     if isinstance(meta, dict):
         meta = dict(meta)
         meta["class_level"] = _to_str(meta.get("class_level"), default="Class 10")
         meta["chapters_covered"] = _to_str_list(meta.get("chapters_covered")) or ["Chapter"]
-        meta["general_instructions"] = _to_str_list(meta.get("general_instructions")) or [
-            "All questions are compulsory."
+        meta["general_instructions"] = [
+            re.sub(
+                r"(?i)\b(?:Very Short Answer \(VSA\)|Very Short Answer|Short Answer \(SA\)|Short Answer|Long Answer \(LA\)|Long Answer)\s+question\(s\)?",
+                "question(s)",
+                instr,
+            )
+            for instr in (_to_str_list(meta.get("general_instructions")) or ["All questions are compulsory."])
         ]
         out["paper_metadata"] = meta
 
@@ -606,6 +653,12 @@ def normalize_cbse_paper_dict(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(sec, dict):
             continue
         sec_copy = dict(sec)
+        sec_copy["section_title"] = _sanitize_section_label(str(sec_copy.get("section_title") or ""))
+        sec_copy["section_instructions"] = re.sub(
+            r"(?i)\bAnswer the following questions? in about [^.]+\.?",
+            "Attempt all questions cleanly with point-wise steps.",
+            _to_str(sec_copy.get("section_instructions")),
+        )
         qs = []
         for q in _to_list(sec_copy.get("questions")):
             if not isinstance(q, dict):

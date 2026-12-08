@@ -122,6 +122,7 @@ async def generate_study_material(
         blueprint_id=effective_blueprint,
         difficulty=req.difficulty if req.output_kind == OutputKind.CBSE_PAPER else None,
         reference_paper_hashes=req.reference_paper_hashes,
+        map_chapters=req.map_chapters if req.output_kind == OutputKind.CBSE_PAPER else None,
     )
 
     # 1. Hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
@@ -197,6 +198,7 @@ async def generate_study_material(
         total_marks=req.total_marks,
         difficulty=req.difficulty,
         reference_paper_text=(req.reference_paper_text or "").strip() or None,
+        map_chapters=[c.strip() for c in req.map_chapters if c and c.strip()],
     )
 
     try:

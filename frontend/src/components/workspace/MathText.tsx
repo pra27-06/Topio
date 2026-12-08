@@ -87,14 +87,14 @@ export function MathText({ text, display = false, className = "" }: MathTextProp
           (t.startsWith("\\(") && t.endsWith("\\)"));
         return {
           type: isMath ? ("math" as const) : ("text" as const),
-          value: t,
+          value: isMath ? t : t.replace(/\\r\\n|\\n/g, "\n"),
           display: t.startsWith("$$") || t.startsWith("\\["),
         };
       });
   }, [text, display]);
 
   return (
-    <span className={className}>
+    <span className={`whitespace-pre-line ${className}`}>
       {parts.map((part, idx) =>
         part.type === "math" ? (
           <span

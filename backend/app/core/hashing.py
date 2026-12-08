@@ -20,6 +20,7 @@ def compute_request_hash(
     blueprint_id: Optional[str] = None,
     difficulty: Optional[str] = None,
     reference_paper_hashes: Optional[list[str]] = None,
+    map_chapters: Optional[list[str]] = None,
 ) -> str:
     """Compute canonical SHA-256 cache key independent of PDF order or whitespace."""
     mode_val = mode.value if isinstance(mode, GenerationMode) else str(mode)
@@ -29,6 +30,7 @@ def compute_request_hash(
     # Cheat sheet is ALWAYS Simple English regardless of notes language toggle
     effective_language = "Simple English" if kind_val == OutputKind.CHEAT_SHEET.value else lang_val
     clean_pyq_hashes = sorted(h.strip().lower() for h in (reference_paper_hashes or []) if h and h.strip())
+    clean_map_chapters = sorted(m.strip().lower() for m in (map_chapters or []) if m and m.strip())
 
     payload = {
         "pdf_hashes": sorted(h.strip().lower() for h in input_pdf_hashes),
@@ -40,6 +42,7 @@ def compute_request_hash(
         "blueprint_id": (blueprint_id or "").strip() or None,
         "difficulty": (difficulty or "").strip() or None,
         **({"pyq_hashes": clean_pyq_hashes} if clean_pyq_hashes else {}),
+        **({"map_chapters": clean_map_chapters} if clean_map_chapters else {}),
         **(
             {"sheet_version": "v3_two_halves"}
             if kind_val == OutputKind.CHEAT_SHEET.value
@@ -47,7 +50,7 @@ def compute_request_hash(
             if kind_val == OutputKind.COLLEGE_NOTES.value
             else {"deck_version": "v3_demo_ppt"}
             if kind_val == OutputKind.SCHOOL_NOTES.value
-            else {"paper_version": "v3_edudel_board_clean"}
+            else {"paper_version": "v4_cbse_087_fair_newlines"}
             if kind_val == OutputKind.CBSE_PAPER.value
             else {}
         ),

@@ -15,6 +15,7 @@ import {
   Heart,
   Loader2,
   Lock,
+  MapPin,
   Maximize2,
   Presentation,
   School,
@@ -49,7 +50,15 @@ import {
 } from "@/lib/api-client";
 import type { CheatSheetDocument, OutputKind } from "@/lib/schemas";
 
-const SCHOOL_SUBJECT_PRESETS = ["Science", "Mathematics", "Physics", "Chemistry", "Social Science"];
+const SCHOOL_SUBJECT_PRESETS = [
+  "Science",
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Geography",
+  "History",
+  "Social Science",
+];
 
 async function computeTextSha256(text: string): Promise<string> {
   if (typeof window !== "undefined" && window.crypto?.subtle) {
@@ -94,6 +103,8 @@ export default function WorkspacePage() {
   const [subject, setSubject] = useState<string>("Science");
   const [totalMarks, setTotalMarks] = useState<number>(40);
   const [difficulty, setDifficulty] = useState<"Easy" | "Medium" | "Board-Level">("Board-Level");
+  const [selectedMapChapters, setSelectedMapChapters] = useState<string[]>([]);
+  const [customMapChaptersInput, setCustomMapChaptersInput] = useState<string>("");
 
   const [generating, setGenerating] = useState(false);
   const [loadingStage, setLoadingStage] = useState("");
@@ -175,6 +186,18 @@ export default function WorkspacePage() {
 
   // Derived active button out of Output Formats (+ Assignment Solutions for College students)
   const showCollegeAssignments = studioTrack === "college_student";
+  const isMapSubject =
+    mode === "school_cbse" &&
+    /\b(geo|geography|history|social\s*science|sst)\b/i.test(subject);
+  const availableMapChapters = (ingestResult?.documents ?? [])
+    .map((doc) => doc.chapter_title.trim())
+    .filter(Boolean);
+
+  function toggleMapChapter(chTitle: string) {
+    setSelectedMapChapters((prev) =>
+      prev.includes(chTitle) ? prev.filter((item) => item !== chTitle) : [...prev, chTitle],
+    );
+  }
   const activeFormatKey: "notes" | "ppt" | "cheat_sheet" | "question_paper" | "assignment_solutions" =
     outputKind === "assignment_solutions"
       ? "assignment_solutions"
@@ -265,6 +288,20 @@ export default function WorkspacePage() {
 
       const activePyqText = mode === "college_ug" && pyqText.trim() ? pyqText.trim() : null;
       const activePyqHashes = activePyqText ? pyqHashes : [];
+      const activeMapChapters =
+        mode === "school_cbse" &&
+        targetKind === "cbse_paper" &&
+        isMapSubject
+          ? Array.from(
+              new Set([
+                ...selectedMapChapters,
+                ...customMapChaptersInput
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              ]),
+            )
+          : [];
 
       const payloadWithoutBranding = {
         mode,
@@ -279,6 +316,7 @@ export default function WorkspacePage() {
         combined_text: combinedParts.join("\n\n"),
         reference_paper_text: activePyqText,
         reference_paper_hashes: activePyqHashes,
+        ...(activeMapChapters.length > 0 ? { map_chapters: activeMapChapters } : {}),
         ingestion_diagrams: ingestResult?.diagrams ?? [],
       };
 
@@ -1001,6 +1039,74 @@ export default function WorkspacePage() {
                     </div>
                   </div>
                 </div>
+
+                {isMapSubject && (
+                  <div className="rounded-2xl border border-amber-200/90 bg-amber-50/70 p-3 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-extrabold text-amber-950">
+                        <MapPin className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Map Question Chapters (Geography &amp; History · Classes 6–12)</span>
+                      </div>
+                      {availableMapChapters.length > 0 && (
+                        <div className="flex items-center gap-2 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMapChapters(availableMapChapters)}
+                            className="text-amber-800 hover:underline"
+                          >
+                            Select All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedMapChapters([]);
+                              setCustomMapChaptersInput("");
+                            }}
+                            className="text-slate-500 hover:text-rose-600"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-amber-800/90">
+                      Pick the specific chapter(s) to take CBSE Map Skill-Based questions from (optional).
+                    </p>
+                    {availableMapChapters.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {availableMapChapters.map((chTitle) => {
+                          const active = selectedMapChapters.includes(chTitle);
+                          return (
+                            <button
+                              key={chTitle}
+                              type="button"
+                              onClick={() => toggleMapChapter(chTitle)}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                                active
+                                  ? "border-amber-600 bg-amber-600 text-white shadow-xs"
+                                  : "border-amber-200 bg-white text-slate-700 hover:bg-amber-100/70"
+                              }`}
+                            >
+                              <MapPin className="h-2.5 w-2.5" />
+                              <span className="max-w-[200px] truncate">{chTitle}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      value={customMapChaptersInput}
+                      onChange={(e) => setCustomMapChaptersInput(e.target.value)}
+                      placeholder={
+                        availableMapChapters.length > 0
+                          ? "Or type additional map chapters (comma-separated)"
+                          : "Type chapter names for Map questions (e.g., Water Resources, Nationalism in India)"
+                      }
+                      className="mt-2 w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 outline-none focus:border-amber-500"
+                    />
+                  </div>
+                )}
 
                 {accountRole === "teacher" && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-3 py-2 text-[11px]">

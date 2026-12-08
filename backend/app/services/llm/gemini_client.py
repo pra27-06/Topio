@@ -459,6 +459,7 @@ class GeminiLLMClient:
         difficulty: str,
         chapters: list[dict[str, str]],
         edudel_exemplars: str | None = None,
+        map_chapters: list[str] | None = None,
         repair_errors: list[str] | None = None,
     ) -> CbseQuestionPaperDocument:
         user_prompt = build_cbse_user_prompt(
@@ -468,6 +469,7 @@ class GeminiLLMClient:
             difficulty=difficulty,
             chapters=chapters,
             edudel_exemplars=edudel_exemplars,
+            map_chapters=map_chapters,
         )
         user_prompt = _append_repair_feedback(
             user_prompt,

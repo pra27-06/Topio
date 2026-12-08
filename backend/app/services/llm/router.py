@@ -62,6 +62,7 @@ class RouterRequest:
     total_marks: int = 40
     difficulty: str = "Board-Level"
     reference_paper_text: Optional[str] = None
+    map_chapters: list[str] | None = None
 
 
 def is_usable_openai_key(api_key: str) -> bool:
@@ -248,6 +249,7 @@ class LLMRouter:
                 difficulty=req.difficulty,
                 chapters=req.chapters,
                 edudel_exemplars=combined_exemplars,
+                map_chapters=req.map_chapters,
                 repair_errors=repair_errors,
             )
             return doc, validate_cbse_paper_blueprint(doc, expected_total_marks=req.total_marks)

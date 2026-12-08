@@ -49,18 +49,17 @@ _SUBJECT_ALIASES: dict[str, tuple[str, ...]] = {
 
 # Verified 3-year DoE/Edudel + CBSE benchmark characteristics (offline baseline + live exemplars)
 _BASELINE_3YR_PATTERN_SUMMARY = (
-    "Recent 3-year DoE (Edudel) & CBSE Competency Pattern Benchmarks (2023-26):\n"
-    "1. Section A MCQs (35-50% competency): mix direct application with statement-combination MCQs "
-    "('(i), (ii), (v)' style) and real-world/numerical/experiment observations — never trivial 1-word recall.\n"
-    "2. Assertion-Reason traps: craft realistic student misconceptions in Reason (e.g., flipped oxidation/reduction, "
-    "cornea vs ciliary muscles, denominator/unit swaps).\n"
-    "3. Section B (2M) & C (3M): frame lab observations ('A student adds/heats...', 'Observe the setup...'), "
-    "explain 'Why' cause-and-effect, balanced equations with conditions, or multi-step numericals with units.\n"
-    "4. Section D (5M): split into clean lettered/roman sub-parts (i), (ii), (iii) totaling 5 marks "
-    "(e.g., 2+2+1 or 3+2), with parallel OR alternatives testing alternate sub-concepts.\n"
-    "5. Section E (4M Case-Study): provide a concrete 90-130 word Indian lab/everyday scenario or data table "
+    "Recent 3-year DoE (Edudel) & Official CBSE (2026-27) Competency Pattern Benchmarks:\n"
+    "1. Section A MCQs (50%+ competency): include multi-statement evaluation ('(a)...(d)'), Statement I/II analysis, "
+    "Match Column I with Column II tables, chronological order, data-table interpretation, and Assertion-Reason traps — never trivial 1-word recall.\n"
+    "2. Clean Section Structure & Sub-Mark Clarity: NEVER title sections 'Very Short Answer / Short Answer / Long Answer Questions'. "
+    "Use explicit sub-part mark breakdowns (e.g., '(1+2=3)', '(1+2+2=5)', '(a) ... (1 mark)').\n"
+    "3. Exact 1:1 Mark-to-Point Fairness: NEVER ask 3+ states/reasons/points inside a 1-mark question or (1 mark) sub-part. "
+    "Allocate 1 mark per point (e.g., 3 states = 3M [1+1+1], 2 ways = 2M [1+1]) and split Teacher Marking Scheme steps per point for clean partial credit.\n"
+    "4. Section E (4M Case-Based Questions): provide a concrete 90-140 word passage or data table "
     "with sub-parts (i) 1M, (ii) 1M, and (iii) 2M (with OR internal choice).\n"
-    "6. Hardest CBSE Board HOTS Traps: for Physics include combined lens/mirror & mixed series-parallel resistor circuits; "
+    "5. Social Science (087) / Geography 2026-27 Style: include scenario shifts (e.g., farmer crop choices, resource planning, drought-prone conservation, multi-purpose dams, minerals/energy belts, industrial pollution control), table comparisons, and source-based questions.\n"
+    "6. Hardest CBSE STEM HOTS Traps: for Physics include combined lens/mirror & mixed series-parallel resistor circuits; "
     "for Chemistry include multi-step carbon conversion chains (Ethanol->Ethene->Ethanoic Acid) & redox/displacement observations; "
     "for Biology include dihybrid F2 count calculations (e.g., 1600 seeds) & reflex arc/placenta/ozone chemical equations."
 )

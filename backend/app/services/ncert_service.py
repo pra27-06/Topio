@@ -154,15 +154,16 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
             return data
 
     url = f"https://ncert.nic.in/textbook/pdf/{safe_code}{chapter_num:02d}.pdf"
-    timeout = httpx.Timeout(connect=15.0, read=45.0, write=15.0, pool=15.0)
+    timeout = httpx.Timeout(connect=15.0, read=75.0, write=15.0, pool=15.0)
     buf = bytearray()
     expected_total: int | None = None
     last_exc: Exception | None = None
     verify_mode: ssl.SSLContext | bool = ssl_ctx
 
-    for attempt in range(7):
+    for attempt in range(12):
         headers: dict[str, str] = {
             "User-Agent": "Mozilla/5.0",
+            "Accept-Encoding": "identity",
             "Connection": "close",
         }
         use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
@@ -184,7 +185,7 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
                             if total_str.isdigit():
                                 expected_total = int(total_str)
                     elif resp.status_code == 200:
-                        # Server ignored Range or this is a fresh full transfer
+                        # Fresh full transfer when server ignores Range
                         buf.clear()
                         cl = resp.headers.get("content-length", "")
                         expected_total = int(cl) if cl.isdigit() else None
@@ -192,10 +193,10 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
                         break
                     else:
                         last_exc = RuntimeError(f"HTTP {resp.status_code} from ncert.nic.in")
-                        time.sleep(0.35 * (attempt + 1))
+                        time.sleep(0.45 * (attempt + 1))
                         continue
 
-                    for chunk in resp.iter_bytes(chunk_size=65536):
+                    for chunk in resp.iter_bytes(chunk_size=131072):
                         if chunk:
                             buf.extend(chunk)
 
@@ -257,11 +258,8 @@ def _validate_and_download_chapters(
         )
 
     ctx = _make_ncert_ssl_context()
-    workers = min(3, len(unique_chapters)) or 1
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        downloaded = list(
-            pool.map(lambda ch_num: _download_chapter_pdf(ctx, book_code, ch_num), unique_chapters)
-        )
+    # Download sequentially to avoid ncert.nic.in closing parallel big PDF streams mid-transfer
+    downloaded = [_download_chapter_pdf(ctx, book_code, ch_num) for ch_num in unique_chapters]
     return book, unique_chapters, downloaded
 
 

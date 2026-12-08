@@ -77,37 +77,27 @@
   </ol>
 </div>
 
-{% for sec in doc.sections %}
-<div class="section-banner">
-  <div style="font-weight: 700; font-size: 11pt;">
-    SECTION {{ sec.section_id }} — {{ sec.section_title }} ({{ sec.section_total_marks }} Marks)
-  </div>
-  <div style="font-size: 9pt; color: {{ theme.pdf_muted_text }};">{{ sec.section_instructions }}</div>
-</div>
-
-{% for q in sec.questions %}
+{% macro render_question(q, theme) %}
 <div class="question-block">
   <div class="question-row">
     <div>
       <strong>Q{{ q.question_number }}.</strong>
       {% if q.question_type == "ASSERTION_REASON" %}
         <div style="margin-left: 18px; margin-top: 3px;">
-          <p style="margin-bottom: 2px; white-space: pre-line;"><strong>Assertion (A):</strong> {{ q.assertion_text_latex | format_rich_text }}</p>
-          <p style="margin-bottom: 2px; white-space: pre-line;"><strong>Reason (R):</strong> {{ q.reason_text_latex | format_rich_text }}</p>
+          <p style="margin-bottom: 2px;"><strong>Assertion (A):</strong> {{ q.assertion_text_latex | format_rich_text }}</p>
+          <p style="margin-bottom: 2px;"><strong>Reason (R):</strong> {{ q.reason_text_latex | format_rich_text }}</p>
         </div>
       {% else %}
-        <span style="white-space: pre-line;">{{ q.question_text_latex | format_rich_text }}</span>
+        <span>{{ q.question_text_latex | format_rich_text }}</span>
       {% endif %}
     </div>
     <div class="question-marks">[{{ q.marks | int if q.marks == (q.marks | int) else q.marks }}]</div>
   </div>
-
   {% if q.diagram_description %}
   <div style="margin: 4px 0 4px 22px; font-size: 9pt; font-style: italic; color: {{ theme.pdf_muted_text }};">
     [Diagram Specification: {{ q.diagram_description }}]
   </div>
   {% endif %}
-
   {% if q.options %}
   <div class="mcq-grid">
     {% for opt in q.options %}
@@ -115,31 +105,47 @@
     {% endfor %}
   </div>
   {% endif %}
-
   {% if q.case_study_sub_questions %}
   <div style="margin-left: 20px; margin-top: 6px;">
     {% for sq in q.case_study_sub_questions %}
     <div style="margin-bottom: 5px;">
       <div class="question-row">
-        <div style="white-space: pre-line;"><strong>{{ sq.sub_label }}</strong> {{ sq.question_text_latex | format_rich_text }}</div>
+        <div><strong>{{ sq.sub_label }}</strong> {{ sq.question_text_latex | format_rich_text }}</div>
         <div class="question-marks">[{{ sq.marks | int if sq.marks == (sq.marks | int) else sq.marks }}]</div>
       </div>
       {% if sq.has_internal_choice and sq.or_alternative %}
       <div class="or-divider">OR</div>
-      <div style="white-space: pre-line;"><strong>{{ sq.sub_label }}</strong> {{ sq.or_alternative.question_text_latex | format_rich_text }}</div>
+      <div><strong>{{ sq.sub_label }}</strong> {{ sq.or_alternative.question_text_latex | format_rich_text }}</div>
       {% endif %}
     </div>
     {% endfor %}
   </div>
   {% endif %}
-
   {% if q.has_internal_choice and q.or_alternative %}
   <div class="or-divider">OR</div>
-  <div style="margin-left: 18px; white-space: pre-line;">
+  <div style="margin-left: 18px;">
     <span>{{ q.or_alternative.question_text_latex | format_rich_text }}</span>
   </div>
   {% endif %}
 </div>
+{% endmacro %}
+
+{% for sec in doc.sections %}
+<div class="keep-with-next" style="break-inside: avoid; page-break-inside: avoid;">
+  <div class="section-banner">
+    <div style="font-weight: 700; font-size: 11pt;">
+      SECTION {{ sec.section_id }} — {{ sec.section_title }} ({{ sec.section_total_marks }} Marks)
+    </div>
+    {% if sec.section_instructions %}
+    <div style="font-size: 9pt; color: {{ theme.pdf_muted_text }};">{{ sec.section_instructions | format_rich_text }}</div>
+    {% endif %}
+  </div>
+  {% if sec.questions %}
+    {{ render_question(sec.questions[0], theme) }}
+  {% endif %}
+</div>
+{% for q in sec.questions[1:] %}
+  {{ render_question(q, theme) }}
 {% endfor %}
 {% endfor %}
 

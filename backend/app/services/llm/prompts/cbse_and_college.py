@@ -28,16 +28,16 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
         "general_instructions": [
             "This question paper contains 19 questions divided into five sections: A, B, C, D, and E.",
             "All questions are compulsory. However, internal choices have been provided in selected questions.",
-            "Section A comprises 10 questions of 1 mark each (8 MCQs and 2 Assertion-Reason questions).",
-            "Section B comprises 3 Very Short Answer (VSA) questions of 2 marks each.",
-            "Section C comprises 2 Short Answer (SA) questions of 3 marks each.",
-            "Section D comprises 2 Long Answer (LA) questions of 5 marks each, both with internal choices.",
+            "Section A comprises 10 objective questions of 1 mark each (8 MCQs and 2 Assertion-Reason questions).",
+            "Section B comprises 3 analytical questions of 2 marks each.",
+            "Section C comprises 2 reasoning/application questions of 3 marks each.",
+            "Section D comprises 2 multi-part detailed questions of 5 marks each, both with internal choices.",
             "Section E comprises 2 Case-Study / Source-Based questions of 4 marks each (sub-parts: 1 + 1 + 2 marks).",
         ],
         "sections": [
             {
                 "section_id": "A",
-                "section_title": "Multiple Choice & Assertion-Reason Questions",
+                "section_title": "Objective & Competency Questions (MCQs & Assertion-Reason)",
                 "question_count": 10,
                 "marks_per_question": 1,
                 "section_total_marks": 10,
@@ -50,7 +50,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "B",
-                "section_title": "Very Short Answer Questions",
+                "section_title": "2-Mark Concept & Analytical Questions",
                 "question_count": 3,
                 "marks_per_question": 2,
                 "section_total_marks": 6,
@@ -62,7 +62,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "C",
-                "section_title": "Short Answer Questions",
+                "section_title": "3-Mark Reasoning & Application Questions",
                 "question_count": 2,
                 "marks_per_question": 3,
                 "section_total_marks": 6,
@@ -74,7 +74,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "D",
-                "section_title": "Long Answer Questions",
+                "section_title": "5-Mark Detailed & Multi-Part Questions",
                 "question_count": 2,
                 "marks_per_question": 5,
                 "section_total_marks": 10,
@@ -108,16 +108,16 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
         "general_instructions": [
             "This question paper contains 38 questions divided into five sections: A, B, C, D, and E.",
             "All questions are compulsory. However, internal choices are provided in Sections B, C, D, and the 2-mark sub-part of Section E.",
-            "Section A comprises 20 questions of 1 mark each (18 MCQs and 2 Assertion-Reason questions).",
-            "Section B comprises 5 Very Short Answer (VSA) questions of 2 marks each.",
-            "Section C comprises 6 Short Answer (SA) questions of 3 marks each.",
-            "Section D comprises 4 Long Answer (LA) questions of 5 marks each, with internal choices.",
+            "Section A comprises 20 objective questions of 1 mark each (18 MCQs and 2 Assertion-Reason questions).",
+            "Section B comprises 5 questions of 2 marks each.",
+            "Section C comprises 6 questions of 3 marks each.",
+            "Section D comprises 4 multi-part questions of 5 marks each, with internal choices.",
             "Section E comprises 3 Case-Study / Source-Based questions of 4 marks each (sub-parts: 1 + 1 + 2 marks).",
         ],
         "sections": [
             {
                 "section_id": "A",
-                "section_title": "Multiple Choice & Assertion-Reason Questions",
+                "section_title": "Objective & Competency Questions (MCQs & Assertion-Reason)",
                 "question_count": 20,
                 "marks_per_question": 1,
                 "section_total_marks": 20,
@@ -130,7 +130,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "B",
-                "section_title": "Very Short Answer Questions",
+                "section_title": "2-Mark Concept & Analytical Questions",
                 "question_count": 5,
                 "marks_per_question": 2,
                 "section_total_marks": 10,
@@ -142,7 +142,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "C",
-                "section_title": "Short Answer Questions",
+                "section_title": "3-Mark Reasoning & Application Questions",
                 "question_count": 6,
                 "marks_per_question": 3,
                 "section_total_marks": 18,
@@ -154,7 +154,7 @@ CBSE_BLUEPRINTS: dict[str, dict[str, Any]] = {
             },
             {
                 "section_id": "D",
-                "section_title": "Long Answer Questions",
+                "section_title": "5-Mark Detailed & Multi-Part Questions",
                 "question_count": 4,
                 "marks_per_question": 5,
                 "section_total_marks": 20,
@@ -202,33 +202,28 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
   - Follow the exact question counts, numbering, section IDs (A, B, C, D, E), marks per question, and `internal_choices_count` defined in the input Blueprint JSON.
   - Verify before finalizing that the sum of marks across all sections equals `total_marks` exactly.
 
-3. OFFICIAL CBSE + RECENT 3-YEAR EDUDEL (DoE) HARDEST BOARD STANDARDS:
-  - **Competency-First MCQs (Section A)**: At least **50%** of MCQs MUST test multi-concept reasoning, multi-statement combinations (`(i) ... \n (ii) ... \n (iii) ... \n (iv) ...` -> options selecting `"(i) and (iii)"`, `"(i), (ii) and (iii)"`), multi-step numerical/ratio traps (e.g., 1% solar absorption + 10% trophic law, Mendelian F2 pure vs hybrid percentages, mirror/lens sign traps, circuit current splits), or lab observations — NEVER trivial 1-word recall. 4 options strictly labeled "(A)", "(B)", "(C)", "(D)" with realistic misconception distractors (never jokes or "All of the above").
-  - **Assertion-Reason Traps**: Populate `assertion_text_latex` and `reason_text_latex`. Include nuanced conceptual traps (e.g., flipped receptor/enzyme/oxidising agent roles where A is true and R is false or true-but-unrelated) and always use these exact four CBSE canonical options:
-    - (A) Both Assertion (A) and Reason (R) are true, and Reason (R) is the correct explanation of Assertion (A).
-    - (B) Both Assertion (A) and Reason (R) are true, but Reason (R) is not the correct explanation of Assertion (A).
-    - (C) Assertion (A) is true, but Reason (R) is false.
-    - (D) Assertion (A) is false, but Reason (R) is true.
-  - **Section B (2M) & Section C (3M) Analytical Framing**: Frame DoE/Edudel Board-style multi-part `(a)`, `(b)`, `(c)` prompts (`"(a) ... (2 marks)\n(b) ... (1 mark)"`) testing mechanisms, `"Why..."` biological/physical reasoning, balanced equations with conditions, labeled flowcharts, and numericals with SI units. Include crisp `OR` alternatives on internal-choice questions.
-  - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions into clear lettered sub-parts `(a)` and `(b)` (and `(i)/(ii)/(iii)` where relevant) with explicit sub-marks (`(2 marks)` + `(3 marks)`) testing labeled diagram/mechanism + multi-step reasoning/numerical together, paired with an equally rigorous `OR` alternative.
-  - **Case-Study Questions (Section E)**: Place a concrete, quantitative/experimental passage or cross/circuit scenario in `question_text_latex` (90–140 words). Provide 3 analytical sub-questions in `case_study_sub_questions` labeled "(a)" (1 mark), "(b)" (1 mark), and "(c)" (2 marks multi-step quantitative calculation or two sub-items `(i)`/`(ii)`, with `has_internal_choice: true` and a complete `or_alternative`).
-  - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its hardest Pre-Board/Board HOTS question rigor, trap framing, and multi-subpart structure while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
+3. OFFICIAL CBSE (2026-27) + HARDEST BOARD STANDARDS & MARK-TO-ITEM FAIRNESS:
+  - **NEVER label sections or instructions with generic "Very Short Answer / Short Answer / Long Answer" labels.** Use clean mark-focused CBSE section headings from the Blueprint (`Objective & Competency Questions`, `2-Mark Concept & Analytical Questions`, `3-Mark Reasoning & Application Questions`, `5-Mark Detailed & Multi-Part Questions`, `Case-Study / Source-Based Questions`).
+  - **Competency-First MCQs (Section A)**: At least **50%** of MCQs MUST test multi-concept reasoning, multi-statement combinations (put each numbered statement `(i)`, `(ii)`, `(iii)`, `(iv)` or Column I/Column II match row on an **actual line break** inside the JSON string — NEVER emit literal two-character backslash-n), Statement I vs Statement II analysis, chronological sequences, data-table interpretation, or experiment/field observations — NEVER trivial 1-word recall. Use 4 options labeled "(A)", "(B)", "(C)", "(D)" with realistic misconception distractors.
+  - **Assertion-Reason Traps**: Populate `assertion_text_latex` and `reason_text_latex` using the 4 canonical CBSE Assertion-Reason options.
+  - **Section B (2M) & Section C (3M) Framing**: Write competency/scenario/data/analytical questions matching **CBSE Sample Paper (2026-27)** style (e.g., for Geography/Social Science include Column/Data comparison, reason + two solutions `(1+2=3)`, "Explain with three valid arguments [3]", "Suggest two practices [2]"). Put sub-parts `(a)` and `(b)` on actual line breaks (never literal `\n` characters). Include crisp `OR` alternatives on internal-choice questions.
+  - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions cleanly (e.g. `(1+2+2=5)` or `(2+3=5)` or `"Explain any five ... [5]"`), with every sub-part mark split explicitly shown so grading is crystal clear, paired with an equally rigorous `OR` alternative.
+  - **Case-Study Questions (Section E)**: Place a concrete, authentic 90–140 word passage/data scenario in `question_text_latex`. Provide 3 analytical sub-questions labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and `or_alternative`).
+  - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its hardest Pre-Board/Board competency rigor while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
 
-4. DIFFICULTY CALIBRATION:
-  - `Easy`: Direct NCERT recall, single-step numericals, straightforward definitions (70% Remembering/Understanding, 30% Applying).
-  - `Medium`: Standard school exam mix with multi-step numericals and conceptual comparisons (40% Remembering/Understanding, 40% Applying, 20% Analyzing).
-  - `Board-Level`: **Top Delhi DoE (Edudel) Pre-Board & CBSE Board Hardest-Paper Standard** — >=60% competency-based, multi-statement MCQs, deceptive Assertion-Reason traps, quantitative multi-step numericals, mechanism/diagram prompts, and analytical Case-Based sub-questions. Zero easy fluff questions.
+4. STRICT MARK-TO-ITEM FAIRNESS & PARTIAL-CREDIT MARKING SCHEME (CRITICAL!):
+  - **1-MARK QUESTION / (1 MARK) SUB-PART RULE:** NEVER ask for **3 or more** items (e.g., NEVER write `"Name three states having black soil (1 mark)"` or `"List 3 reasons (1 mark)"`!). If a sub-part is `1 mark`, ask for **1 item** (1 mark) OR strictly **2 brief named items** worth `0.5 + 0.5 = 1 mark`. If a question asks for **3 items/states/reasons**, allocate **3 marks** (`1 mark each`, or `1.5 marks` = `0.5 × 3` in a 3M split) — so if a student writes 2 out of 3 correctly, partial marks (`2/3` or `1/1.5`) are 100% fair and unambiguous!
+  - **EXACT PARTIAL-CREDIT STEPS:** In `marking_scheme.steps`, break every multi-item answer into separate step-marks (e.g., for 3 states / 3 arguments in a 3M question -> emit **3 separate steps of `1.0` mark each**; for 2 reasons/ways -> **2 separate steps of `1.0` mark each**; for 5 points -> **5 steps of `1.0` mark** or clearly split `0.5`/`1.0` steps). The sum of `marks_awarded` across `steps` MUST equal the question's `marks` exactly.
+  - **DIFFICULTY CALIBRATION:**
+    - `Easy`: Direct NCERT recall & straightforward comparisons (70% Remembering/Understanding, 30% Applying).
+    - `Medium`: Standard school exam mix with multi-step problems and reasoning (40% Remembering/Understanding, 40% Applying, 20% Analyzing).
+    - `Board-Level`: **Official CBSE 2026-27 & Hardest Pre-Board Competency Standard** — >=60% competency-based (statement combinations, Match Column tables, data tables, case scenarios, Assertion-Reason traps, multi-part sub-mark breakdowns like `(1+2=3)` and `(1+2+2=5)`).
 
-5. TEACHER-READY STEP-BY-STEP MARKING SCHEME:
-  - Break every subjective answer into official CBSE value points (`0.5` or `1.0` mark increments).
-  - The sum of `marks_awarded` across `steps` MUST equal the question's `marks` exactly.
-  - For numericals, verify every arithmetic calculation internally so the final answer and units are 100% mathematically accurate.
-
-6. CLEAN LATEX & JSON ESCAPING:
-  - Wrap inline math/chemistry/units in `$ ... $` (e.g., `$v = u + at$`, `$\text{H}_2\text{SO}_4$`, `$9.8\text{ m/s}^2$`) and standalone display equations in `$$ ... $$`.
-  - Escape all LaTeX backslashes properly for valid JSON strings (`\\frac`, `\\sqrt`, `\\theta`, `\\rightarrow`, `\\text{}`).
-  - Do NOT emit `\begin{tabular}...\end{tabular}` (KaTeX does not support `tabular`); format small data tables using clean pipe rows like `Group | DDT (ppm)` separated by `\n`.
-  - Do NOT repeat `correct_option` like `(B)` at the start of `final_answer_latex`, and do NOT repeat `sub_label` like `(c)` at the start of `or_alternative.question_text_latex`.
+5. CLEAN LATEX, REAL NEWLINES & JSON ESCAPING:
+  - Put real newline line-breaks inside JSON string values where needed — **NEVER** double-escape or emit visible literal `\n` strings inside questions or answers.
+  - Wrap inline math/chemistry/units in `$ ... $` and display equations in `$$ ... $$`, escaping LaTeX commands properly (`\\frac`, `\\sqrt`, `\\theta`, `\\text{}`).
+  - Do NOT emit `\begin{tabular}...\end{tabular}` (KaTeX does not support `tabular`); format small data tables using clean pipe rows (`Column A | Column B`).
+  - Do NOT repeat `correct_option` like `(B)` at the start of `final_answer_latex`, and do NOT repeat `sub_label` at the start of `or_alternative.question_text_latex`.
   - Do NOT emit raw HTML tags or Markdown code fences inside JSON string values.
 
 Output strictly valid JSON conforming to the provided response schema.
@@ -1221,7 +1216,7 @@ def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
         sections.append(
             {
                 "section_id": "B",
-                "section_title": "Very Short Answer Questions",
+                "section_title": "2-Mark Concept & Analytical Questions",
                 "question_count": n_vsa,
                 "marks_per_question": 2,
                 "section_total_marks": n_vsa * 2,
@@ -1230,7 +1225,7 @@ def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
                 "internal_choices_count": vsa_choice,
             }
         )
-        instructions.append(f"Section B comprises {n_vsa} Very Short Answer question(s) of 2 marks each.")
+        instructions.append(f"Section B comprises {n_vsa} analytical question(s) of 2 marks each.")
         q_cursor += n_vsa
 
     if n_sa > 0:
@@ -1238,7 +1233,7 @@ def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
         sections.append(
             {
                 "section_id": "C",
-                "section_title": "Short Answer Questions",
+                "section_title": "3-Mark Reasoning & Application Questions",
                 "question_count": n_sa,
                 "marks_per_question": 3,
                 "section_total_marks": n_sa * 3,
@@ -1247,14 +1242,14 @@ def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
                 "internal_choices_count": sa_choice,
             }
         )
-        instructions.append(f"Section C comprises {n_sa} Short Answer question(s) of 3 marks each.")
+        instructions.append(f"Section C comprises {n_sa} reasoning/application question(s) of 3 marks each.")
         q_cursor += n_sa
 
     if n_la > 0:
         sections.append(
             {
                 "section_id": "D",
-                "section_title": "Long Answer Questions",
+                "section_title": "5-Mark Detailed & Multi-Part Questions",
                 "question_count": n_la,
                 "marks_per_question": 5,
                 "section_total_marks": n_la * 5,
@@ -1263,7 +1258,7 @@ def build_dynamic_paper_blueprint(total_marks: int) -> dict[str, Any]:
                 "internal_choices_count": n_la,
             }
         )
-        instructions.append(f"Section D comprises {n_la} Long Answer question(s) of 5 marks each with internal choice.")
+        instructions.append(f"Section D comprises {n_la} detailed multi-part question(s) of 5 marks each with internal choice.")
         q_cursor += n_la
 
     if n_case > 0:
@@ -1316,6 +1311,7 @@ def build_cbse_user_prompt(
     difficulty: str,
     chapters: list[dict[str, str]],
     edudel_exemplars: str | None = None,
+    map_chapters: list[str] | None = None,
 ) -> str:
     """
     Build the structured XML user payload for Pipeline 1 (CBSE / Custom Marks Paper Generator).
@@ -1329,12 +1325,23 @@ def build_cbse_user_prompt(
         if edudel_exemplars
         else ""
     )
+    clean_maps = [m.strip() for m in (map_chapters or []) if m and m.strip()]
+    map_xml = (
+        "<map_skill_question_chapters>\n"
+        "Include CBSE MAP SKILL-BASED QUESTION item(s) (outline map identification/locating & labeling) "
+        f"drawn STRICTLY from ONLY these selected chapter(s): {', '.join(clean_maps)}.\n"
+        "Do NOT include map-based questions from any other chapters. Give 1 mark per map location cleanly.\n"
+        "</map_skill_question_chapters>\n"
+        if clean_maps
+        else ""
+    )
     return (
         f"<class>{class_level}</class>\n"
         f"<subject>{subject}</subject>\n"
         f"<difficulty>{difficulty}</difficulty>\n"
         f"<blueprint_json>\n{json.dumps(get_paper_blueprint(total_marks), indent=2)}\n</blueprint_json>\n"
         f"{exemplars_xml}"
+        f"{map_xml}"
         f"<chapter_pdfs>\n{chapters_xml}\n</chapter_pdfs>"
     )
 

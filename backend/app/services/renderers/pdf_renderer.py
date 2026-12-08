@@ -166,7 +166,7 @@ _CODE_MD_RE = _re_mod.compile(r"`([^`\n]+?)`")
 
 
 def _format_rich_text(value: str) -> _Markup:
-    """Safely render markdown **bold** and `code` outside KaTeX math segments."""
+    """Safely render markdown **bold**, `code`, and real/escaped line breaks outside KaTeX math."""
     if not value:
         return _Markup("")
     parts = _RICH_MATH_SPLIT_RE.split(str(value))
@@ -178,12 +178,15 @@ def _format_rich_text(value: str) -> _Markup:
             # Preserve math delimiters intact while sanitizing LaTeX quirks.
             out.append(_html_lib.escape(_sanitize_katex_latex(part)))
         else:
-            escaped = _html_lib.escape(part)
+            normalized = part.replace("\\r\\n", "\n").replace("\\n", "\n")
+            normalized = _re_mod.sub(r"\n{3,}", "\n\n", normalized)
+            escaped = _html_lib.escape(normalized)
             escaped = _BOLD_MD_RE.sub(r"<strong>\1</strong>", escaped)
             escaped = _CODE_MD_RE.sub(
                 r'<code style="background:#f1f5f9;color:#0f172a;padding:1px 4px;border-radius:3px;font-family:\'Consolas\',\'Courier New\',monospace;font-size:0.9em;">\1</code>',
                 escaped,
             )
+            escaped = escaped.replace("\n", "<br>")
             out.append(escaped)
     return _Markup("".join(out))
 

@@ -182,6 +182,36 @@ def _find_placeholder_issues(code: str, label: str) -> list[str]:
     return issues
 
 
+_UNFAIR_1M_ITEMS_RE = re.compile(
+    r"(?i)\b(?:name|list|state|mention|give|identify|suggest|write|highlight|explain|discuss)\s+"
+    r"(?:any\s+)?(three|3|four|4|five|5)\s+"
+    r"(?:states?|reasons?|causes?|factors?|ways?|methods?|features?|characteristics?|advantages?|disadvantages?|arguments?|provisions?|examples?|points?|practices?|measures?|types?|steps?)\b"
+)
+_LEGACY_PAPER_BANNER_RE = re.compile(
+    r"(?i)\b(?:very short answer questions|short answer questions|long answer questions)\b"
+)
+
+
+def _check_cbse_mark_to_item_fairness(q_num: int, question_text: str, marks: float, qtype: str) -> list[str]:
+    errs: list[str] = []
+    if qtype in ("MCQ", "ASSERTION_REASON"):
+        return errs
+    # Check 1-mark whole question
+    if math.isclose(marks, 1.0, abs_tol=1e-6) and _UNFAIR_1M_ITEMS_RE.search(question_text):
+        errs.append(
+            f"Q{q_num}: unfair 1-mark question asking for 3+ items (partial answers like 2/3 become ungradable). Ask for 1 item (1M) or 2 items (0.5+0.5M), or allocate 3 marks."
+        )
+        return errs
+    # Check explicit '(1 mark)' sub-parts inside multi-mark questions (e.g., "(a) Name three states... (1 mark)")
+    for segment in re.split(r"\([a-e]\)|\(\s*[ivx]+\s*\)", question_text, flags=re.I):
+        if re.search(r"\(\s*1\s*marks?\s*\)", segment, re.I) and _UNFAIR_1M_ITEMS_RE.search(segment):
+            errs.append(
+                f"Q{q_num}: a (1 mark) sub-part asks for 3+ items (e.g. 3 states for 1 mark). Change to 1 item for 1 mark or give 3 marks (1 mark each)."
+            )
+            break
+    return errs
+
+
 def validate_cbse_paper_blueprint(
     paper: CbseQuestionPaperDocument,
     expected_total_marks: int,
@@ -211,6 +241,10 @@ def validate_cbse_paper_blueprint(
 
     for sec_id, bp_sec in bp_sections.items():
         sec = paper_sections[sec_id]
+        if _LEGACY_PAPER_BANNER_RE.search(sec.section_title):
+            errors.append(
+                f"Section {sec_id}: remove 'Very Short Answer / Short Answer / Long Answer Questions' label from section_title"
+            )
         if len(sec.questions) != bp_sec["question_count"]:
             errors.append(
                 f"Section {sec_id}: got {len(sec.questions)} questions, expected {bp_sec['question_count']}"
@@ -237,6 +271,20 @@ def validate_cbse_paper_blueprint(
         for q in sec.questions:
             total_questions += 1
             computed_total += q.marks
+            errors.extend(
+                _check_cbse_mark_to_item_fairness(
+                    q.question_number, q.question_text_latex, q.marks, q.question_type
+                )
+            )
+            if q.has_internal_choice and q.or_alternative:
+                errors.extend(
+                    _check_cbse_mark_to_item_fairness(
+                        q.question_number,
+                        q.or_alternative.question_text_latex,
+                        q.marks,
+                        q.question_type,
+                    )
+                )
 
             if q.question_type == "CASE_STUDY":
                 if not q.case_study_sub_questions:
