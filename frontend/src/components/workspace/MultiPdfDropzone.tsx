@@ -124,30 +124,47 @@ export function MultiPdfDropzone({
 
   const activeClassCatalog = catalogByClass[classLevel];
   const availableSubjects = activeClassCatalog?.subjects ?? [];
+  const normSubj = subject.trim().toLowerCase();
   const matchedSubjectObj =
-    availableSubjects.find((s) => s.subject.toLowerCase() === subject.trim().toLowerCase()) ??
+    availableSubjects.find((s) => s.subject.toLowerCase() === normSubj) ??
+    (/^(geo|geography|history|political|civics|economics|sst|social)/.test(normSubj)
+      ? availableSubjects.find((s) => s.subject.toLowerCase().includes("social"))
+      : /^(physics|chem|chemistry|bio|biology)/.test(normSubj)
+        ? availableSubjects.find((s) => s.subject.toLowerCase() === "science")
+        : undefined) ??
     availableSubjects[0];
   const availableBooks: NcertBookInfo[] = matchedSubjectObj?.books ?? [];
   const activeBook: NcertBookInfo | undefined =
     availableBooks.find((b) => b.book_code === selectedBookCode) ?? availableBooks[0];
 
-  // Auto-sync subject & book selection cleanly when Class changes in School mode only
+  // Auto-select the matching Geography / History textbook within Social Science (Classes 6-10)
+  // without overwriting the user's chosen Subject label ("Geography" / "History" / "Physics").
   useEffect(() => {
-    if (mode !== "school_cbse" || !activeClassCatalog || availableSubjects.length === 0) return;
-    const exactMatch = availableSubjects.some(
-      (s) => s.subject.toLowerCase() === subject.trim().toLowerCase(),
-    );
-    if (!exactMatch && matchedSubjectObj) {
-      setSubject(matchedSubjectObj.subject);
+    if (availableBooks.length === 0) return;
+    if (normSubj.includes("geo")) {
+      const geoBook = availableBooks.find((b) =>
+        /contemporary india|resources and development|our environment|the earth/i.test(b.book_title),
+      );
+      if (geoBook && geoBook.book_code !== selectedBookCode) {
+        setSelectedBookCode(geoBook.book_code);
+        setSelectedChapters([]);
+        return;
+      }
+    } else if (normSubj.includes("history")) {
+      const histBook = availableBooks.find((b) =>
+        /contemporary world|our pasts|themes/i.test(b.book_title),
+      );
+      if (histBook && histBook.book_code !== selectedBookCode) {
+        setSelectedBookCode(histBook.book_code);
+        setSelectedChapters([]);
+        return;
+      }
     }
-  }, [mode, activeClassCatalog, availableSubjects, matchedSubjectObj, subject, setSubject]);
-
-  useEffect(() => {
-    if (availableBooks.length > 0 && !availableBooks.some((b) => b.book_code === selectedBookCode)) {
+    if (!availableBooks.some((b) => b.book_code === selectedBookCode)) {
       setSelectedBookCode(availableBooks[0].book_code);
       setSelectedChapters([]);
     }
-  }, [availableBooks, selectedBookCode]);
+  }, [availableBooks, selectedBookCode, normSubj]);
 
   function handleSelectBook(code: string) {
     setSelectedBookCode(code);
