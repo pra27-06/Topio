@@ -34,7 +34,7 @@ create table if not exists public.shared_study_library (
   class_level int check (class_level is null or (class_level between 6 and 12)),
   subject text not null,
   subject_key text not null,
-  chapter_names text[] not null default '{}',
+  chapter_names jsonb not null default '[]'::jsonb,
   difficulty text not null default 'Board-Level',
   language text not null default 'English',
   source_label text,

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from fastapi import HTTPException, status
 
 from app.core.supabase_client import get_supabase_admin
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -29,11 +32,18 @@ class QuotaService:
                 return QuotaStatus(allowed=True, remaining=999, daily_limit=999)
             return QuotaStatus(allowed=True, remaining=3, daily_limit=3)
 
-        resp = self._client.rpc(
-            "consume_daily_credit",
-            {"p_user_id": user_id},
-        ).execute()
-        rows = getattr(resp, "data", None) or []
+        try:
+            resp = self._client.rpc(
+                "consume_daily_credit",
+                {"p_user_id": user_id},
+            ).execute()
+            rows = getattr(resp, "data", None) or []
+        except Exception as exc:
+            logger.warning("Quota RPC unavailable, falling back to default quota: %s", exc)
+            if is_dev_bypass:
+                return QuotaStatus(allowed=True, remaining=999, daily_limit=999)
+            return QuotaStatus(allowed=True, remaining=3, daily_limit=3)
+
         if not rows:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

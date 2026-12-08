@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from app.core.supabase_client import get_supabase_admin
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -27,32 +30,39 @@ class CacheService:
         if self._client is None:
             return None
 
-        resp = (
-            self._client.table("cached_outputs")
-            .select("id, request_hash, llm_model_used, diagram_manifest, structured_json")
-            .eq("request_hash", request_hash)
-            .limit(1)
-            .execute()
-        )
-        rows = getattr(resp, "data", None) or []
-        if not rows:
+        try:
+            resp = (
+                self._client.table("cached_outputs")
+                .select("id, request_hash, llm_model_used, diagram_manifest, structured_json")
+                .eq("request_hash", request_hash)
+                .limit(1)
+                .execute()
+            )
+            rows = getattr(resp, "data", None) or []
+            if not rows:
+                return None
+            row = rows[0]
+            return CachedOutputRecord(
+                id=str(row["id"]),
+                request_hash=str(row["request_hash"]),
+                llm_model_used=str(row["llm_model_used"]),
+                diagram_manifest=list(row.get("diagram_manifest") or []),
+                structured_json=dict(row["structured_json"]),
+            )
+        except Exception as exc:
+            logger.warning("Cache lookup skipped: %s", exc)
             return None
-        row = rows[0]
-        return CachedOutputRecord(
-            id=str(row["id"]),
-            request_hash=str(row["request_hash"]),
-            llm_model_used=str(row["llm_model_used"]),
-            diagram_manifest=list(row.get("diagram_manifest") or []),
-            structured_json=dict(row["structured_json"]),
-        )
 
     def record_hit(self, user_id: str, cached_output_id: str) -> None:
         if self._client is None:
             return
-        self._client.rpc(
-            "record_cache_hit",
-            {"p_user_id": user_id, "p_cached_output_id": cached_output_id},
-        ).execute()
+        try:
+            self._client.rpc(
+                "record_cache_hit",
+                {"p_user_id": user_id, "p_cached_output_id": cached_output_id},
+            ).execute()
+        except Exception as exc:
+            logger.warning("Cache hit recording skipped: %s", exc)
 
     def store_output(
         self,
@@ -88,13 +98,17 @@ class CacheService:
             "structured_json": structured_json,
             "created_by": user_id,
         }
-        resp = (
-            self._client.table("cached_outputs")
-            .upsert(payload, on_conflict="request_hash")
-            .execute()
-        )
-        rows = getattr(resp, "data", None) or []
-        cached_id = str(rows[0]["id"]) if rows and "id" in rows[0] else None
+        try:
+            resp = (
+                self._client.table("cached_outputs")
+                .upsert(payload, on_conflict="request_hash")
+                .execute()
+            )
+            rows = getattr(resp, "data", None) or []
+            cached_id = str(rows[0]["id"]) if rows and "id" in rows[0] else None
+        except Exception as exc:
+            logger.warning("Cache store skipped: %s", exc)
+            return None
 
         if cached_id and user_id:
             try:
