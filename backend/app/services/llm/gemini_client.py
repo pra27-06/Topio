@@ -589,3 +589,35 @@ class GeminiLLMClient:
         )
         parsed = _json.loads(raw_text)
         return str(parsed.get("title") or "").strip(), str(parsed.get("syllabus_text") or "").strip()
+
+    async def answer_doubt_chat(
+        self,
+        *,
+        system_instruction: str,
+        prompt_text: str,
+        image_bytes: bytes | None = None,
+        image_mime_type: str | None = None,
+    ) -> tuple[str, str]:
+        """Generate a fast, ChatGPT-quality markdown + KaTeX tutor reply for a student/teacher doubt."""
+        kwargs: dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "temperature": 0.35,
+            "max_output_tokens": 4096,
+        }
+        if hasattr(types, "ThinkingConfig") and "thinking_config" in types.GenerateContentConfig.model_fields:
+            try:
+                kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=_THINKING_BUDGET_TOKENS)
+            except Exception:
+                pass
+        config = types.GenerateContentConfig(**kwargs)
+
+        contents: Any = (
+            [
+                types.Part.from_bytes(data=image_bytes, mime_type=image_mime_type),
+                prompt_text,
+            ]
+            if image_bytes and image_mime_type
+            else prompt_text
+        )
+        reply = await self._call_gemini(contents=contents, config=config)
+        return reply.strip(), self.last_model_used

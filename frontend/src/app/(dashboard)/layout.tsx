@@ -7,6 +7,7 @@ import {
   GraduationCap,
   LogIn,
   LogOut,
+  MessageCircleQuestion,
   Search,
   Sparkles,
   User,
@@ -18,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { AuthEntryForm } from "@/components/auth/AuthEntryForm";
+import { DoubtChatbot } from "@/components/workspace/DoubtChatbot";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 
 function AuthModal({ onClose }: { onClose: () => void }) {
@@ -62,6 +64,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     signOut,
   } = useWorkspace();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [doubtChatOpen, setDoubtChatOpen] = useState(false);
 
   if (!authReady) {
     return (
@@ -237,6 +240,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               </div>
             )}
 
+            <button
+              type="button"
+              onClick={() => setDoubtChatOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105"
+            >
+              <MessageCircleQuestion className="h-3.5 w-3.5" />
+              <span>Ask Doubt AI</span>
+            </button>
+
             <div
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold ${
                 accountRole === "teacher"
@@ -282,6 +294,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
         <main className="flex-1">{children}</main>
       </div>
+
+      <DoubtChatbot
+        open={doubtChatOpen}
+        onOpen={() => setDoubtChatOpen(true)}
+        onClose={() => setDoubtChatOpen(false)}
+      />
     </div>
   );
 }

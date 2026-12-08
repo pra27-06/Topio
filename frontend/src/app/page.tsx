@@ -646,6 +646,9 @@ export default function EntryLandingPage() {
                 <span className="rounded-full border border-slate-900/15 bg-white/80 px-3 py-1">
                   Zero Empty Gaps
                 </span>
+                <span className="rounded-full border border-violet-300 bg-violet-50 px-3 py-1 text-violet-900">
+                  24/7 AI Doubt Solver Chat
+                </span>
               </div>
             </div>
 

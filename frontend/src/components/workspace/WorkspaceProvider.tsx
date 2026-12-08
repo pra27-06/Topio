@@ -32,6 +32,12 @@ interface LocalAccountRecord {
   role: AccountRole;
 }
 
+export interface ChatStudyContext {
+  title: string;
+  subject: string;
+  text: string;
+}
+
 const LOCAL_SESSION_KEY = "topio_local_session_v1";
 
 interface WorkspaceContextValue {
@@ -47,6 +53,8 @@ interface WorkspaceContextValue {
   setOutputView: (view: OutputViewMode) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  chatStudyContext: ChatStudyContext | null;
+  setChatStudyContext: (ctx: ChatStudyContext | null) => void;
   quota: QuotaResponse;
   backendOnline: boolean;
   authConfigured: boolean;
@@ -90,6 +98,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [outputKind, setOutputKind] = useState<OutputKind>("school_notes");
   const [outputView, setOutputView] = useState<OutputViewMode>("notes");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [chatStudyContext, setChatStudyContext] = useState<ChatStudyContext | null>(null);
   const [quota, setQuota] = useState<QuotaResponse>(DEFAULT_QUOTA);
   const [backendOnline, setBackendOnline] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -444,6 +453,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setOutputView,
         searchQuery,
         setSearchQuery,
+        chatStudyContext,
+        setChatStudyContext,
         quota,
         backendOnline,
         authConfigured,

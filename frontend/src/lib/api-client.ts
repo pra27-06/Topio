@@ -399,6 +399,40 @@ export async function getBlueprints(classLevel?: number, subject?: string) {
   return res.json();
 }
 
+export interface DoubtChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface DoubtChatResponse {
+  reply_markdown: string;
+  model_used: string;
+}
+
+export async function askDoubtChat(payload: {
+  messages: DoubtChatMessage[];
+  language: OutputLanguage;
+  subject?: string;
+  mode?: GenerationMode;
+  study_context?: string;
+  image_data_url?: string;
+}): Promise<DoubtChatResponse> {
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE_URL}/v1/chat/ask`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Could not get AI Tutor reply.");
+  }
+  return res.json();
+}
+
 export async function getQuota(): Promise<QuotaResponse> {
   try {
     const authHeaders = await getAuthHeaders();

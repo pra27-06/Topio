@@ -82,6 +82,7 @@ export default function WorkspacePage() {
     outputView,
     setOutputView,
     setQuotaRemaining,
+    setChatStudyContext,
   } = useWorkspace();
 
   const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null);
@@ -128,6 +129,44 @@ export default function WorkspacePage() {
       return prev;
     });
   }, [mode]);
+
+  // Keep active study materials synced into Topio AI Doubt Solver context
+  useEffect(() => {
+    const parts: string[] = [];
+    if (syllabusText.trim()) {
+      parts.push(`SYLLABUS (${syllabusTitle.trim() || subject}):\n${syllabusText.trim()}`);
+    }
+    if (ingestResult?.combined_text_for_prompt) {
+      parts.push(`UPLOADED PDFs:\n${ingestResult.combined_text_for_prompt}`);
+    }
+    if (mode === "college_ug" && pyqText.trim()) {
+      parts.push(`PYQ REFERENCE:\n${pyqText.trim()}`);
+    }
+    if (result?.payload?.document) {
+      try {
+        parts.push(
+          `GENERATED STUDY MATERIAL (${result.payload.meta.title}):\n${JSON.stringify(result.payload.document).slice(0, 8000)}`,
+        );
+      } catch {
+        // ignore serialization error
+      }
+    }
+    if (parts.length === 0) {
+      setChatStudyContext(null);
+      return;
+    }
+    const title =
+      result?.payload?.meta?.title ||
+      syllabusTitle.trim() ||
+      ingestResult?.documents?.[0]?.chapter_title ||
+      subject ||
+      "Active Study Material";
+    setChatStudyContext({
+      title,
+      subject: subject.trim() || "General Studies",
+      text: parts.join("\n\n").slice(0, 18000),
+    });
+  }, [ingestResult, mode, pyqText, result, setChatStudyContext, subject, syllabusText, syllabusTitle]);
 
   const trimmedSyllabus = syllabusText.trim();
   const hasSyllabus = trimmedSyllabus.length >= 10;
