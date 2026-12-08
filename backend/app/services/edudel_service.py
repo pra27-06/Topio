@@ -60,7 +60,7 @@ _BASELINE_3YR_PATTERN_SUMMARY = (
     "(e.g., 2+2+1 or 3+2), with parallel OR alternatives testing alternate sub-concepts.\n"
     "5. Section E (4M Case-Study): provide a concrete 90-130 word Indian lab/everyday scenario or data table "
     "with sub-parts (i) 1M, (ii) 1M, and (iii) 2M (with OR internal choice).\n"
-    "6. Hardest EduRev / CBSE Board HOTS Traps: for Physics include combined lens/mirror & mixed series-parallel resistor circuits; "
+    "6. Hardest CBSE Board HOTS Traps: for Physics include combined lens/mirror & mixed series-parallel resistor circuits; "
     "for Chemistry include multi-step carbon conversion chains (Ethanol->Ethene->Ethanoic Acid) & redox/displacement observations; "
     "for Biology include dihybrid F2 count calculations (e.g., 1600 seeds) & reflex arc/placenta/ozone chemical equations."
 )
@@ -176,7 +176,7 @@ def _extract_question_samples_from_pdf(
     if not sec_match:
         sec_match = re.search(r"(?i)\bsection[\s\-:]+a\b", raw_text)
     if sec_match:
-        raw_text = raw_text[sec_match.end() - 12 :]
+        raw_text = raw_text[max(0, sec_match.end() - 12) :]
 
     cleaned_lines = [
         " ".join(line.split())

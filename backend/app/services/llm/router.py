@@ -25,6 +25,7 @@ from app.core.config import Settings, get_settings
 from app.schemas.common import ClassBand, LLMModelName, OutputKind
 from app.schemas.envelope import DocumentUnion
 from app.services.edudel_service import fetch_edudel_pattern_context
+from app.services.pyq_dataset_service import fetch_dataset_pyq_exemplars
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
 from app.services.llm.validators import (
@@ -152,6 +153,21 @@ class LLMRouter:
         if kind == OutputKind.SCHOOL_NOTES:
             if req.class_level is None:
                 raise ValueError("class_level (6-12) is required for school_notes.")
+            chapter_names = [ch.get("name", "") for ch in req.chapters if ch.get("name")]
+            dataset_pyq_context = fetch_dataset_pyq_exemplars(
+                class_level=req.class_level,
+                subject=req.subject,
+                chapter_names=chapter_names,
+                difficulty=req.difficulty,
+            )
+            notes_reference_context = "\n\n".join(
+                part
+                for part in (
+                    dataset_pyq_context or None,
+                    req.reference_paper_text,
+                )
+                if part
+            ) or None
             client = (
                 self._get_openai()
                 if model_used == LLMModelName.GPT_4O_MINI
@@ -163,7 +179,7 @@ class LLMRouter:
                 language=req.language,
                 source_text=req.combined_text,
                 available_pdf_diagrams=req.available_pdf_diagrams,
-                reference_paper_text=req.reference_paper_text,
+                reference_paper_text=notes_reference_context,
                 repair_errors=repair_errors,
             )
             return doc, validate_school_notes(doc)
@@ -190,6 +206,7 @@ class LLMRouter:
                 if req.class_level is not None
                 else "College / University (UG)"
             )
+            chapter_names = [ch.get("name", "") for ch in req.chapters if ch.get("name")]
             base_exemplars = (
                 fetch_edudel_pattern_context(
                     class_level=req.class_level,
@@ -199,12 +216,23 @@ class LLMRouter:
                 if req.class_level is not None
                 else None
             )
+            dataset_exemplars = (
+                fetch_dataset_pyq_exemplars(
+                    class_level=req.class_level,
+                    subject=req.subject,
+                    chapter_names=chapter_names,
+                    difficulty=req.difficulty,
+                )
+                if req.class_level is not None
+                else None
+            )
             combined_exemplars = "\n\n".join(
                 part
                 for part in (
                     base_exemplars,
+                    dataset_exemplars or None,
                     (
-                        f"Uploaded EduRev / Reference Previous-Year Question Paper (match its exact question rigor & pattern):\n{req.reference_paper_text}"
+                        f"Uploaded Reference Previous-Year Question Paper (match its exact question rigor & pattern):\n{req.reference_paper_text}"
                         if req.reference_paper_text
                         else None
                     ),
