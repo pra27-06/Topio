@@ -28,7 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AssignmentReader } from "@/components/workspace/AssignmentReader";
 import { MathText } from "@/components/workspace/MathText";
@@ -129,6 +129,7 @@ export default function WorkspacePage() {
     }
   }, [setOutputKind]);
 
+  const prevModeRef = useRef(mode);
   useEffect(() => {
     setSubject((prev) => {
       if (mode === "college_ug" && prev.trim() === "Science") {
@@ -139,6 +140,14 @@ export default function WorkspacePage() {
       }
       return prev;
     });
+    if (prevModeRef.current !== mode) {
+      prevModeRef.current = mode;
+      // Do not keep an unrelated School preview or NCERT PDFs lingering after switching to College (or vice versa)
+      setResult(null);
+      setIngestResult(null);
+      setErrorMsg(null);
+      setQuotaBlockedMsg(null);
+    }
   }, [mode]);
 
   // Keep active study materials synced into Topio AI Doubt Solver context
@@ -240,6 +249,9 @@ export default function WorkspacePage() {
 
     setErrorMsg(null);
     setQuotaBlockedMsg(null);
+    if (!overrideOutputKind) {
+      setResult(null);
+    }
     setGenerating(true);
     setLoadingStage("Checking hash cache & quota...");
 

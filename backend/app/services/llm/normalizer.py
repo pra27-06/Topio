@@ -406,7 +406,7 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
     for idx, tr in enumerate(_to_list(out.get("topic_revisions"))[:10], start=1):
         if not isinstance(tr, dict):
             continue
-        t_name = _LEADING_NUM_RE.sub("", _to_str(tr.get("topic_name"), max_len=100, default=f"Topic {idx}")).strip()
+        t_name = _LEADING_NUM_RE.sub("", _to_str(tr.get("topic_name"), max_len=120, default=f"Topic {idx}")).strip()
         if len(t_name) < 2:
             t_name = f"Topic {idx}"
         pts = _to_str_list(tr.get("summary_points"), max_items=6)
@@ -415,12 +415,29 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
         if len(t_name) >= 2 and len(pts) >= 2:
             topic_revs.append(
                 {
-                    "topic_name": t_name[:100],
+                    "topic_name": t_name[:120],
                     "summary_points": pts,
-                    "key_equation_or_flow": _clean_readable_flow(tr.get("key_equation_or_flow"), max_len=200),
+                    "key_equation_or_flow": _clean_readable_flow(tr.get("key_equation_or_flow"), max_len=260),
                 }
             )
     out["topic_revisions"] = topic_revs
+
+    syntax_blocks = []
+    for sb in _to_list(out.get("code_syntax_blocks"))[:6]:
+        if not isinstance(sb, dict):
+            continue
+        raw_snippet = _heal_code_snippet(_heal_literal_newlines(_to_str(sb.get("syntax_snippet") or sb.get("code"))))
+        if len(raw_snippet.strip()) < 5:
+            continue
+        syntax_blocks.append(
+            {
+                "title": _to_str(sb.get("title"), max_len=100, default="Algorithm Pattern"),
+                "language": _to_str(sb.get("language"), max_len=24, default="C++"),
+                "syntax_snippet": raw_snippet[:1500].rstrip(),
+                "purpose_note": _to_str(sb.get("purpose_note"), max_len=260, default="Exam-ready syntax pattern"),
+            }
+        )
+    out["code_syntax_blocks"] = syntax_blocks
 
     cards = []
     for c in _to_list(out.get("formula_cards"))[:12]:
@@ -439,8 +456,8 @@ def normalize_cheat_sheet_dict(data: dict[str, Any]) -> dict[str, Any]:
         if isinstance(d, dict) and _to_str(d.get("term")) and _to_str(d.get("concise_definition")):
             defs.append(
                 {
-                    "term": _to_str(d.get("term"), max_len=80),
-                    "concise_definition": _to_str(d.get("concise_definition"), max_len=280),
+                    "term": _to_str(d.get("term"), max_len=100),
+                    "concise_definition": _to_str(d.get("concise_definition"), max_len=360),
                 }
             )
     out["key_definitions"] = defs

@@ -558,7 +558,7 @@ def validate_cheat_sheet(doc: CheatSheetDocument) -> list[str]:
     if doc.aspect_ratio not in ("A4", "9:16"):
         errors.append("CheatSheetDocument.aspect_ratio must be 'A4' or '9:16'")
     for block in doc.code_syntax_blocks:
-        if _PLACEHOLDER_CODE_RE.search(block.code):
+        if _PLACEHOLDER_CODE_RE.search(block.syntax_snippet):
             errors.append(f"Cheat sheet code block '{block.title}' contains placeholder comments")
     return errors
 

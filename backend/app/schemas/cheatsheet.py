@@ -11,21 +11,21 @@ class CheatFormulaCard(StrictBaseModel):
 
 
 class CheatDefinition(StrictBaseModel):
-    term: str = Field(..., min_length=2, max_length=80)
-    concise_definition: str = Field(..., min_length=5, max_length=280)
+    term: str = Field(..., min_length=2, max_length=100)
+    concise_definition: str = Field(..., min_length=5, max_length=360)
 
 
 class CheatTopicRevision(StrictBaseModel):
-    topic_name: str = Field(..., min_length=2, max_length=100)
+    topic_name: str = Field(..., min_length=2, max_length=120)
     summary_points: list[str] = Field(..., min_length=2, max_length=6)
-    key_equation_or_flow: Optional[str] = Field(None, max_length=200)
+    key_equation_or_flow: Optional[str] = Field(None, max_length=260)
 
 
 class CheatCodeSyntaxItem(StrictBaseModel):
-    title: str = Field(..., min_length=2, max_length=90)
+    title: str = Field(..., min_length=2, max_length=100)
     language: str = Field(default="C++", min_length=1, max_length=24)
-    syntax_snippet: str = Field(..., min_length=5, max_length=420)
-    purpose_note: str = Field(..., min_length=3, max_length=140)
+    syntax_snippet: str = Field(..., min_length=5, max_length=1500)
+    purpose_note: str = Field(..., min_length=3, max_length=260)
 
 
 class CheatSheetDocument(StrictBaseModel):

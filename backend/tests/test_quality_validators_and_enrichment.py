@@ -9,11 +9,17 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
+from app.schemas.cheatsheet import CheatSheetDocument
 from app.schemas.college_notes import CollegeNotesDocument
 from app.schemas.common import ClassBand, OutputKind
 from app.services.llm.gemini_client import GeminiLLMClient, _thinking_config_for_model
+from app.services.llm.normalizer import normalize_and_validate
 from app.services.llm.router import LLMRouter, RouterRequest
-from app.services.llm.validators import find_sparse_college_topics, validate_college_notes
+from app.services.llm.validators import (
+    find_sparse_college_topics,
+    validate_cheat_sheet,
+    validate_college_notes,
+)
 from google.genai import types
 
 
@@ -287,3 +293,54 @@ async def test_router_enriches_only_sparse_college_topics_in_parallel():
     )
     assert fake_ai.calls == 2  # Pass 1 + 1 single-topic enrichment (NOT full re-generation!)
     assert len(result.topics[1].code_examples) == 2
+
+
+def test_college_cheatsheet_accepts_long_dsu_graph_code_syntax_blocks():
+    long_dsu_code = (
+        "struct DSU {\n"
+        "  vector<int> parent, rank;\n"
+        "  DSU(int n) : parent(n), rank(n, 0) { iota(parent.begin(), parent.end(), 0); }\n"
+        "  int find(int x) { return parent[x] == x ? x : parent[x] = find(parent[x]); }\n"
+        "  bool unite(int a, int b) {\n"
+        "    a = find(a); b = find(b);\n"
+        "    if (a == b) return false;\n"
+        "    if (rank[a] < rank[b]) swap(a, b);\n"
+        "    parent[b] = a;\n"
+        "    if (rank[a] == rank[b]) rank[a]++;\n"
+        "    return true;\n"
+        "  }\n"
+        "}; // Path compression + union by rank keeps amortized time nearly constant O(alpha(n))"
+    )
+    assert len(long_dsu_code) > 420
+    raw = {
+        "doc_type": "cheat_sheet",
+        "aspect_ratio": "A4",
+        "language": "Simple English",
+        "title": "Graphs, DSU, MST & Shortest Paths Cheat Sheet",
+        "subject": "Data Structures",
+        "class_band": "college",
+        "topic_revisions": [
+            {"topic_name": "Disjoint Set Union", "summary_points": ["Path compression", "Union by rank"], "key_equation_or_flow": "find(x) -> O(alpha(n))"}
+        ],
+        "code_syntax_blocks": [
+            {
+                "title": "DSU (Union-Find with Path Compression)",
+                "language": "C++",
+                "syntax_snippet": long_dsu_code,
+                "purpose_note": "Cycle detection and Kruskal MST component merging in O(alpha(n)) amortized time.",
+            }
+        ],
+        "key_definitions": [
+            {"term": "MST", "concise_definition": "Subgraph connecting all vertices with minimum total edge weight."},
+            {"term": "BFS", "concise_definition": "Queue-based level order graph traversal finding unweighted shortest paths."},
+        ],
+        "high_yield_points": [
+            "Kruskal sorts edges and uses DSU to avoid cycles.",
+            "Dijkstra requires non-negative edge weights.",
+            "Bellman-Ford detects negative weight cycles.",
+        ],
+    }
+    doc = normalize_and_validate(json.dumps(raw), CheatSheetDocument)
+    assert doc.code_syntax_blocks[0].syntax_snippet.startswith("struct DSU")
+    assert validate_cheat_sheet(doc) == []
+
