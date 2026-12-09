@@ -144,6 +144,7 @@ export default function WorkspacePage() {
       prevModeRef.current = mode;
       // Do not keep an unrelated School preview or NCERT PDFs lingering after switching to College (or vice versa)
       setResult(null);
+      setLastCheatSheet(null);
       setIngestResult(null);
       setErrorMsg(null);
       setQuotaBlockedMsg(null);
@@ -251,6 +252,7 @@ export default function WorkspacePage() {
     setQuotaBlockedMsg(null);
     if (!overrideOutputKind) {
       setResult(null);
+      setLastCheatSheet(null);
     }
     setGenerating(true);
     setLoadingStage("Checking hash cache & quota...");
