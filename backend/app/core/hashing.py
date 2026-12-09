@@ -44,7 +44,7 @@ def compute_request_hash(
         **({"pyq_hashes": clean_pyq_hashes} if clean_pyq_hashes else {}),
         **({"map_chapters": clean_map_chapters} if clean_map_chapters else {}),
         **(
-            {"sheet_version": "v3_two_halves"}
+            {"sheet_version": "v4_a4_full_balanced"}
             if kind_val == OutputKind.CHEAT_SHEET.value
             else {"deck_version": "v7_college_granular_aistudio"}
             if kind_val == OutputKind.COLLEGE_NOTES.value
