@@ -184,9 +184,10 @@ export function MultiPdfDropzone({
     setFetchingNcert(true);
     const resolvedSubject = matchedSubjectObj?.subject || subject;
     try {
-      // Pre-download in 4-chapter batches only when >4 chapters are chosen so normal loads finish in 1 call
-      if (selectedChapters.length > 4) {
-        const batchSize = 4;
+      // Pre-download each chapter individually into Render disk cache before extraction/cropping
+      // so huge illustrated chapters (e.g. 16 MB Social Science) never combine download + parse into a single timeout.
+      if (selectedChapters.length >= 1) {
+        const batchSize = 1;
         for (let i = 0; i < selectedChapters.length; i += batchSize) {
           const chunk = selectedChapters.slice(i, i + batchSize);
           const doneCount = Math.min(i + chunk.length, selectedChapters.length);

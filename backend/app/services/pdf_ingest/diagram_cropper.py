@@ -7,8 +7,8 @@ import hashlib
 import json
 import re
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import fitz
 
@@ -27,8 +27,10 @@ _MAX_PAGE_COVERAGE = 0.80
 _MAX_ASPECT_RATIO = 5.5
 _VECTOR_CLUSTER_GAP_PT = 16.0
 _CROP_PADDING_PT = 8.0
-_MAX_DIAGRAMS_PER_PDF = 16
-_RENDER_MATRIX = fitz.Matrix(1.6, 1.6)
+_MAX_DIAGRAMS_PER_PDF = 8
+_RENDER_MATRIX = fitz.Matrix(1.25, 1.25)
+_MAX_MASCOT_PIXELS = 650_000
+_MAX_VECTOR_PRIMITIVES = 2500
 
 
 def _rect_area(r: fitz.Rect) -> float:
@@ -73,10 +75,15 @@ def _in_margin_strip(r: fitz.Rect, page_rect: fitz.Rect) -> bool:
     return False
 
 
-def _has_nearby_mascot_text(page: fitz.Page, bbox: fitz.Rect) -> bool:
+def _has_nearby_mascot_text(
+    page: fitz.Page,
+    bbox: fitz.Rect,
+    text_blocks: list[Any] | None = None,
+) -> bool:
     """Detect NCERT Boojho/Paheli cartoon character callouts near an image."""
     search_rect = fitz.Rect(bbox.x0 - 110, bbox.y0 - 45, bbox.x1 + 110, bbox.y1 + 65) & page.rect
-    for block in page.get_text("blocks"):
+    blocks = text_blocks if text_blocks is not None else page.get_text("blocks")
+    for block in blocks:
         if len(block) < 5:
             continue
         b_rect = fitz.Rect(block[0], block[1], block[2], block[3])
@@ -89,32 +96,44 @@ def _has_nearby_mascot_text(page: fitz.Page, bbox: fitz.Rect) -> bool:
 def _count_repeated_raster_hashes(
     doc: fitz.Document,
 ) -> tuple[Counter[int], Counter[str], dict[int, str]]:
-    """Count occurrences of image xrefs and raw image hashes across pages to filter mascots/logos."""
+    """Count image xref & small-icon hash occurrences across pages without decompressing full-page artwork."""
     xref_pages: dict[int, set[int]] = {}
-    hash_pages: dict[str, set[int]] = {}
-    xref_digests: dict[int, str] = {}
+    wh_xrefs: dict[tuple[int, int], set[int]] = {}
+    xref_wh: dict[int, tuple[int, int]] = {}
 
     for page_idx in range(doc.page_count):
         page = doc.load_page(page_idx)
         for img_info in page.get_images(full=False):
             xref = int(img_info[0])
+            w = int(img_info[2] or 0)
+            h = int(img_info[3] or 0)
             xref_pages.setdefault(xref, set()).add(page_idx)
-            digest = xref_digests.get(xref)
-            if digest is None:
-                digest = ""
-                try:
-                    img_dict = doc.extract_image(xref)
-                    raw = img_dict.get("image") if img_dict else None
-                    if raw:
-                        digest = hashlib.sha256(raw).hexdigest()
-                    del img_dict, raw
-                except Exception:
-                    pass
-                xref_digests[xref] = digest
-            if digest:
-                hash_pages.setdefault(digest, set()).add(page_idx)
-        fitz.TOOLS.store_shrink(100)
+            xref_wh[xref] = (w, h)
+            if 0 < w * h <= _MAX_MASCOT_PIXELS:
+                wh_xrefs.setdefault((w, h), set()).add(xref)
 
+    # Only extract & SHA-256 small images whose pixel dimensions repeat across 2+ distinct xrefs
+    candidate_xrefs = {
+        xref
+        for wh, xrefs in wh_xrefs.items()
+        if len(xrefs) >= 2
+        for xref in xrefs
+    }
+    hash_pages: dict[str, set[int]] = {}
+    xref_digests: dict[int, str] = {}
+    for xref in candidate_xrefs:
+        try:
+            img_dict = doc.extract_image(xref)
+            raw = img_dict.get("image") if img_dict else None
+            if raw:
+                digest = hashlib.sha256(raw).hexdigest()
+                xref_digests[xref] = digest
+                hash_pages.setdefault(digest, set()).update(xref_pages.get(xref, ()))
+            del img_dict, raw
+        except Exception:
+            pass
+
+    fitz.TOOLS.store_shrink(100)
     return (
         Counter({k: len(v) for k, v in xref_pages.items()}),
         Counter({k: len(v) for k, v in hash_pages.items()}),
@@ -132,9 +151,9 @@ def _collect_raster_rects(
     rects: list[fitz.Rect] = []
     seen_xrefs: set[int] = set()
 
-    for img_info in page.get_images(full=False):
-        xref = int(img_info[0])
-        if xref in seen_xrefs:
+    for info in page.get_image_info(xrefs=True):
+        xref = int(info.get("xref") or 0)
+        if xref <= 0 or xref in seen_xrefs:
             continue
         seen_xrefs.add(xref)
 
@@ -145,43 +164,42 @@ def _collect_raster_rects(
         if digest and hash_counts.get(digest, 0) >= 2:
             continue
 
-        for rect in page.get_image_rects(xref):
-            r = rect & page.rect
-            if r.is_empty:
-                continue
-            if r.width < _MIN_RASTER_W_PT or r.height < _MIN_RASTER_H_PT:
-                continue
-            if not _is_valid_aspect(r):
-                continue
-            if page_area > 0 and (_rect_area(r) / page_area) > _MAX_PAGE_COVERAGE:
-                continue
-            rects.append(r)
+        bbox = info.get("bbox")
+        if not bbox:
+            continue
+        r = fitz.Rect(bbox) & page.rect
+        if r.is_empty:
+            continue
+        if r.width < _MIN_RASTER_W_PT or r.height < _MIN_RASTER_H_PT:
+            continue
+        if not _is_valid_aspect(r):
+            continue
+        if page_area > 0 and (_rect_area(r) / page_area) > _MAX_PAGE_COVERAGE:
+            continue
+        rects.append(r)
     return rects
 
 
 def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
+    """Extract clustered vector diagram bounding boxes cleanly via lightweight C `get_bboxlog()`."""
     page_rect = page.rect
     page_area = _rect_area(page_rect)
     pw, ph = page_rect.width, page_rect.height
 
-    if hasattr(page, "get_cdrawings"):
-        drawings = page.get_cdrawings()
-    else:
-        drawings = page.get_drawings()
-
-    # Dense halftone/textured vector backgrounds (>3,500 primitives) slow weak CPUs 10x without adding diagrams
-    if len(drawings) > 3500:
-        del drawings
-        return []
-
-    kept: list[dict] = []
-    for d in drawings:
-        rt = d.get("rect")
-        if rt is None:
+    bboxlog = page.get_bboxlog()
+    path_rects: list[fitz.Rect] = []
+    total_paths = 0
+    for op_type, rt in bboxlog:
+        if "path" not in op_type:
             continue
-        x0, y0, x1, y1 = float(rt[0]), float(rt[1]), float(rt[2]), float(rt[3])
-        cx0, cy0 = max(x0, 0.0), max(y0, 0.0)
-        cx1, cy1 = min(x1, pw), min(y1, ph)
+        total_paths += 1
+        # Dense halftone/textured vector illustrations (>2,500 primitives) bog down containers
+        if total_paths > _MAX_VECTOR_PRIMITIVES:
+            return []
+        cx0 = max(float(rt[0]), 0.0)
+        cy0 = max(float(rt[1]), 0.0)
+        cx1 = min(float(rt[2]), pw)
+        cy1 = min(float(rt[3]), ph)
         w = cx1 - cx0
         h = cy1 - cy0
         if w <= 0.0 or h <= 0.0:
@@ -190,40 +208,30 @@ def _collect_vector_clusters(page: fitz.Page) -> list[fitz.Rect]:
             continue
         if w < 4.0 and h < 4.0:
             continue
-        # Ignore horizontal/vertical rules, underlines, and page borders
         if (w > pw * 0.70 and h < 8.0) or (h > ph * 0.70 and w < 8.0):
             continue
-        d["rect"] = fitz.Rect(cx0, cy0, cx1, cy1)
-        kept.append(d)
+        path_rects.append(fitz.Rect(cx0, cy0, cx1, cy1))
 
-    del drawings
-    if not kept:
+    del bboxlog
+    if not path_rects:
         return []
 
-    if hasattr(page, "cluster_drawings"):
-        clusters = page.cluster_drawings(
-            drawings=kept,
-            x_tolerance=_VECTOR_CLUSTER_GAP_PT,
-            y_tolerance=_VECTOR_CLUSTER_GAP_PT,
-        )
-    else:
-        clusters = [d["rect"] for d in kept]
-        changed = True
-        while changed:
-            changed = False
-            merged: list[fitz.Rect] = []
-            while clusters:
-                current = clusters.pop(0)
-                i = 0
-                while i < len(clusters):
-                    if _rects_overlap_or_close(current, clusters[i], _VECTOR_CLUSTER_GAP_PT):
-                        current = current | clusters.pop(i)
-                        changed = True
-                    else:
-                        i += 1
-                merged.append(current)
-            clusters = merged
-    del kept
+    clusters = list(path_rects)
+    changed = True
+    while changed:
+        changed = False
+        merged: list[fitz.Rect] = []
+        while clusters:
+            current = clusters.pop(0)
+            i = 0
+            while i < len(clusters):
+                if _rects_overlap_or_close(current, clusters[i], _VECTOR_CLUSTER_GAP_PT):
+                    current = current | clusters.pop(i)
+                    changed = True
+                else:
+                    i += 1
+            merged.append(current)
+        clusters = merged
 
     valid: list[fitz.Rect] = []
     for r in clusters:
@@ -251,13 +259,18 @@ def _deduplicate_rects(raster_rects: list[fitz.Rect], vector_rects: list[fitz.Re
     return combined
 
 
-def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> tuple[str | None, bool]:
+def _find_nearby_caption(
+    page: fitz.Page,
+    bbox: fitz.Rect,
+    text_blocks: list[Any] | None = None,
+) -> tuple[str | None, bool]:
     """Look for a nearby figure caption; returns (caption_text, has_explicit_fig_label)."""
     best_caption: str | None = None
     best_has_label = False
     best_score = float("inf")
 
-    for block in page.get_text("blocks"):
+    blocks = text_blocks if text_blocks is not None else page.get_text("blocks")
+    for block in blocks:
         if len(block) < 5:
             continue
         bx0, by0, bx1, by1, text = block[0], block[1], block[2], block[3], str(block[4]).strip()
@@ -272,10 +285,11 @@ def _find_nearby_caption(page: fitz.Page, bbox: fitz.Rect) -> tuple[str | None, 
         below_dist = by0 - bbox.y1
         above_dist = bbox.y0 - by1
         dist = None
-        if 0 <= below_dist <= 55:
-            dist = below_dist
-        elif 0 <= above_dist <= 40:
-            dist = above_dist + 10.0
+        # Allow small overlap (-18pt) because `get_bboxlog()` includes stroke-width margins
+        if -18 <= below_dist <= 55:
+            dist = abs(below_dist)
+        elif -18 <= above_dist <= 40:
+            dist = abs(above_dist) + 10.0
 
         if dist is None:
             continue
@@ -311,20 +325,25 @@ def crop_diagrams_from_pdf(
             vector_rects = _collect_vector_clusters(page)
             figure_rects = _deduplicate_rects(raster_rects, vector_rects)
 
-            for rect in figure_rects:
-                if _has_nearby_mascot_text(page, rect):
-                    continue
-
-                caption, has_explicit_label = _find_nearby_caption(page, rect)
-                if not has_explicit_label:
-                    if _in_margin_strip(rect, page.rect):
-                        continue
-                    if _rect_area(rect) < _MIN_UNCAPTIONED_AREA_PT2:
+            if figure_rects:
+                text_blocks = page.get_text("blocks")
+                for rect in figure_rects:
+                    if _has_nearby_mascot_text(page, rect, text_blocks=text_blocks):
                         continue
 
-                priority = 2 if has_explicit_label else 1
-                candidates.append((priority, page_idx, rect, caption, has_explicit_label))
-            fitz.TOOLS.store_shrink(100)
+                    caption, has_explicit_label = _find_nearby_caption(
+                        page, rect, text_blocks=text_blocks
+                    )
+                    if not has_explicit_label:
+                        if _in_margin_strip(rect, page.rect):
+                            continue
+                        if _rect_area(rect) < _MIN_UNCAPTIONED_AREA_PT2:
+                            continue
+
+                    priority = 2 if has_explicit_label else 1
+                    candidates.append((priority, page_idx, rect, caption, has_explicit_label))
+            if (page_idx + 1) % 6 == 0:
+                fitz.TOOLS.store_shrink(80)
 
         # Keep top educational diagrams (explicitly captioned figures first, then largest area)
         if len(candidates) > max_diagrams:
@@ -336,8 +355,13 @@ def crop_diagrams_from_pdf(
         seen_crop_hashes: set[str] = set()
         fig_counter = 0
 
+        # Group by page order so repeated crops on the same page reuse MuPDF's decoded page store
+        candidates.sort(key=lambda c: (c[1], round(c[2].y0, 1), round(c[2].x0, 1)))
+        last_page_idx = -1
         for _prio, page_idx, rect, caption, _has_label in candidates:
-            page = doc.load_page(page_idx)
+            if page_idx != last_page_idx:
+                page = doc.load_page(page_idx)
+                last_page_idx = page_idx
             clip = fitz.Rect(
                 rect.x0 - _CROP_PADDING_PT,
                 rect.y0 - _CROP_PADDING_PT,
@@ -347,15 +371,14 @@ def crop_diagrams_from_pdf(
             if clip.is_empty:
                 continue
 
-            pix = page.get_pixmap(matrix=_RENDER_MATRIX, clip=clip, alpha=False)
+            pix = page.get_pixmap(matrix=_RENDER_MATRIX, clip=clip, alpha=False, annots=False)
             w_px, h_px = pix.width, pix.height
-            if w_px < 160 or h_px < 120:
+            if w_px < 120 or h_px < 90:
                 del pix
                 continue
 
             png_bytes = pix.tobytes("png")
             del pix
-            fitz.TOOLS.store_shrink(100)
 
             crop_hash = hashlib.sha256(png_bytes).hexdigest()
             if crop_hash in seen_crop_hashes:
@@ -433,34 +456,17 @@ def crop_diagrams_from_pdfs(
     output_dir.mkdir(parents=True, exist_ok=True)
     per_pdf_limit = _MAX_DIAGRAMS_PER_PDF if len(files) == 1 else max(4, min(10, 24 // len(files)))
     all_assets: list[DiagramAsset] = []
-    workers = min(2, len(active_items))
-    if workers > 1:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            chunks = list(
-                pool.map(
-                    lambda item: crop_diagrams_from_pdf(
-                        pdf_bytes=item[1],
-                        pdf_index=item[0],
-                        output_dir=output_dir,
-                        storage_prefix=storage_prefix,
-                        max_diagrams=per_pdf_limit,
-                    ),
-                    active_items,
-                )
+    # Process sequentially so peak C/MuPDF memory stays low on 512Mi containers
+    for idx, pdf_bytes in active_items:
+        all_assets.extend(
+            crop_diagrams_from_pdf(
+                pdf_bytes=pdf_bytes,
+                pdf_index=idx,
+                output_dir=output_dir,
+                storage_prefix=storage_prefix,
+                max_diagrams=per_pdf_limit,
             )
-        for chunk in chunks:
-            all_assets.extend(chunk)
-    else:
-        for idx, pdf_bytes in active_items:
-            all_assets.extend(
-                crop_diagrams_from_pdf(
-                    pdf_bytes=pdf_bytes,
-                    pdf_index=idx,
-                    output_dir=output_dir,
-                    storage_prefix=storage_prefix,
-                    max_diagrams=per_pdf_limit,
-                )
-            )
+        )
 
     try:
         manifest_path.write_text(

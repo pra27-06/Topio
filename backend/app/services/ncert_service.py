@@ -28,6 +28,7 @@ from app.services.pdf_ingest.extractor import extract_multiple_pdfs
 _CATALOG_PATH = Path(__file__).resolve().parent / "ncert_catalog_data.json"
 _NCERT_CACHE_DIR = Path(tempfile.gettempdir()) / "topio_ingest" / "ncert_cache"
 _INGEST_WORK_ROOT = Path(tempfile.gettempdir()) / "topio_ingest"
+_WORKING_NCERT_VERIFY: bool | None = None
 
 _PREFERRED_SUBJECT_ORDER = [
     "Science",
@@ -153,29 +154,30 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
         if data.startswith(b"%PDF") and b"%%EOF" in data[-4096:]:
             return data
 
+    global _WORKING_NCERT_VERIFY
     url = f"https://ncert.nic.in/textbook/pdf/{safe_code}{chapter_num:02d}.pdf"
-    timeout = httpx.Timeout(connect=15.0, read=75.0, write=15.0, pool=15.0)
+    timeout = httpx.Timeout(connect=10.0, read=12.0, write=10.0, pool=10.0)
     buf = bytearray()
     expected_total: int | None = None
     last_exc: Exception | None = None
-    verify_mode: ssl.SSLContext | bool = ssl_ctx
-    client = httpx.Client(
-        verify=verify_mode,
-        timeout=timeout,
-        follow_redirects=True,
-        http2=False,
-    )
-    try:
-        for attempt in range(12):
-            headers: dict[str, str] = {
-                "User-Agent": "Mozilla/5.0",
-                "Accept-Encoding": "identity",
-            }
-            use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
-            if use_range:
-                headers["Range"] = f"bytes={len(buf)}-"
+    verify_mode: ssl.SSLContext | bool = False if _WORKING_NCERT_VERIFY is False else ssl_ctx
 
-            try:
+    for attempt in range(12):
+        headers: dict[str, str] = {
+            "User-Agent": "Mozilla/5.0",
+            "Accept-Encoding": "identity",
+        }
+        use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
+        if use_range:
+            headers["Range"] = f"bytes={len(buf)}-"
+
+        try:
+            with httpx.Client(
+                verify=verify_mode,
+                timeout=timeout,
+                follow_redirects=True,
+                http2=False,
+            ) as client:
                 with client.stream("GET", url, headers=headers) as resp:
                     if resp.status_code == 206:
                         content_range = resp.headers.get("content-range", "")
@@ -192,46 +194,38 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
                         break
                     else:
                         last_exc = RuntimeError(f"HTTP {resp.status_code} from ncert.nic.in")
-                        time.sleep(0.35 * (attempt + 1))
+                        time.sleep(0.2 * (attempt + 1))
                         continue
 
                     for chunk in resp.iter_bytes(chunk_size=262144):
                         if chunk:
                             buf.extend(chunk)
 
-                if expected_total is None or len(buf) >= expected_total:
-                    if bytes(buf[:4]) == b"%PDF":
-                        break
-                    last_exc = RuntimeError("Downloaded payload missing PDF header")
-                    buf.clear()
-                else:
-                    last_exc = RuntimeError(
-                        f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
-                    )
-            except Exception as exc:
-                last_exc = exc
-                # Linux containers lack Windows' cached NIC India intermediate CA; fall back once on TLS chain errors.
-                if verify_mode is not False and (
-                    isinstance(exc, ssl.SSLError)
-                    or "certificate_verify_failed" in str(exc).lower()
-                    or "certificate verify failed" in str(exc).lower()
-                ):
-                    verify_mode = False
-                    client.close()
-                    client = httpx.Client(
-                        verify=False,
-                        timeout=timeout,
-                        follow_redirects=True,
-                        http2=False,
-                    )
-                    continue
-                # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
-                if buf and bytes(buf[:4]) != b"%PDF":
-                    buf.clear()
+            if expected_total is None or len(buf) >= expected_total:
+                if bytes(buf[:4]) == b"%PDF":
+                    break
+                last_exc = RuntimeError("Downloaded payload missing PDF header")
+                buf.clear()
+            else:
+                last_exc = RuntimeError(
+                    f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
+                )
+        except Exception as exc:
+            last_exc = exc
+            # Linux containers lack Windows' cached NIC India intermediate CA; cache fallback globally.
+            if verify_mode is not False and (
+                isinstance(exc, ssl.SSLError)
+                or "certificate_verify_failed" in str(exc).lower()
+                or "certificate verify failed" in str(exc).lower()
+            ):
+                verify_mode = False
+                _WORKING_NCERT_VERIFY = False
+                continue
+            # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
+            if buf and bytes(buf[:4]) != b"%PDF":
+                buf.clear()
 
-            time.sleep(min(2.0, 0.30 * (attempt + 1)))
-    finally:
-        client.close()
+        time.sleep(min(1.0, 0.15 * (attempt + 1)))
 
     if bytes(buf[:4]) == b"%PDF" and (expected_total is None or len(buf) >= expected_total):
         result = bytes(buf)
