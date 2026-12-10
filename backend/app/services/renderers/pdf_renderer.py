@@ -191,6 +191,12 @@ def _format_rich_text(value: str) -> _Markup:
     return _Markup("".join(out))
 
 
+from app.services.renderers.visual_svg import (
+    render_interactive_map_svg,
+    render_visual_graph_svg,
+)
+
+
 def _build_jinja_env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
@@ -199,6 +205,8 @@ def _build_jinja_env() -> Environment:
     env.filters["ensure_display_math"] = _ensure_display_math
     env.filters["ensure_inline_math"] = _ensure_inline_math
     env.filters["render_flowchart_svg"] = _render_flowchart_svg
+    env.filters["render_visual_graph_svg"] = render_visual_graph_svg
+    env.filters["render_interactive_map_svg"] = render_interactive_map_svg
     env.filters["format_rich_text"] = _format_rich_text
     return env
 

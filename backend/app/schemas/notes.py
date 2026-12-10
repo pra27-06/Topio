@@ -6,10 +6,13 @@ from app.schemas.common import (
     DiagramReference,
     FlowchartBlock,
     FormulaBlock,
+    InteractiveMapSpec,
     NumericalExample,
     OutputLanguage,
     StrictBaseModel,
     TableBlock,
+    TopicQuickRecall,
+    VisualGraphSpec,
 )
 
 
@@ -37,6 +40,9 @@ class SchoolSubtopic(StrictBaseModel):
     tables: list[TableBlock] = Field(default_factory=list)
     diagrams: list[DiagramReference] = Field(default_factory=list)
     flowcharts: list[FlowchartBlock] = Field(default_factory=list)
+    visual_graphs: list[VisualGraphSpec] = Field(default_factory=list)
+    interactive_maps: list[InteractiveMapSpec] = Field(default_factory=list)
+    quick_recall: Optional[TopicQuickRecall] = None
     subtopic_questions: list[SubtopicQuestion] = Field(
         ...,
         min_length=1,

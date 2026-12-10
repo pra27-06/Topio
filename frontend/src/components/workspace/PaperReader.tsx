@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { InteractiveMapStudio } from "@/components/workspace/InteractiveMapStudio";
 import { MathText } from "@/components/workspace/MathText";
 import type { BrandingConfig, CbseQuestionPaperDocument } from "@/lib/schemas";
 
@@ -252,6 +253,11 @@ export function PaperReader({
                   ))}
                 </div>
               ))}
+              {doc.interactive_map && (
+                <div className="pt-2">
+                  <InteractiveMapStudio spec={doc.interactive_map} />
+                </div>
+              )}
             </div>
           )}
         </div>

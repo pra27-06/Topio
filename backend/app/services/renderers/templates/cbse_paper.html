@@ -206,4 +206,8 @@
 </div>
 {% endfor %}
 {% endfor %}
+{% if doc.interactive_map %}
+<h3>Map Work Reference Solution</h3>
+{{ doc.interactive_map | render_interactive_map_svg | safe }}
+{% endif %}
 {% endblock %}

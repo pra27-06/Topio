@@ -151,3 +151,100 @@ class BrandingConfig(StrictBaseModel):
     include_logo: bool = False
     logo_storage_path: Optional[str] = None
     logo_data_url: Optional[str] = Field(default=None, max_length=600_000)
+
+
+class XYPoint(StrictBaseModel):
+    x: float
+    y: float
+
+
+class VisualGraphCurve(StrictBaseModel):
+    label: str = Field(..., min_length=1, max_length=80)
+    expression: Optional[str] = Field(
+        default=None,
+        description="Math expression in x (e.g. 'x^3 - 2*x - 5' or 'sin(x)'), or null when using points.",
+    )
+    points: list[XYPoint] = Field(default_factory=list)
+    color: Literal["cyan", "orange", "emerald", "violet", "rose"] = "cyan"
+    dashed: bool = False
+
+
+class VisualGraphPoint(StrictBaseModel):
+    x: float
+    y: float
+    label: str = Field(..., min_length=1, max_length=60)
+    color: Literal["cyan", "orange", "emerald", "violet", "rose"] = "emerald"
+
+
+class VisualGraphShadedRegion(StrictBaseModel):
+    curve_index: int = Field(default=0, ge=0)
+    a: float
+    b: float
+    slices: int = Field(default=4, ge=1, le=24)
+    mode: Literal["smooth", "trapezoids", "simpson"] = "trapezoids"
+
+
+class VisualGraphSpec(StrictBaseModel):
+    graph_id: str = Field(..., min_length=1, max_length=32)
+    title: str = Field(..., min_length=2, max_length=120)
+    subtitle: str = Field(default="", max_length=200)
+    graph_kind: Literal["function_plot", "data_plot"] = "function_plot"
+    x_label: str = Field(default="x", max_length=40)
+    y_label: str = Field(default="y", max_length=40)
+    x_min: float = -5.0
+    x_max: float = 5.0
+    y_min: float = -5.0
+    y_max: float = 5.0
+    curves: list[VisualGraphCurve] = Field(..., min_length=1)
+    highlight_points: list[VisualGraphPoint] = Field(default_factory=list)
+    shaded_region: Optional[VisualGraphShadedRegion] = None
+    interactive_tangent_x: Optional[float] = None
+    slope_field_dy_dx: Optional[str] = None
+    plot_style: Literal["line", "scatter", "bar"] = "line"
+    key_takeaway: str = Field(default="", max_length=260)
+
+
+class LatLonPoint(StrictBaseModel):
+    lat: float = Field(..., ge=-85.0, le=85.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+
+
+class InteractiveMapMarker(StrictBaseModel):
+    marker_id: str = Field(..., min_length=1, max_length=32)
+    label: str = Field(..., min_length=1, max_length=90)
+    category: str = Field(default="Location", max_length=40)
+    lat: float = Field(..., ge=-85.0, le=85.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    description: str = Field(..., min_length=2, max_length=260)
+    exam_significance: str = Field(default="", max_length=220)
+
+
+class InteractiveMapRoute(StrictBaseModel):
+    label: str = Field(..., min_length=1, max_length=90)
+    points: list[LatLonPoint] = Field(..., min_length=2)
+    color: Literal["cyan", "orange", "emerald", "violet", "rose"] = "orange"
+
+
+class InteractiveMapZone(StrictBaseModel):
+    label: str = Field(..., min_length=1, max_length=90)
+    points: list[LatLonPoint] = Field(..., min_length=3)
+    color: Literal["cyan", "orange", "emerald", "violet", "rose"] = "emerald"
+
+
+class InteractiveMapSpec(StrictBaseModel):
+    map_id: str = Field(..., min_length=1, max_length=32)
+    title: str = Field(..., min_length=2, max_length=120)
+    region: Literal["india", "world"] = "india"
+    center_lat: float = Field(default=22.5, ge=-85.0, le=85.0)
+    center_lon: float = Field(default=79.0, ge=-180.0, le=180.0)
+    initial_zoom: float = Field(default=1.0, ge=0.5, le=8.0)
+    markers: list[InteractiveMapMarker] = Field(..., min_length=1)
+    routes: list[InteractiveMapRoute] = Field(default_factory=list)
+    zones: list[InteractiveMapZone] = Field(default_factory=list)
+    study_tip: str = Field(default="", max_length=240)
+
+
+class TopicQuickRecall(StrictBaseModel):
+    visual_mental_picture: str = Field(..., min_length=3, max_length=260)
+    when_to_use: str = Field(..., min_length=3, max_length=260)
+    mistake_to_avoid: str = Field(..., min_length=3, max_length=260)

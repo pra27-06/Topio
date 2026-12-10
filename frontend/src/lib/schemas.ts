@@ -98,6 +98,102 @@ export interface BrandingConfig {
   logo_data_url?: string | null;
 }
 
+export type PlotColor = "cyan" | "orange" | "emerald" | "violet" | "rose";
+
+export interface XYPoint {
+  x: number;
+  y: number;
+}
+
+export interface VisualGraphCurve {
+  label: string;
+  expression: string | null;
+  points: XYPoint[];
+  color: PlotColor;
+  dashed: boolean;
+}
+
+export interface VisualGraphPoint {
+  x: number;
+  y: number;
+  label: string;
+  color: PlotColor;
+}
+
+export interface VisualGraphShadedRegion {
+  curve_index: number;
+  a: number;
+  b: number;
+  slices: number;
+  mode: "smooth" | "trapezoids" | "simpson";
+}
+
+export interface VisualGraphSpec {
+  graph_id: string;
+  title: string;
+  subtitle: string;
+  graph_kind: "function_plot" | "data_plot";
+  x_label: string;
+  y_label: string;
+  x_min: number;
+  x_max: number;
+  y_min: number;
+  y_max: number;
+  curves: VisualGraphCurve[];
+  highlight_points: VisualGraphPoint[];
+  shaded_region: VisualGraphShadedRegion | null;
+  interactive_tangent_x: number | null;
+  slope_field_dy_dx: string | null;
+  plot_style: "line" | "scatter" | "bar";
+  key_takeaway: string;
+}
+
+export interface LatLonPoint {
+  lat: number;
+  lon: number;
+}
+
+export interface InteractiveMapMarker {
+  marker_id: string;
+  label: string;
+  category: string;
+  lat: number;
+  lon: number;
+  description: string;
+  exam_significance: string;
+}
+
+export interface InteractiveMapRoute {
+  label: string;
+  points: LatLonPoint[];
+  color: PlotColor;
+}
+
+export interface InteractiveMapZone {
+  label: string;
+  points: LatLonPoint[];
+  color: PlotColor;
+}
+
+export interface InteractiveMapSpec {
+  map_id: string;
+  title: string;
+  region: "india" | "world";
+  center_lat: number;
+  center_lon: number;
+  initial_zoom: number;
+  markers: InteractiveMapMarker[];
+  routes: InteractiveMapRoute[];
+  zones: InteractiveMapZone[];
+  study_tip: string;
+}
+
+export interface TopicQuickRecall {
+  visual_mental_picture: string;
+  when_to_use: string;
+  mistake_to_avoid: string;
+}
+
 // --- School Mode A Notes (OpenAI gpt-4o-mini) ---
 export interface SubtopicQuestion {
   question_text: string;
@@ -117,6 +213,9 @@ export interface SchoolSubtopic {
   tables: TableBlock[];
   diagrams: DiagramReference[];
   flowcharts: FlowchartBlock[];
+  visual_graphs?: VisualGraphSpec[];
+  interactive_maps?: InteractiveMapSpec[];
+  quick_recall?: TopicQuickRecall | null;
   subtopic_questions: SubtopicQuestion[];
 }
 
@@ -293,6 +392,9 @@ export interface CollegeTopic {
   key_terms_glossary: KeyTermGlossaryItem[];
   detailed_theory_sections: DetailedTheorySection[];
   diagram: DiagramReference | null;
+  visual_graphs?: VisualGraphSpec[];
+  interactive_maps?: InteractiveMapSpec[];
+  quick_recall?: TopicQuickRecall | null;
   derivations: CollegeDerivation[];
   solved_numericals: SolvedNumerical[];
   code_examples?: CollegeCodeExample[];
@@ -467,6 +569,7 @@ export interface CbseQuestionPaperDocument {
   paper_metadata: PaperMetadata;
   sections: CbseSection[];
   blueprint_verification: BlueprintVerification;
+  interactive_map?: InteractiveMapSpec | null;
 }
 
 export interface AssignmentDerivationStep {

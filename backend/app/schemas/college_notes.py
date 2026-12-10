@@ -1,7 +1,13 @@
 from typing import Literal, Optional
 from pydantic import Field
 
-from app.schemas.common import DiagramReference, StrictBaseModel
+from app.schemas.common import (
+    DiagramReference,
+    InteractiveMapSpec,
+    StrictBaseModel,
+    TopicQuickRecall,
+    VisualGraphSpec,
+)
 
 
 class FormulaCheatItem(StrictBaseModel):
@@ -145,6 +151,9 @@ class CollegeTopic(StrictBaseModel):
     key_terms_glossary: list[KeyTermGlossaryItem] = Field(default_factory=list)
     detailed_theory_sections: list[DetailedTheorySection] = Field(..., min_length=1)
     diagram: Optional[DiagramReference] = None
+    visual_graphs: list[VisualGraphSpec] = Field(default_factory=list)
+    interactive_maps: list[InteractiveMapSpec] = Field(default_factory=list)
+    quick_recall: Optional[TopicQuickRecall] = None
     derivations: list[CollegeDerivation] = Field(default_factory=list)
     solved_numericals: list[SolvedNumerical] = Field(default_factory=list)
     code_examples: list[CollegeCodeExample] = Field(default_factory=list)

@@ -24,12 +24,12 @@
 
 {% for sub in topic.subtopics %}
 <h3>{{ loop.index }}. {{ sub.subtopic_title }}</h3>
-<p>{{ sub.beginner_explanation }}</p>
+<p>{{ sub.beginner_explanation | format_rich_text }}</p>
 
 {% if sub.core_concepts %}
 <ul>
   {% for concept in sub.core_concepts %}
-  <li>{{ concept }}</li>
+  <li>{{ concept | format_rich_text }}</li>
   {% endfor %}
 </ul>
 {% endif %}
@@ -81,6 +81,14 @@
 </div>
 {% endfor %}
 
+{% for vg in sub.visual_graphs %}
+{{ vg | render_visual_graph_svg | safe }}
+{% endfor %}
+
+{% for im in sub.interactive_maps %}
+{{ im | render_interactive_map_svg | safe }}
+{% endfor %}
+
 {% for ex in sub.worked_examples %}
 <div class="callout-box">
   <div class="callout-title">Solved Example</div>
@@ -122,10 +130,28 @@
 <div class="callout-box">
   <div class="callout-title">Quick Check Questions (Sub-topic Practice)</div>
   {% for sq in sub.subtopic_questions %}
-  <p><strong>Q ({{ sq.marks }}M):</strong> {{ sq.question_text }}</p>
-  <p style="color: {{ theme.pdf_muted_text }};"><em>Answer:</em> {{ sq.answer_text }}</p>
+  <p><strong>Q ({{ sq.marks }}M):</strong> {{ sq.question_text | format_rich_text }}</p>
+  <p style="color: {{ theme.pdf_muted_text }};"><em>Answer:</em> {{ sq.answer_text | format_rich_text }}</p>
   {% endfor %}
 </div>
+{% if sub.quick_recall %}
+<table style="margin-top: 6px;">
+  <thead>
+    <tr>
+      <th>Visual Mental Picture</th>
+      <th>When to Use in Exam</th>
+      <th>#1 Mistake to Avoid</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{{ sub.quick_recall.visual_mental_picture | format_rich_text }}</td>
+      <td>{{ sub.quick_recall.when_to_use | format_rich_text }}</td>
+      <td style="color: #9f1239;">{{ sub.quick_recall.mistake_to_avoid | format_rich_text }}</td>
+    </tr>
+  </tbody>
+</table>
+{% endif %}
 {% endfor %}
 {% endfor %}
 

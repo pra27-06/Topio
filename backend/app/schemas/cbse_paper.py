@@ -1,7 +1,7 @@
 from typing import Literal, Optional
 from pydantic import Field
 
-from app.schemas.common import StrictBaseModel
+from app.schemas.common import InteractiveMapSpec, StrictBaseModel
 
 
 class PaperMetadata(StrictBaseModel):
@@ -115,3 +115,4 @@ class CbseQuestionPaperDocument(StrictBaseModel):
     paper_metadata: PaperMetadata
     sections: list[CbseSection] = Field(..., min_length=1)
     blueprint_verification: BlueprintVerification
+    interactive_map: Optional[InteractiveMapSpec] = None

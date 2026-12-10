@@ -101,6 +101,14 @@
 {% endif %}
 {% endif %}
 
+{% for vg in topic.visual_graphs %}
+{{ vg | render_visual_graph_svg | safe }}
+{% endfor %}
+
+{% for im in topic.interactive_maps %}
+{{ im | render_interactive_map_svg | safe }}
+{% endfor %}
+
 {% for der in topic.derivations %}
 <div class="formula-box">
   <div class="formula-label">{{ der.derivation_id }}: {{ der.title }}</div>
@@ -226,6 +234,24 @@
   <div class="callout-title">Exam Presentation Tip</div>
   <p style="margin: 0;">{{ topic.exam_writing_tip | format_rich_text }}</p>
 </div>
+{% if topic.quick_recall %}
+<table style="margin-top: 6px;">
+  <thead>
+    <tr>
+      <th>Visual Mental Picture</th>
+      <th>When to Use in Exam</th>
+      <th>#1 Mistake to Avoid</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{{ topic.quick_recall.visual_mental_picture | format_rich_text }}</td>
+      <td>{{ topic.quick_recall.when_to_use | format_rich_text }}</td>
+      <td style="color: #9f1239;">{{ topic.quick_recall.mistake_to_avoid | format_rich_text }}</td>
+    </tr>
+  </tbody>
+</table>
+{% endif %}
 {% endfor %}
 
 <h2 style="margin-top: 18px;">Possible University Exam Questions (5–7 Marks)</h2>

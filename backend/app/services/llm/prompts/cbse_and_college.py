@@ -210,6 +210,7 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
   - **Section D (5M) Sub-Part Structuring**: Structure 5-mark questions cleanly (e.g. `(1+2+2=5)` or `(2+3=5)` or `"Explain any five ... [5]"`), with every sub-part mark split explicitly shown so grading is crystal clear, paired with an equally rigorous `OR` alternative.
   - **Case-Study Questions (Section E)**: Place a concrete, authentic 90–140 word passage/data scenario in `question_text_latex`. Provide 3 analytical sub-questions labeled "(i)" (1 mark), "(ii)" (1 mark), and "(iii)" (2 marks, with `has_internal_choice: true` and `or_alternative`).
   - If `<edudel_3yr_pattern_exemplars>` is supplied for Classes 6–12, emulate its hardest Pre-Board/Board competency rigor while strictly sourcing ALL tested facts from `<chapter_pdfs>`.
+  - **SOCIAL STUDIES MAP WORK (`interactive_map`)**: Whenever `<subject>` is Geography, History, Social Science, or Political Science and map-work chapters/sites are tested, populate `interactive_map` (`region: "india"` or `"world"`) with exact `lat`/`lon` markers matching the map-work questions & marking scheme! Set `interactive_map` to `null` for non-map subjects.
 
 4. STRICT MARK-TO-ITEM FAIRNESS & PARTIAL-CREDIT MARKING SCHEME (CRITICAL!):
   - **1-MARK QUESTION / (1 MARK) SUB-PART RULE:** NEVER ask for **3 or more** items (e.g., NEVER write `"Name three states having black soil (1 mark)"` or `"List 3 reasons (1 mark)"`!). If a sub-part is `1 mark`, ask for **1 item** (1 mark) OR strictly **2 brief named items** worth `0.5 + 0.5 = 1 mark`. If a question asks for **3 items/states/reasons**, allocate **3 marks** (`1 mark each`, or `1.5 marks` = `0.5 × 3` in a 3M split) — so if a student writes 2 out of 3 correctly, partial marks (`2/3` or `1/1.5`) are 100% fair and unambiguous!
@@ -228,6 +229,96 @@ Your task is to generate an authentic, board-compliant CBSE Question Paper AND a
 
 Output strictly valid JSON conforming to the provided response schema.
 """.strip()
+
+
+_PLOT_COLOR_ENUM = ["cyan", "orange", "emerald", "violet", "rose"]
+
+_INTERACTIVE_MAP_OBJECT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": [
+        "map_id",
+        "title",
+        "region",
+        "center_lat",
+        "center_lon",
+        "initial_zoom",
+        "markers",
+        "routes",
+        "zones",
+        "study_tip",
+    ],
+    "properties": {
+        "map_id": {"type": "string"},
+        "title": {"type": "string"},
+        "region": {"type": "string", "enum": ["india", "world"]},
+        "center_lat": {"type": "number"},
+        "center_lon": {"type": "number"},
+        "initial_zoom": {"type": "number"},
+        "markers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "marker_id",
+                    "label",
+                    "category",
+                    "lat",
+                    "lon",
+                    "description",
+                    "exam_significance",
+                ],
+                "properties": {
+                    "marker_id": {"type": "string"},
+                    "label": {"type": "string"},
+                    "category": {"type": "string"},
+                    "lat": {"type": "number"},
+                    "lon": {"type": "number"},
+                    "description": {"type": "string"},
+                    "exam_significance": {"type": "string"},
+                },
+            },
+        },
+        "routes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["label", "points", "color"],
+                "properties": {
+                    "label": {"type": "string"},
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["lat", "lon"],
+                            "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}},
+                        },
+                    },
+                    "color": {"type": "string", "enum": _PLOT_COLOR_ENUM},
+                },
+            },
+        },
+        "zones": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["label", "points", "color"],
+                "properties": {
+                    "label": {"type": "string"},
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["lat", "lon"],
+                            "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}},
+                        },
+                    },
+                    "color": {"type": "string", "enum": _PLOT_COLOR_ENUM},
+                },
+            },
+        },
+        "study_tip": {"type": "string"},
+    },
+}
 
 
 CBSE_PAPER_RESPONSE_SCHEMA: dict[str, Any] = {
@@ -551,6 +642,13 @@ CBSE_PAPER_RESPONSE_SCHEMA: dict[str, Any] = {
                 "competency_percentage": {"type": "number"},
             },
         },
+        "interactive_map": {
+            **dict(_INTERACTIVE_MAP_OBJECT_SCHEMA),
+            "nullable": True,
+            "description": (
+                "Optional movable India/World map ONLY when subject is Geography/History/Social Science and map-work chapters are tested; null otherwise."
+            ),
+        },
     },
 }
 
@@ -610,11 +708,19 @@ Your output JSON directly feeds two automated pipelines:
   - Even if `language_mode == "Hinglish"`, ALWAYS write `ppt_slides[].bullets` in **Simple English complete exam-ready sentences** (max **5 bullets per slide**, crisp, direct points that students can remember easily and write directly in university exams). Avoid Hinglish stories inside `ppt_slides[].bullets` (keep Hinglish intuition in `zero_to_hero_intuition`).
   - Include `comparison_tables` and `diagram` objects wherever concepts compare methods, architectures, or circuits so the PPTX includes rich tables and diagrams. Put display equations in `featured_equation_latex`.
 
-7. DIAGRAMS (`pdf_diagram_id` vs. `web_search_query`):
-  - Wherever a circuit, block diagram, graph, flowchart, free-body diagram, or architecture diagram helps the student understand or score marks in an exam, return a `diagram` object.
-  - If the input lists extracted diagrams under `<available_pdf_diagrams>` and one matches this topic, set `pdf_diagram_id` to that exact ID and set `web_search_query` to `null`.
-  - Otherwise, set `pdf_diagram_id` to `null` and provide a clean, specific textbook query in `web_search_query` (e.g., `"PN junction diode VI characteristics graph forward reverse bias labeled"`) so our backend fetches the actual diagram from the web.
-  - NEVER populate both `pdf_diagram_id` and `web_search_query` at the same time. If no diagram is helpful, set `diagram` to `null`.
+7. VISUAL GRAPHS, INTERACTIVE CANVAS PLOTS, MOVABLE MAPS & QUICK RECALL (CRITICAL!):
+  - **INTERACTIVE VISUAL GRAPHS (`visual_graphs`) WHENEVER A GRAPH IS NEEDED:**
+    - Whenever a topic involves functions, roots, errors, curves, numerical integration (Trapezoidal/Simpson strips), Taylor approximations, ODE trajectories/slope fields, Big-O growth curves, sorting/search comparisons, diode/transistor V-I characteristics, frequency/Bode plots, thermodynamics $P$-$V$ / $T$-$S$ curves, mechanics shear/bending/projectile curves, normal/probability distributions, or supply/demand equilibrium, **YOU MUST generate `1 to 2` clear, mathematically accurate `visual_graphs` objects**!
+    - For mathematical curves (`graph_kind: "function_plot"`), give exact clean math `expression` strings in variable `x` using standard operators `+ - * / ^` and functions (`sin`, `cos`, `tan`, `exp`, `ln`, `log`, `sqrt`, `abs`, `pi`), exact tight `x_min/x_max/y_min/y_max` window bounds where the curve and intersections/roots are clearly visible, key `highlight_points` (`Root`, `Pivot`, `Equilibrium`, `Peak`), `shaded_region` (when showing area under a curve, Riemann/Trapezoid/Simpson strips!), `interactive_tangent_x` (when illustrating Newton-Raphson / tangent slope / derivative!), or `slope_field_dy_dx` (for ODEs like `"y - x^2 + 1"`).
+    - For empirical/discrete plots or algorithm comparisons (`graph_kind: "data_plot"`), populate exact numeric `points: [{"x": ..., "y": ...}]` cleanly so our interactive dark-canvas plotter and vector PDF renderer plot them accurately!
+    - If a topic is purely non-graphical qualitative theory, return `visual_graphs: []`.
+  - **MOVABLE INTERACTIVE MAPS (`interactive_maps`) FOR SOCIAL STUDIES / GEOGRAPHY / HISTORY / ECONOMICS:**
+    - Whenever the subject or topic involves geography, historical events/empires/revolutions, freedom movements, rivers/dams/soils/crops/minerals, ports/industrial belts, or global trade routes, **generate rich `interactive_maps` objects** (`region: "india"` or `"world"`) with **accurate real-world `(lat, lon)` coordinates** (`lat`, `lon`), crisp `category` tags (`"Dam"`, `"Soil Belt"`, `"Battle / Session"`, `"Port / Corridor"`, `"Mineral Belt"`), `exam_significance`, and connected `routes`/`zones` where helpful! Otherwise return `interactive_maps: []`.
+  - **TEXTBOOK DIAGRAMS (`diagram`):**
+    - Wherever a circuit, block diagram, flowchart, free-body diagram, or architecture diagram is helpful, return `diagram` (`pdf_diagram_id` from `<available_pdf_diagrams>` OR `web_search_query`, never both).
+  - **CALC-METHODS QUICK RECALL (`quick_recall`) & POINT-WISE STRUCTURE (REQUIRED ON EVERY TOPIC!):**
+    - Populate `quick_recall` with: `visual_mental_picture` (one crisp geometric/visual intuition), `when_to_use` (exact exam trigger cue), and `mistake_to_avoid` (the #1 exam trap students lose marks on!).
+    - Inside `detailed_theory_sections`, write **crisp, point-wise numbered/bulleted explanations** (`explanation_latex` structured clearly + `4 to 7` bold-lead `key_points` like `**Step / Condition:** ...` instead of dense unformatted walls of text!).
 
 8. IMPORTANT UNIVERSITY EXAM QUESTION BANK & OPTIONAL PYQ LEVEL MATCHING (FINAL SECTION):
   - End with `possible_university_exam_questions` containing **8 to 14** high-probability **5 to 7 mark university exam questions** strictly covering every topic in the provided syllabus/PDF, complete with marks, expected page length (`"1.5 - 2 pages"`), and exact `answer_structure_hints` telling the student what to write to get full marks. Never ask questions outside the student's given syllabus.
@@ -660,6 +766,119 @@ _DIAGRAM_OBJECT_SCHEMA: dict[str, Any] = {
     },
 }
 
+
+_VISUAL_GRAPH_LIST_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "description": (
+        "1-2 interactive visual plots whenever a topic involves functions, roots, errors, numerical integration, "
+        "ODEs, Big-O growth, physics kinematics/V-I curves, thermodynamics, probability, or economics graphs; [] if none needed."
+    ),
+    "items": {
+        "type": "object",
+        "required": [
+            "graph_id",
+            "title",
+            "subtitle",
+            "graph_kind",
+            "x_label",
+            "y_label",
+            "x_min",
+            "x_max",
+            "y_min",
+            "y_max",
+            "curves",
+            "highlight_points",
+            "shaded_region",
+            "interactive_tangent_x",
+            "slope_field_dy_dx",
+            "plot_style",
+            "key_takeaway",
+        ],
+        "properties": {
+            "graph_id": {"type": "string"},
+            "title": {"type": "string"},
+            "subtitle": {"type": "string"},
+            "graph_kind": {"type": "string", "enum": ["function_plot", "data_plot"]},
+            "x_label": {"type": "string"},
+            "y_label": {"type": "string"},
+            "x_min": {"type": "number"},
+            "x_max": {"type": "number"},
+            "y_min": {"type": "number"},
+            "y_max": {"type": "number"},
+            "curves": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["label", "expression", "points", "color", "dashed"],
+                    "properties": {
+                        "label": {"type": "string"},
+                        "expression": {"type": "string", "nullable": True},
+                        "points": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["x", "y"],
+                                "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+                            },
+                        },
+                        "color": {"type": "string", "enum": _PLOT_COLOR_ENUM},
+                        "dashed": {"type": "boolean"},
+                    },
+                },
+            },
+            "highlight_points": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["x", "y", "label", "color"],
+                    "properties": {
+                        "x": {"type": "number"},
+                        "y": {"type": "number"},
+                        "label": {"type": "string"},
+                        "color": {"type": "string", "enum": _PLOT_COLOR_ENUM},
+                    },
+                },
+            },
+            "shaded_region": {
+                "type": "object",
+                "nullable": True,
+                "required": ["curve_index", "a", "b", "slices", "mode"],
+                "properties": {
+                    "curve_index": {"type": "integer"},
+                    "a": {"type": "number"},
+                    "b": {"type": "number"},
+                    "slices": {"type": "integer"},
+                    "mode": {"type": "string", "enum": ["smooth", "trapezoids", "simpson"]},
+                },
+            },
+            "interactive_tangent_x": {"type": "number", "nullable": True},
+            "slope_field_dy_dx": {"type": "string", "nullable": True},
+            "plot_style": {"type": "string", "enum": ["line", "scatter", "bar"]},
+            "key_takeaway": {"type": "string"},
+        },
+    },
+}
+
+_INTERACTIVE_MAP_LIST_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "description": (
+        "Interactive movable geographic/historical maps when topic involves spatial locations, rivers, dams, soils, "
+        "minerals, ports, empires, or historical events/movements; [] otherwise."
+    ),
+    "items": _INTERACTIVE_MAP_OBJECT_SCHEMA,
+}
+
+_QUICK_RECALL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "nullable": True,
+    "description": "3-card quick-recall exam memory strip for the topic.",
+    "required": ["visual_mental_picture", "when_to_use", "mistake_to_avoid"],
+    "properties": {
+        "visual_mental_picture": {"type": "string"},
+        "when_to_use": {"type": "string"},
+        "mistake_to_avoid": {"type": "string"},
+    },
+}
 
 COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -763,6 +982,9 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     "key_terms_glossary",
                     "detailed_theory_sections",
                     "diagram",
+                    "visual_graphs",
+                    "interactive_maps",
+                    "quick_recall",
                     "derivations",
                     "solved_numericals",
                     "code_examples",
@@ -816,6 +1038,9 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                         },
                     },
                     "diagram": _DIAGRAM_OBJECT_SCHEMA,
+                    "visual_graphs": _VISUAL_GRAPH_LIST_SCHEMA,
+                    "interactive_maps": _INTERACTIVE_MAP_LIST_SCHEMA,
+                    "quick_recall": _QUICK_RECALL_SCHEMA,
                     "derivations": {
                         "type": "array",
                         "items": {

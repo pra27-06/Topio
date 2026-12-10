@@ -164,6 +164,246 @@ def _normalize_flowchart_block(raw: Any) -> dict[str, Any] | None:
     }
 
 
+_ALLOWED_PLOT_COLORS = {"cyan", "orange", "emerald", "violet", "rose"}
+
+
+def _normalize_plot_color(val: Any, default: str = "cyan") -> str:
+    low = _to_str(val, default=default).lower()
+    if low in _ALLOWED_PLOT_COLORS:
+        return low
+    alias = {
+        "blue": "cyan",
+        "sky": "cyan",
+        "green": "emerald",
+        "teal": "emerald",
+        "red": "rose",
+        "pink": "rose",
+        "purple": "violet",
+        "indigo": "violet",
+        "amber": "orange",
+        "yellow": "orange",
+        "gold": "orange",
+    }
+    return alias.get(low, default)
+
+
+def _to_float(val: Any, *, default: float = 0.0, min_val: float | None = None, max_val: float | None = None) -> float:
+    try:
+        num = float(val)
+        if num != num:  # NaN
+            num = default
+    except Exception:
+        num = default
+    if min_val is not None:
+        num = max(min_val, num)
+    if max_val is not None:
+        num = min(max_val, num)
+    return num
+
+
+def _normalize_visual_graph(raw: Any, fallback_idx: int = 1) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    curves_out: list[dict[str, Any]] = []
+    default_colors = ["cyan", "orange", "emerald", "violet", "rose"]
+    for c_idx, raw_c in enumerate(_to_list(raw.get("curves"))):
+        if not isinstance(raw_c, dict):
+            continue
+        expr = _to_opt_str(raw_c.get("expression"))
+        pts_out: list[dict[str, float]] = []
+        for p in _to_list(raw_c.get("points")):
+            if isinstance(p, dict) and p.get("x") is not None and p.get("y") is not None:
+                pts_out.append({"x": _to_float(p.get("x")), "y": _to_float(p.get("y"))})
+            elif isinstance(p, (list, tuple)) and len(p) >= 2:
+                pts_out.append({"x": _to_float(p[0]), "y": _to_float(p[1])})
+        if not expr and not pts_out:
+            continue
+        curves_out.append(
+            {
+                "label": _to_str(raw_c.get("label"), max_len=80, default=f"Curve {c_idx + 1}"),
+                "expression": expr,
+                "points": pts_out,
+                "color": _normalize_plot_color(raw_c.get("color"), default_colors[c_idx % len(default_colors)]),
+                "dashed": bool(raw_c.get("dashed", False)),
+            }
+        )
+    if not curves_out:
+        return None
+
+    x_min = _to_float(raw.get("x_min"), default=-5.0)
+    x_max = _to_float(raw.get("x_max"), default=5.0)
+    if x_max <= x_min:
+        x_max = x_min + 4.0
+    y_min = _to_float(raw.get("y_min"), default=-5.0)
+    y_max = _to_float(raw.get("y_max"), default=5.0)
+    if y_max <= y_min:
+        y_max = y_min + 4.0
+
+    pts_hi: list[dict[str, Any]] = []
+    for hp in _to_list(raw.get("highlight_points")):
+        if not isinstance(hp, dict) or hp.get("x") is None or hp.get("y") is None:
+            continue
+        pts_hi.append(
+            {
+                "x": _to_float(hp.get("x")),
+                "y": _to_float(hp.get("y")),
+                "label": _to_str(hp.get("label"), max_len=60, default="Point"),
+                "color": _normalize_plot_color(hp.get("color"), "emerald"),
+            }
+        )
+
+    shaded_out = None
+    raw_sh = raw.get("shaded_region")
+    if isinstance(raw_sh, dict) and raw_sh.get("a") is not None and raw_sh.get("b") is not None:
+        sh_mode = _to_str(raw_sh.get("mode"), default="trapezoids").lower()
+        if sh_mode not in ("smooth", "trapezoids", "simpson"):
+            sh_mode = "trapezoids"
+        shaded_out = {
+            "curve_index": _to_int(raw_sh.get("curve_index"), default=0, min_val=0, max_val=len(curves_out) - 1),
+            "a": _to_float(raw_sh.get("a")),
+            "b": _to_float(raw_sh.get("b")),
+            "slices": _to_int(raw_sh.get("slices"), default=4, min_val=1, max_val=24),
+            "mode": sh_mode,
+        }
+
+    gkind = _to_str(raw.get("graph_kind"), default="function_plot").lower()
+    if gkind not in ("function_plot", "data_plot"):
+        gkind = "function_plot" if any(c["expression"] for c in curves_out) else "data_plot"
+    pstyle = _to_str(raw.get("plot_style"), default="line").lower()
+    if pstyle not in ("line", "scatter", "bar"):
+        pstyle = "line"
+    tangent_x = None
+    if raw.get("interactive_tangent_x") is not None:
+        tangent_x = _to_float(raw.get("interactive_tangent_x"))
+
+    return {
+        "graph_id": _to_str(raw.get("graph_id"), max_len=32, default=f"GR-{fallback_idx:02d}"),
+        "title": _to_str(raw.get("title"), max_len=120, default="Visual Graph"),
+        "subtitle": _to_str(raw.get("subtitle"), max_len=200, default=""),
+        "graph_kind": gkind,
+        "x_label": _to_str(raw.get("x_label"), max_len=40, default="x"),
+        "y_label": _to_str(raw.get("y_label"), max_len=40, default="y"),
+        "x_min": x_min,
+        "x_max": x_max,
+        "y_min": y_min,
+        "y_max": y_max,
+        "curves": curves_out,
+        "highlight_points": pts_hi,
+        "shaded_region": shaded_out,
+        "interactive_tangent_x": tangent_x,
+        "slope_field_dy_dx": _to_opt_str(raw.get("slope_field_dy_dx")),
+        "plot_style": pstyle,
+        "key_takeaway": _to_str(raw.get("key_takeaway"), max_len=260, default=""),
+    }
+
+
+def _normalize_lat_lon_list(raw_pts: Any) -> list[dict[str, float]]:
+    out: list[dict[str, float]] = []
+    for p in _to_list(raw_pts):
+        if isinstance(p, dict) and p.get("lat") is not None and p.get("lon") is not None:
+            out.append(
+                {
+                    "lat": _to_float(p.get("lat"), min_val=-85.0, max_val=85.0),
+                    "lon": _to_float(p.get("lon"), min_val=-180.0, max_val=180.0),
+                }
+            )
+        elif isinstance(p, (list, tuple)) and len(p) >= 2:
+            out.append(
+                {
+                    "lat": _to_float(p[0], min_val=-85.0, max_val=85.0),
+                    "lon": _to_float(p[1], min_val=-180.0, max_val=180.0),
+                }
+            )
+    return out
+
+
+def _normalize_interactive_map(raw: Any, fallback_idx: int = 1) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    markers_out: list[dict[str, Any]] = []
+    for m_idx, rm in enumerate(_to_list(raw.get("markers")), start=1):
+        if not isinstance(rm, dict) or rm.get("lat") is None or rm.get("lon") is None:
+            continue
+        desc = _to_str(rm.get("description"), max_len=260, default="Key syllabus location")
+        if len(desc) < 2:
+            desc = "Key syllabus location"
+        markers_out.append(
+            {
+                "marker_id": _to_str(rm.get("marker_id"), max_len=32, default=f"MK-{m_idx:02d}"),
+                "label": _to_str(rm.get("label"), max_len=90, default=f"Location {m_idx}"),
+                "category": _to_str(rm.get("category"), max_len=40, default="Location"),
+                "lat": _to_float(rm.get("lat"), min_val=-85.0, max_val=85.0),
+                "lon": _to_float(rm.get("lon"), min_val=-180.0, max_val=180.0),
+                "description": desc,
+                "exam_significance": _to_str(rm.get("exam_significance"), max_len=220, default=""),
+            }
+        )
+    if not markers_out:
+        return None
+
+    routes_out = []
+    for rr in _to_list(raw.get("routes")):
+        if not isinstance(rr, dict):
+            continue
+        pts = _normalize_lat_lon_list(rr.get("points"))
+        if len(pts) >= 2:
+            routes_out.append(
+                {
+                    "label": _to_str(rr.get("label"), max_len=90, default="Route"),
+                    "points": pts,
+                    "color": _normalize_plot_color(rr.get("color"), "orange"),
+                }
+            )
+
+    zones_out = []
+    for rz in _to_list(raw.get("zones")):
+        if not isinstance(rz, dict):
+            continue
+        pts = _normalize_lat_lon_list(rz.get("points"))
+        if len(pts) >= 3:
+            zones_out.append(
+                {
+                    "label": _to_str(rz.get("label"), max_len=90, default="Region"),
+                    "points": pts,
+                    "color": _normalize_plot_color(rz.get("color"), "emerald"),
+                }
+            )
+
+    region = _to_str(raw.get("region"), default="india").lower()
+    if region not in ("india", "world"):
+        region = "india"
+    default_lat = 22.5 if region == "india" else 20.0
+    default_lon = 79.0 if region == "india" else 10.0
+
+    return {
+        "map_id": _to_str(raw.get("map_id"), max_len=32, default=f"MAP-{fallback_idx:02d}"),
+        "title": _to_str(raw.get("title"), max_len=120, default="Interactive Study Map"),
+        "region": region,
+        "center_lat": _to_float(raw.get("center_lat"), default=default_lat, min_val=-85.0, max_val=85.0),
+        "center_lon": _to_float(raw.get("center_lon"), default=default_lon, min_val=-180.0, max_val=180.0),
+        "initial_zoom": _to_float(raw.get("initial_zoom"), default=1.0, min_val=0.5, max_val=8.0),
+        "markers": markers_out,
+        "routes": routes_out,
+        "zones": zones_out,
+        "study_tip": _to_str(raw.get("study_tip"), max_len=240, default=""),
+    }
+
+
+def _normalize_quick_recall(raw: Any) -> dict[str, str] | None:
+    if not isinstance(raw, dict):
+        return None
+    pic = _to_str(raw.get("visual_mental_picture"), max_len=260)
+    when = _to_str(raw.get("when_to_use"), max_len=260)
+    mistake = _to_str(raw.get("mistake_to_avoid"), max_len=260)
+    if len(pic) >= 3 and len(when) >= 3 and len(mistake) >= 3:
+        return {
+            "visual_mental_picture": pic,
+            "when_to_use": when,
+            "mistake_to_avoid": mistake,
+        }
+    return None
+
+
 def _normalize_language(val: Any, *, default: str = "Formal English") -> str:
     s = _to_str(val).lower()
     if "hinglish" in s:
@@ -304,6 +544,17 @@ def normalize_school_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
                     "tables": tables_out,
                     "diagrams": diagrams_out,
                     "flowcharts": flowcharts_out,
+                    "visual_graphs": [
+                        vg
+                        for idx_g, raw_vg in enumerate(_to_list(raw_sub.get("visual_graphs")), start=1)
+                        if (vg := _normalize_visual_graph(raw_vg, idx_g))
+                    ],
+                    "interactive_maps": [
+                        im
+                        for idx_m, raw_im in enumerate(_to_list(raw_sub.get("interactive_maps")), start=1)
+                        if (im := _normalize_interactive_map(raw_im, idx_m))
+                    ],
+                    "quick_recall": _normalize_quick_recall(raw_sub.get("quick_recall")),
                     "subtopic_questions": sub_qs_out,
                 }
             )
@@ -537,6 +788,17 @@ def normalize_college_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
             if isinstance(s, dict)
         ]
         t["diagram"] = _normalize_diagram_ref(t.get("diagram"))
+        t["visual_graphs"] = [
+            vg
+            for idx_g, raw_vg in enumerate(_to_list(t.get("visual_graphs")), start=1)
+            if (vg := _normalize_visual_graph(raw_vg, idx_g))
+        ]
+        t["interactive_maps"] = [
+            im
+            for idx_m, raw_im in enumerate(_to_list(t.get("interactive_maps")), start=1)
+            if (im := _normalize_interactive_map(raw_im, idx_m))
+        ]
+        t["quick_recall"] = _normalize_quick_recall(t.get("quick_recall"))
         t["derivations"] = _to_list(t.get("derivations"))
         t["solved_numericals"] = _to_list(t.get("solved_numericals"))
         t["comparison_tables"] = _to_list(t.get("comparison_tables"))
@@ -725,6 +987,7 @@ def normalize_cbse_paper_dict(data: dict[str, Any]) -> dict[str, Any]:
         sections.append(sec_copy)
     if out.get("sections") is not None:
         out["sections"] = sections
+    out["interactive_map"] = _normalize_interactive_map(out.get("interactive_map"))
     return out
 
 

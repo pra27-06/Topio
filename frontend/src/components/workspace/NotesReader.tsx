@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  BookOpen,
   CheckSquare,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   FileCheck2,
   Lightbulb,
@@ -10,13 +13,17 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { InteractiveMapStudio } from "@/components/workspace/InteractiveMapStudio";
 import { MathText } from "@/components/workspace/MathText";
+import { VisualGraphCanvas } from "@/components/workspace/VisualGraphCanvas";
 import { resolveDiagramImageUrl } from "@/lib/api-client";
 import type {
+  CollegeDerivation,
   CollegeNotesDocument,
   DiagramAsset,
   DiagramReference,
   SchoolNotesDocument,
+  TopicQuickRecall,
 } from "@/lib/schemas";
 
 function resolveDiagramUrl(
@@ -75,6 +82,88 @@ function ToggleAnswer({
   );
 }
 
+function QuickRecallStrip({ recall }: { recall: TopicQuickRecall }) {
+  return (
+    <div className="grid gap-2.5 md:grid-cols-3">
+      <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-3 text-xs">
+        <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-sky-900">
+          Visual Mental Picture
+        </div>
+        <p className="leading-relaxed text-slate-800">
+          <MathText text={recall.visual_mental_picture} />
+        </p>
+      </div>
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-3 text-xs">
+        <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-900">
+          When to Use in Exam
+        </div>
+        <p className="leading-relaxed text-slate-800">
+          <MathText text={recall.when_to_use} />
+        </p>
+      </div>
+      <div className="rounded-xl border border-rose-200 bg-rose-50/75 p-3 text-xs">
+        <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-rose-900">
+          #1 Mistake to Avoid
+        </div>
+        <p className="leading-relaxed text-slate-800">
+          <MathText text={recall.mistake_to_avoid} />
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function CollapsibleDerivationCard({ der }: { der: CollegeDerivation }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="space-y-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/55 p-3.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-bold text-amber-950">
+          Exam Theory Proof · {der.derivation_id}: {der.title}
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-white"
+        >
+          {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          {open ? "Hide Proof" : `Expand Proof (${der.steps.length} Steps)`}
+        </button>
+      </div>
+      <p className="text-slate-700">
+        <strong>Goal:</strong> <MathText text={der.goal_statement} />
+      </p>
+      {open && (
+        <>
+          <div className="rounded-lg bg-white/85 px-3 py-1.5">
+            <MathText text={der.starting_equation_latex} display />
+          </div>
+          {der.steps.map((st) => (
+            <div
+              key={st.step_number}
+              className="rounded-r-lg border-l-2 border-amber-500 bg-white/65 py-1.5 pl-3 pr-2 text-slate-800"
+            >
+              <div className="font-semibold">
+                <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] text-amber-900">
+                  {String(st.step_number).padStart(2, "0")}
+                </span>
+                {st.step_heading} ({st.operation_applied})
+              </div>
+              <p className="mt-0.5 text-slate-600">
+                <MathText text={st.explanation} />
+              </p>
+              <MathText text={st.equation_latex} display />
+            </div>
+          ))}
+          <div className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-bold">
+            Final Result: <MathText text={der.final_result_latex} display />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function NotesReader({
   doc,
   diagrams,
@@ -90,6 +179,7 @@ export function NotesReader({
 }) {
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [collegeTab, setCollegeTab] = useState<"notes" | "questions">("notes");
+  const [focusTopicIdx, setFocusTopicIdx] = useState<number | null>(null);
   const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
   const [textScale, setTextScale] = useState<"normal" | "large" | "xlarge">("normal");
 
@@ -249,6 +339,14 @@ export function NotesReader({
                   );
                 })}
 
+                {(sub.visual_graphs ?? []).map((vg, gi) => (
+                  <VisualGraphCanvas key={vg.graph_id || gi} spec={vg} />
+                ))}
+
+                {(sub.interactive_maps ?? []).map((im, mi) => (
+                  <InteractiveMapStudio key={im.map_id || mi} spec={im} />
+                ))}
+
                 {sub.worked_examples.map((ex, ei) => (
                   <div
                     key={ei}
@@ -311,6 +409,8 @@ export function NotesReader({
                     </div>
                   ))}
                 </div>
+
+                {sub.quick_recall && <QuickRecallStrip recall={sub.quick_recall} />}
               </div>
             ))}
           </section>
@@ -492,16 +592,32 @@ export function NotesReader({
             </button>
           </div>
 
-          {onGenerateTestPaper && (
-            <button
-              type="button"
-              onClick={onGenerateTestPaper}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
-            >
-              <FileCheck2 className="h-3.5 w-3.5" />
-              Generate Test Paper
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onGenerateTestPaper && (
+              <button
+                type="button"
+                onClick={onGenerateTestPaper}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+                Generate Test Paper
+              </button>
+            )}
+            {collegeTab === "notes" && doc.topics.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setFocusTopicIdx((prev) => (prev === null ? 0 : null))}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  focusTopicIdx !== null
+                    ? "border-orange-300 bg-orange-50 text-orange-900"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                {focusTopicIdx !== null ? "Show All Topics" : "Topic-by-Topic Studio"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -577,54 +693,99 @@ export function NotesReader({
         </section>
       )}
 
-      {doc.topics.map((topic) => {
+      {doc.topics.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFocusTopicIdx(null)}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+              focusTopicIdx === null
+                ? "bg-slate-900 text-white"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            All Topics ({doc.topics.length})
+          </button>
+          {doc.topics.map((t, idx) => (
+            <button
+              key={t.topic_id}
+              type="button"
+              onClick={() => setFocusTopicIdx(idx)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                focusTopicIdx === idx
+                  ? "bg-orange-600 text-white"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {t.topic_id}: {t.topic_title.length > 26 ? `${t.topic_title.slice(0, 26)}…` : t.topic_title}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {(focusTopicIdx !== null
+        ? [doc.topics[Math.min(focusTopicIdx, doc.topics.length - 1)]].filter(Boolean)
+        : doc.topics
+      ).map((topic) => {
         const diagUrl = resolveDiagramUrl(topic.diagram, diagrams, combinedHash, requestHash);
         return (
           <section
             key={topic.topic_id}
-            className="space-y-3 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-xs"
+            className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-xs"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-extrabold text-slate-900">
-                {topic.topic_id}: {topic.topic_title}
-              </h2>
-              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800">
-                5–7 Mark Depth
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-1">
+                <span className="inline-block rounded-md bg-orange-100 px-2 py-0.5 font-mono text-[10px] font-bold text-orange-900">
+                  {topic.topic_id} · Scope: {topic.scope_size}
+                </span>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  {topic.topic_title}
+                </h2>
+              </div>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900">
+                5–7 Mark Exam Depth
               </span>
             </div>
 
-            <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-3 text-xs text-slate-800">
-              <div className="mb-1 font-bold text-sky-950">Zero-to-Hero Intuition</div>
-              <MathText text={topic.zero_to_hero_intuition} />
-            </div>
-
-            <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-xs text-slate-900">
-              <div className="mb-1 font-bold text-violet-950">Exact Textbook Definition</div>
+            <div className="rounded-xl border border-violet-200 bg-violet-50/75 p-3.5 text-xs text-slate-900">
+              <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-violet-900">
+                Exact Exam Definition (Write This for Definition Marks)
+              </div>
               <MathText text={topic.textbook_definition} />
             </div>
 
+            <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-3 text-xs text-slate-800">
+              <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-950">
+                <Lightbulb className="h-3.5 w-3.5 text-sky-600" />
+                Zero-to-Hero Intuition
+              </div>
+              <MathText text={topic.zero_to_hero_intuition} />
+            </div>
+
             {topic.key_terms_glossary.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {topic.key_terms_glossary.map((g, gi) => (
                   <div
                     key={gi}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px]"
+                    className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs"
                   >
-                    <strong className="text-slate-900">{g.term}:</strong>{" "}
-                    <span className="text-slate-700">{g.simple_meaning}</span>
+                    <div className="font-bold text-slate-900">{g.term}</div>
+                    <div className="mt-0.5 text-[11px] leading-relaxed text-slate-700">
+                      <MathText text={g.simple_meaning} />
+                    </div>
                   </div>
                 ))}
               </div>
             )}
 
             {topic.detailed_theory_sections.map((sec, si) => (
-              <div key={si} className="space-y-1.5">
-                <h3 className="text-sm font-bold text-slate-900">{sec.heading}</h3>
-                <p className="text-xs leading-relaxed text-slate-700">
+              <div key={si} className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">
+                <h3 className="text-sm font-extrabold text-slate-900">{sec.heading}</h3>
+                <div className="text-xs leading-relaxed text-slate-700">
                   <MathText text={sec.explanation_latex} />
-                </p>
+                </div>
                 {sec.key_points.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-slate-800">
                     {sec.key_points.map((kp, ki) => (
                       <li key={ki}>
                         <MathText text={kp} />
@@ -633,6 +794,14 @@ export function NotesReader({
                   </ul>
                 )}
               </div>
+            ))}
+
+            {(topic.visual_graphs ?? []).map((vg, gi) => (
+              <VisualGraphCanvas key={vg.graph_id || gi} spec={vg} />
+            ))}
+
+            {(topic.interactive_maps ?? []).map((im, mi) => (
+              <InteractiveMapStudio key={im.map_id || mi} spec={im} />
             ))}
 
             {diagUrl && topic.diagram && (
@@ -650,37 +819,7 @@ export function NotesReader({
             )}
 
             {topic.derivations.map((der) => (
-              <div
-                key={der.derivation_id}
-                className="space-y-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/55 p-3.5 text-xs"
-              >
-                <div className="font-bold text-amber-950">
-                  {der.derivation_id}: {der.title}
-                </div>
-                <p className="text-slate-700">
-                  <strong>Goal:</strong> <MathText text={der.goal_statement} />
-                </p>
-                <div className="rounded-lg bg-white/80 px-3 py-1.5">
-                  <MathText text={der.starting_equation_latex} display />
-                </div>
-                {der.steps.map((st) => (
-                  <div
-                    key={st.step_number}
-                    className="border-l-2 border-amber-400 pl-3 text-slate-800"
-                  >
-                    <div className="font-semibold">
-                      Step {st.step_number}: {st.step_heading} ({st.operation_applied})
-                    </div>
-                    <p className="text-slate-600">
-                      <MathText text={st.explanation} />
-                    </p>
-                    <MathText text={st.equation_latex} display />
-                  </div>
-                ))}
-                <div className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-bold">
-                  Final Result: <MathText text={der.final_result_latex} display />
-                </div>
-              </div>
+              <CollapsibleDerivationCard key={der.derivation_id} der={der} />
             ))}
 
             {topic.solved_numericals.map((num) => (
@@ -855,12 +994,38 @@ export function NotesReader({
               </div>
             )}
 
+            {topic.quick_recall && <QuickRecallStrip recall={topic.quick_recall} />}
+
             <div className="rounded-xl bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950">
               <strong>Exam Presentation Tip:</strong> <MathText text={topic.exam_writing_tip} />
             </div>
           </section>
         );
       })}
+
+      {focusTopicIdx !== null && doc.topics.length > 1 && (
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 shadow-xs">
+          <button
+            type="button"
+            disabled={focusTopicIdx <= 0}
+            onClick={() => setFocusTopicIdx((i) => Math.max(0, (i ?? 0) - 1))}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Prev Topic
+          </button>
+          <span className="rounded-full bg-slate-100 px-3 py-1 font-mono text-[11px] font-bold text-slate-700">
+            Topic {Math.min(focusTopicIdx, doc.topics.length - 1) + 1} / {doc.topics.length}
+          </span>
+          <button
+            type="button"
+            disabled={focusTopicIdx >= doc.topics.length - 1}
+            onClick={() => setFocusTopicIdx((i) => Math.min(doc.topics.length - 1, (i ?? 0) + 1))}
+            className="inline-flex items-center gap-1 rounded-xl bg-orange-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-40"
+          >
+            Next Topic <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {importantQuestionsSection}
         </>
