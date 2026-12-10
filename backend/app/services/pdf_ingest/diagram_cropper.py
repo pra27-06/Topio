@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gc
 import hashlib
+import json
 import re
 from collections import Counter
-import gc
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import fitz
@@ -394,23 +396,79 @@ def crop_diagrams_from_pdfs(
     files: list[tuple[str, bytes]],
     output_dir: Path,
     storage_prefix: str = "extracted-diagrams",
+    *,
+    skip_pdf_indices: set[int] | None = None,
 ) -> tuple[list[DiagramAsset], list[PromptDiagramItem]]:
-    """Extract diagrams sequentially across 1-N PDFs to keep container memory bounded."""
+    """Extract diagrams across 1-N PDFs with disk manifest caching and bounded 2-worker parallelism."""
     if not files:
         return [], []
 
+    skip_set = set(skip_pdf_indices or ())
+    active_items = [(idx, pdf_bytes) for idx, (_name, pdf_bytes) in enumerate(files) if idx not in skip_set]
+    if not active_items:
+        return [], []
+
+    manifest_path = output_dir / "diagrams_manifest.json"
+    skip_key = sorted(skip_set)
+    if manifest_path.exists():
+        try:
+            cached = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if cached.get("skip") == skip_key:
+                cached_assets = [DiagramAsset(**item) for item in cached.get("assets") or []]
+                if all((output_dir / Path(asset.storage_path).name).exists() for asset in cached_assets):
+                    prompt_items = [
+                        PromptDiagramItem(
+                            id=asset.diagram_id,
+                            description=(
+                                asset.ocr_caption
+                                or f"Figure extracted from PDF {(asset.source_pdf_index or 0) + 1}, page {asset.page_number}"
+                            ),
+                        )
+                        for asset in cached_assets
+                    ]
+                    return cached_assets, prompt_items
+        except Exception:
+            pass
+
+    output_dir.mkdir(parents=True, exist_ok=True)
     per_pdf_limit = _MAX_DIAGRAMS_PER_PDF if len(files) == 1 else max(4, min(10, 24 // len(files)))
     all_assets: list[DiagramAsset] = []
-    for idx, (_name, pdf_bytes) in enumerate(files):
-        all_assets.extend(
-            crop_diagrams_from_pdf(
-                pdf_bytes=pdf_bytes,
-                pdf_index=idx,
-                output_dir=output_dir,
-                storage_prefix=storage_prefix,
-                max_diagrams=per_pdf_limit,
+    workers = min(2, len(active_items))
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            chunks = list(
+                pool.map(
+                    lambda item: crop_diagrams_from_pdf(
+                        pdf_bytes=item[1],
+                        pdf_index=item[0],
+                        output_dir=output_dir,
+                        storage_prefix=storage_prefix,
+                        max_diagrams=per_pdf_limit,
+                    ),
+                    active_items,
+                )
             )
+        for chunk in chunks:
+            all_assets.extend(chunk)
+    else:
+        for idx, pdf_bytes in active_items:
+            all_assets.extend(
+                crop_diagrams_from_pdf(
+                    pdf_bytes=pdf_bytes,
+                    pdf_index=idx,
+                    output_dir=output_dir,
+                    storage_prefix=storage_prefix,
+                    max_diagrams=per_pdf_limit,
+                )
+            )
+
+    try:
+        manifest_path.write_text(
+            json.dumps({"skip": skip_key, "assets": [a.model_dump(mode="json") for a in all_assets]}),
+            encoding="utf-8",
         )
+    except Exception:
+        pass
 
     prompt_items = [
         PromptDiagramItem(

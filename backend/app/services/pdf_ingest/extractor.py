@@ -86,7 +86,13 @@ def _infer_chapter_title(pages: list[ExtractedPage], fallback_filename: str) -> 
     return stem or "Uploaded Document"
 
 
-def extract_pdf_bytes(pdf_bytes: bytes, filename: str, pdf_index: int) -> ExtractedPdfDocument:
+def extract_pdf_bytes(
+    pdf_bytes: bytes,
+    filename: str,
+    pdf_index: int,
+    *,
+    allow_empty: bool = False,
+) -> ExtractedPdfDocument:
     """Extract page-by-page text, headings, and SHA-256 hash from a single PDF."""
     if not pdf_bytes or not pdf_bytes.lstrip().startswith(b"%PDF"):
         raise ValueError(f"File '{filename}' is not a valid PDF document.")
@@ -123,7 +129,7 @@ def extract_pdf_bytes(pdf_bytes: bytes, filename: str, pdf_index: int) -> Extrac
 
         chapter_title = _infer_chapter_title(pages, filename)
         full_text = "\n\n".join(page_chunks).strip()
-        if not full_text:
+        if not full_text and not allow_empty:
             raise ValueError(
                 f"PDF '{filename}' yielded no extractable text (it may be an un-OCRed scan)."
             )
@@ -144,6 +150,8 @@ def extract_pdf_bytes(pdf_bytes: bytes, filename: str, pdf_index: int) -> Extrac
 
 def extract_multiple_pdfs(
     files: list[tuple[str, bytes]],
+    *,
+    allow_empty: bool = False,
 ) -> tuple[str, list[ExtractedPdfDocument], str]:
     """Extract 1-N PDFs and return (combined_hash, documents, combined_text_for_prompt)."""
     if not files:
@@ -155,14 +163,22 @@ def extract_multiple_pdfs(
             documents = list(
                 pool.map(
                     lambda item: extract_pdf_bytes(
-                        pdf_bytes=item[1][1], filename=item[1][0], pdf_index=item[0]
+                        pdf_bytes=item[1][1],
+                        filename=item[1][0],
+                        pdf_index=item[0],
+                        allow_empty=allow_empty,
                     ),
                     enumerate(files),
                 )
             )
     else:
         documents = [
-            extract_pdf_bytes(pdf_bytes=content, filename=name, pdf_index=idx)
+            extract_pdf_bytes(
+                pdf_bytes=content,
+                filename=name,
+                pdf_index=idx,
+                allow_empty=allow_empty,
+            )
             for idx, (name, content) in enumerate(files)
         ]
     combined_hash = compute_combined_hash([d.sha256_hash for d in documents])
@@ -171,3 +187,38 @@ def extract_multiple_pdfs(
         for d in documents
     )
     return combined_hash, documents, combined_text
+
+
+def find_sparse_scanned_pages(doc: ExtractedPdfDocument, min_chars: int = 25) -> list[int]:
+    """Return 1-based page numbers whose native text layer is missing or sparse."""
+    sparse: list[int] = []
+    for page in doc.pages:
+        compact_len = len("".join((page.text or "").split()))
+        if compact_len < min_chars:
+            sparse.append(page.page_number)
+    return sparse
+
+
+def render_pdf_pages_as_jpeg(
+    pdf_bytes: bytes,
+    page_numbers: list[int],
+    *,
+    dpi: int = 125,
+    quality: int = 80,
+) -> list[tuple[int, bytes]]:
+    """Render selected 1-based PDF pages into compact JPEG byte payloads for fast Vision OCR."""
+    if not page_numbers:
+        return []
+    scale = max(72, dpi) / 72.0
+    matrix = fitz.Matrix(scale, scale)
+    rendered: list[tuple[int, bytes]] = []
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        total = len(doc)
+        for page_num in page_numbers:
+            idx = page_num - 1
+            if idx < 0 or idx >= total:
+                continue
+            pix = doc[idx].get_pixmap(matrix=matrix, alpha=False)
+            jpeg_bytes = pix.tobytes("jpeg", jpg_quality=quality)
+            rendered.append((page_num, jpeg_bytes))
+    return rendered

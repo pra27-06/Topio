@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import tempfile
 from pathlib import Path
 from typing import Optional
@@ -25,7 +26,12 @@ from app.services.ncert_service import (
     prepare_ncert_chapters,
 )
 from app.services.pdf_ingest.diagram_cropper import crop_diagrams_from_pdfs
-from app.services.pdf_ingest.extractor import extract_multiple_pdfs, extract_pdf_bytes
+from app.services.pdf_ingest.extractor import (
+    extract_multiple_pdfs,
+    extract_pdf_bytes,
+    find_sparse_scanned_pages,
+    render_pdf_pages_as_jpeg,
+)
 
 router = APIRouter(prefix="/pdfs", tags=["PDF Ingestion"])
 
@@ -40,6 +46,108 @@ _IMAGE_MIME_BY_EXT = {
     ".webp": "image/webp",
 }
 _INGEST_WORK_ROOT = Path(tempfile.gettempdir()) / "topio_ingest"
+_OCR_PAGES_PER_BATCH = 3
+_OCR_MAX_CONCURRENCY = 4
+_MAX_INGEST_VISION_PAGES = 16
+
+
+async def _ocr_pdf_pages_parallel(
+    *,
+    pdf_bytes: bytes,
+    sha256_hash: str,
+    filename: str,
+    page_numbers: list[int],
+    mode_hint: str,
+    client: GeminiLLMClient,
+) -> tuple[str, dict[int, str]]:
+    """Run batched parallel Gemini Vision OCR on scanned PDF pages with SHA-256 disk cache."""
+    if not page_numbers:
+        return "", {}
+
+    cache_path = _INGEST_WORK_ROOT / f"ocr_{sha256_hash[:24]}.json"
+    cached_title = ""
+    cached_pages: dict[int, str] = {}
+    if cache_path.exists():
+        try:
+            cached_raw = json.loads(cache_path.read_text(encoding="utf-8"))
+            cached_title = str(cached_raw.get("title") or "").strip()
+            for k, v in (cached_raw.get("pages") or {}).items():
+                if str(v or "").strip():
+                    cached_pages[int(k)] = str(v).strip()
+        except Exception:
+            cached_title = ""
+            cached_pages = {}
+
+    missing_pages = [p for p in page_numbers if p not in cached_pages]
+    if missing_pages:
+        rendered = await asyncio.to_thread(
+            render_pdf_pages_as_jpeg,
+            pdf_bytes,
+            missing_pages,
+            dpi=125,
+            quality=80,
+        )
+        batches = [
+            rendered[i : i + _OCR_PAGES_PER_BATCH]
+            for i in range(0, len(rendered), _OCR_PAGES_PER_BATCH)
+        ]
+        sem = asyncio.Semaphore(_OCR_MAX_CONCURRENCY)
+
+        async def _run_batch(batch: list[tuple[int, bytes]]) -> tuple[str, dict[int, str]]:
+            async with sem:
+                page_images = [(pno, jb, "image/jpeg") for pno, jb in batch]
+                return await client.extract_document_batch_from_images(
+                    page_images=page_images,
+                    source_name=filename,
+                    mode_hint=mode_hint,
+                )
+
+        batch_results = await asyncio.gather(*(_run_batch(b) for b in batches))
+        for b_title, b_pages in batch_results:
+            if b_title and not cached_title:
+                cached_title = b_title
+            for pno, txt in b_pages.items():
+                if txt.strip():
+                    cached_pages[pno] = txt.strip()
+
+        if cached_pages:
+            try:
+                _INGEST_WORK_ROOT.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(
+                    json.dumps(
+                        {
+                            "title": cached_title,
+                            "pages": {str(k): v for k, v in sorted(cached_pages.items())},
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
+
+    selected_pages = {p: cached_pages[p] for p in page_numbers if p in cached_pages}
+    return cached_title, selected_pages
+
+
+def _merge_ocr_into_document(doc, ocr_title: str, ocr_pages: dict[int, str]) -> None:
+    """Populate OCR text into sparse pages of `ExtractedPdfDocument` and rebuild `full_text`."""
+    if not ocr_pages and not ocr_title:
+        return
+    for page in doc.pages:
+        ocr_txt = ocr_pages.get(page.page_number)
+        if not ocr_txt:
+            continue
+        existing = (page.text or "").strip()
+        page.text = f"{existing}\n{ocr_txt}".strip() if existing else ocr_txt
+
+    doc.full_text = "\n\n".join(
+        f"[Page {page.page_number}]\n{(page.text or '').strip()}"
+        for page in doc.pages
+        if (page.text or "").strip()
+    ).strip()
+    if ocr_title and (not doc.chapter_title or doc.chapter_title == Path(doc.filename).stem):
+        doc.chapter_title = ocr_title
 
 
 @router.post("/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)
@@ -47,7 +155,7 @@ async def ingest_pdfs(
     files: list[UploadFile] = File(...),
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> IngestResponse:
-    """Ingest 1-N uploaded PDFs, extract page text, hash bundle, and crop native diagrams."""
+    """Ingest 1-N uploaded PDFs, run Vision OCR on scanned pages, hash bundle, and crop native diagrams."""
     if not files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -76,15 +184,60 @@ async def ingest_pdfs(
         loaded_files.append((filename, content))
 
     try:
-        combined_hash, documents, combined_text = extract_multiple_pdfs(loaded_files)
+        combined_hash, documents, _ = extract_multiple_pdfs(loaded_files, allow_empty=True)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    vision_client: GeminiLLMClient | None = None
+
+    def _get_client() -> GeminiLLMClient:
+        nonlocal vision_client
+        if vision_client is None:
+            vision_client = GeminiLLMClient()
+        return vision_client
+
+    skip_diagram_indices: set[int] = set()
+    for idx, doc in enumerate(documents):
+        sparse_pages = find_sparse_scanned_pages(doc)
+        if sparse_pages:
+            target_pages = sparse_pages[:_MAX_INGEST_VISION_PAGES]
+            try:
+                ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
+                    pdf_bytes=loaded_files[idx][1],
+                    sha256_hash=doc.sha256_hash,
+                    filename=doc.filename,
+                    page_numbers=target_pages,
+                    mode_hint="exam_or_notes",
+                    client=_get_client(),
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Could not OCR scanned PDF '{doc.filename}': {exc}",
+                ) from exc
+            _merge_ocr_into_document(doc, ocr_title, ocr_pages)
+
+        if not (doc.full_text or "").strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"PDF '{doc.filename}' yielded no readable text even after Vision OCR.",
+            )
+
+        if doc.page_count > 0 and len(sparse_pages) >= max(1, int(doc.page_count * 0.6)):
+            skip_diagram_indices.add(idx)
+
+    combined_text = "\n\n".join(
+        f"=== SOURCE PDF {d.pdf_index + 1}: {d.chapter_title} ({d.filename}) ===\n{d.full_text}"
+        for d in documents
+    )
+
     crop_dir = _INGEST_WORK_ROOT / combined_hash / "diagrams"
-    diagrams, prompt_diagrams = crop_diagrams_from_pdfs(
-        files=loaded_files,
-        output_dir=crop_dir,
-        storage_prefix=f"extracted-diagrams/{combined_hash}",
+    diagrams, prompt_diagrams = await asyncio.to_thread(
+        crop_diagrams_from_pdfs,
+        loaded_files,
+        crop_dir,
+        f"extracted-diagrams/{combined_hash}",
+        skip_pdf_indices=skip_diagram_indices,
     )
 
     return IngestResponse(
@@ -175,6 +328,8 @@ async def _extract_uploaded_text_bundle(
             client = GeminiLLMClient()
         return client
 
+    pending_images: list[tuple[str, bytes, str]] = []
+
     for idx, upload in enumerate(files):
         filename = upload.filename or f"{label}_{idx + 1}"
         ext = Path(filename).suffix.lower()
@@ -197,48 +352,60 @@ async def _extract_uploaded_text_bundle(
 
         if is_pdf:
             try:
-                doc = extract_pdf_bytes(content, filename, idx)
+                doc = extract_pdf_bytes(content, filename, idx, allow_empty=True)
             except ValueError as exc:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+            sparse_pages = find_sparse_scanned_pages(doc)
             extracted = (doc.full_text or "").strip()
-            if len(extracted) >= 40:
+            needs_vision = len(extracted) < 80 or (
+                doc.page_count > 0 and len(sparse_pages) >= max(1, doc.page_count // 2)
+            )
+            if needs_vision and sparse_pages:
+                target_pages = sparse_pages[:max_scan_pages]
+                ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
+                    pdf_bytes=content,
+                    sha256_hash=doc.sha256_hash,
+                    filename=filename,
+                    page_numbers=target_pages,
+                    mode_hint=label,
+                    client=_get_vision_client(),
+                )
+                _merge_ocr_into_document(doc, ocr_title, ocr_pages)
+                extracted = (doc.full_text or "").strip()
+
+            if extracted:
                 if doc.chapter_title:
                     titles.append(doc.chapter_title)
                 text_blocks.append(f"=== {filename} ===\n{extracted}")
-            else:
-                import fitz
-
-                pdf_doc = fitz.open(stream=content, filetype="pdf")
-                try:
-                    for p_i in range(min(max_scan_pages, pdf_doc.page_count)):
-                        png_bytes = pdf_doc.load_page(p_i).get_pixmap(dpi=150).tobytes("png")
-                        t, txt = await _get_vision_client().extract_syllabus_from_image(
-                            image_bytes=png_bytes,
-                            mime_type="image/png",
-                            filename=f"{filename}#page{p_i + 1}",
-                        )
-                        if t:
-                            titles.append(t)
-                        if txt:
-                            text_blocks.append(txt)
-                finally:
-                    pdf_doc.close()
         elif img_mime:
-            t, txt = await _get_vision_client().extract_syllabus_from_image(
-                image_bytes=content,
-                mime_type=img_mime,
-                filename=filename,
-            )
-            if t:
-                titles.append(t)
-            if txt:
-                text_blocks.append(txt)
+            pending_images.append((filename, content, img_mime))
         else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Unsupported {label} file '{filename}'. Upload PNG, JPG, WEBP, or PDF.",
             )
         filenames.append(filename)
+
+    if pending_images:
+        vision_client = _get_vision_client()
+        sem = asyncio.Semaphore(_OCR_MAX_CONCURRENCY)
+
+        async def _ocr_img(item: tuple[str, bytes, str]) -> tuple[str, str]:
+            fname, img_bytes, mime = item
+            async with sem:
+                return await vision_client.extract_syllabus_from_image(
+                    image_bytes=img_bytes,
+                    mime_type=mime,
+                    filename=fname,
+                )
+
+        img_results = await asyncio.gather(*(_ocr_img(item) for item in pending_images))
+        for t, txt in img_results:
+            if t:
+                titles.append(t)
+            if txt:
+                text_blocks.append(txt)
 
     combined_text = "\n\n".join(b for b in text_blocks if b).strip()
     if len(combined_text) > max_chars:
@@ -268,7 +435,7 @@ async def extract_syllabus_upload(
         max_files=_MAX_SYLLABUS_FILES,
         max_bytes=_MAX_SYLLABUS_BYTES,
         label="syllabus",
-        max_scan_pages=3,
+        max_scan_pages=6,
     )
 
 
@@ -283,5 +450,5 @@ async def extract_pyq_upload(
         max_files=3,
         max_bytes=_MAX_FILE_SIZE_BYTES,
         label="question paper",
-        max_scan_pages=6,
+        max_scan_pages=12,
     )

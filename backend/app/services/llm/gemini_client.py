@@ -640,6 +640,89 @@ class GeminiLLMClient:
         parsed = _json.loads(raw_text)
         return str(parsed.get("title") or "").strip(), str(parsed.get("syllabus_text") or "").strip()
 
+    async def extract_document_batch_from_images(
+        self,
+        *,
+        page_images: list[tuple[int, bytes, str]],
+        source_name: str,
+        mode_hint: str = "exam_or_notes",
+    ) -> tuple[str, dict[int, str]]:
+        """Batch-OCR 1..N scanned PDF/photo pages in one Gemini Vision JSON call."""
+        import json as _json
+
+        if not page_images:
+            return "", {}
+
+        schema = {
+            "type": "object",
+            "required": ["title", "pages"],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "Concise document/paper/subject title detected across these pages, or empty string.",
+                },
+                "pages": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["page_number", "text"],
+                        "properties": {
+                            "page_number": {"type": "integer"},
+                            "text": {
+                                "type": "string",
+                                "description": (
+                                    "Complete faithful Markdown + KaTeX transcription of every question, "
+                                    "sub-part, equation, matrix, table, diagram/figure label, and mark weight."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        }
+        page_nums_str = ", ".join(str(p[0]) for p in page_images)
+        contents: list[Any] = []
+        for page_num, img_bytes, mime_type in page_images:
+            contents.append(f"[Page {page_num}]")
+            contents.append(types.Part.from_bytes(data=img_bytes, mime_type=mime_type))
+
+        contents.append(
+            f"Transcribe pages [{page_nums_str}] of '{source_name}' (document type: {mode_hint}).\n"
+            "STRICT OCR RULES:\n"
+            "1. Read every page in full, including tilted/camera-photographed booklets, faded ink, subscripts/superscripts, and margin mark tags like [2.5], (5), [10].\n"
+            "2. Preserve exact question numbers and sub-parts (e.g., Q1(a), Q4(b), OR choices, Unit headers).\n"
+            "3. Render ALL mathematical expressions, integrals, derivatives, fractions, ODEs/PDEs, piecewise functions (\\\\begin{cases}...\\\\end{cases}), and matrices/vectors (\\\\begin{bmatrix}...\\\\end{bmatrix}) using valid LaTeX ($...$ or $$...$$).\n"
+            "4. Render numeric/data tables using standard GitHub Markdown pipe tables.\n"
+            "5. If a handwritten/printed figure or graph appears, briefly describe key labeled values in [Figure: ...]. Ignore irrelevant stray pencil scribbles/doodles or desk edges.\n"
+            "6. Return exact matching page_number integers for every provided page."
+        )
+        raw_text = await self._call_gemini(
+            contents=contents,
+            config=_build_generation_config(
+                system_instruction=(
+                    "You are a precision academic OCR transcriber for STEM/humanities exam papers, notes, and syllabi. "
+                    "Extract exact verbatim questions, math equations in LaTeX, tables, and mark schemes as JSON."
+                ),
+                temperature=0.1,
+                max_output_tokens=12288,
+                response_schema=schema,
+            ),
+        )
+        parsed = _json.loads(raw_text)
+        title = str(parsed.get("title") or "").strip()
+        page_texts: dict[int, str] = {}
+        for item in parsed.get("pages") or []:
+            if not isinstance(item, dict):
+                continue
+            try:
+                pno = int(item.get("page_number"))
+            except (TypeError, ValueError):
+                continue
+            txt = str(item.get("text") or "").strip()
+            if txt:
+                page_texts[pno] = txt
+        return title, page_texts
+
     async def answer_doubt_chat(
         self,
         *,

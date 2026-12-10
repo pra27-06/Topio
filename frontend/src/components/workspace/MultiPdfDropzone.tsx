@@ -96,19 +96,20 @@ export function MultiPdfDropzone({
     }
   }, [canUseNcert, sourceTab]);
 
-  // Fetch NCERT Class catalog on demand (cached per classLevel)
+  // Prefetch the full Classes 6-12 NCERT catalog once so class & subject switching is instant
   useEffect(() => {
     if (!canUseNcert) return;
     if (catalogByClass[classLevel]) return;
     let active = true;
     setCatalogLoading(true);
-    void getNcertCatalog(classLevel)
+    void getNcertCatalog()
       .then((res) => {
         if (!active) return;
-        const entry = res.classes.find((c) => c.class_level === classLevel) ?? res.classes[0];
-        if (entry) {
-          setCatalogByClass((prev) => ({ ...prev, [classLevel]: entry }));
+        const nextMap: Record<number, NcertClassCatalog> = {};
+        for (const entry of res.classes) {
+          nextMap[entry.class_level] = entry;
         }
+        setCatalogByClass((prev) => ({ ...prev, ...nextMap }));
       })
       .catch((err) => {
         if (!active) return;
@@ -183,10 +184,9 @@ export function MultiPdfDropzone({
     setFetchingNcert(true);
     const resolvedSubject = matchedSubjectObj?.subject || subject;
     try {
-      // Pre-download in small 2-chapter batches when >2 chapters are chosen so long multi-chapter
-      // NCERT pulls never time out on free-tier backends and always resume cleanly.
-      if (selectedChapters.length > 2) {
-        const batchSize = 2;
+      // Pre-download in 4-chapter batches only when >4 chapters are chosen so normal loads finish in 1 call
+      if (selectedChapters.length > 4) {
+        const batchSize = 4;
         for (let i = 0; i < selectedChapters.length; i += batchSize) {
           const chunk = selectedChapters.slice(i, i + batchSize);
           const doneCount = Math.min(i + chunk.length, selectedChapters.length);

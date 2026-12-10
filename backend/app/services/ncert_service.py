@@ -159,24 +159,23 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
     expected_total: int | None = None
     last_exc: Exception | None = None
     verify_mode: ssl.SSLContext | bool = ssl_ctx
+    client = httpx.Client(
+        verify=verify_mode,
+        timeout=timeout,
+        follow_redirects=True,
+        http2=False,
+    )
+    try:
+        for attempt in range(12):
+            headers: dict[str, str] = {
+                "User-Agent": "Mozilla/5.0",
+                "Accept-Encoding": "identity",
+            }
+            use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
+            if use_range:
+                headers["Range"] = f"bytes={len(buf)}-"
 
-    for attempt in range(12):
-        headers: dict[str, str] = {
-            "User-Agent": "Mozilla/5.0",
-            "Accept-Encoding": "identity",
-            "Connection": "close",
-        }
-        use_range = len(buf) > 0 and (expected_total is None or len(buf) < expected_total)
-        if use_range:
-            headers["Range"] = f"bytes={len(buf)}-"
-
-        try:
-            with httpx.Client(
-                verify=verify_mode,
-                timeout=timeout,
-                follow_redirects=True,
-                http2=False,
-            ) as client:
+            try:
                 with client.stream("GET", url, headers=headers) as resp:
                     if resp.status_code == 206:
                         content_range = resp.headers.get("content-range", "")
@@ -193,37 +192,46 @@ def _download_chapter_pdf(ssl_ctx: ssl.SSLContext, book_code: str, chapter_num: 
                         break
                     else:
                         last_exc = RuntimeError(f"HTTP {resp.status_code} from ncert.nic.in")
-                        time.sleep(0.45 * (attempt + 1))
+                        time.sleep(0.35 * (attempt + 1))
                         continue
 
-                    for chunk in resp.iter_bytes(chunk_size=131072):
+                    for chunk in resp.iter_bytes(chunk_size=262144):
                         if chunk:
                             buf.extend(chunk)
 
-            if expected_total is None or len(buf) >= expected_total:
-                if bytes(buf[:4]) == b"%PDF":
-                    break
-                last_exc = RuntimeError("Downloaded payload missing PDF header")
-                buf.clear()
-            else:
-                last_exc = RuntimeError(
-                    f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
-                )
-        except Exception as exc:
-            last_exc = exc
-            # Linux containers lack Windows' cached NIC India intermediate CA; fall back once on TLS chain errors.
-            if verify_mode is not False and (
-                isinstance(exc, ssl.SSLError)
-                or "certificate_verify_failed" in str(exc).lower()
-                or "certificate verify failed" in str(exc).lower()
-            ):
-                verify_mode = False
-                continue
-            # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
-            if buf and bytes(buf[:4]) != b"%PDF":
-                buf.clear()
+                if expected_total is None or len(buf) >= expected_total:
+                    if bytes(buf[:4]) == b"%PDF":
+                        break
+                    last_exc = RuntimeError("Downloaded payload missing PDF header")
+                    buf.clear()
+                else:
+                    last_exc = RuntimeError(
+                        f"Incomplete body ({len(buf)} of {expected_total} bytes); resuming"
+                    )
+            except Exception as exc:
+                last_exc = exc
+                # Linux containers lack Windows' cached NIC India intermediate CA; fall back once on TLS chain errors.
+                if verify_mode is not False and (
+                    isinstance(exc, ssl.SSLError)
+                    or "certificate_verify_failed" in str(exc).lower()
+                    or "certificate verify failed" in str(exc).lower()
+                ):
+                    verify_mode = False
+                    client.close()
+                    client = httpx.Client(
+                        verify=False,
+                        timeout=timeout,
+                        follow_redirects=True,
+                        http2=False,
+                    )
+                    continue
+                # Keep valid PDF partial bytes for Range resume; discard corrupt non-PDF prefix
+                if buf and bytes(buf[:4]) != b"%PDF":
+                    buf.clear()
 
-        time.sleep(min(2.0, 0.35 * (attempt + 1)))
+            time.sleep(min(2.0, 0.30 * (attempt + 1)))
+    finally:
+        client.close()
 
     if bytes(buf[:4]) == b"%PDF" and (expected_total is None or len(buf) >= expected_total):
         result = bytes(buf)
@@ -258,8 +266,12 @@ def _validate_and_download_chapters(
         )
 
     ctx = _make_ncert_ssl_context()
-    # Download sequentially to avoid ncert.nic.in closing parallel big PDF streams mid-transfer
-    downloaded = [_download_chapter_pdf(ctx, book_code, ch_num) for ch_num in unique_chapters]
+    workers = min(2, len(unique_chapters))
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            downloaded = list(pool.map(lambda ch_num: _download_chapter_pdf(ctx, book_code, ch_num), unique_chapters))
+    else:
+        downloaded = [_download_chapter_pdf(ctx, book_code, ch_num) for ch_num in unique_chapters]
     return book, unique_chapters, downloaded
 
 
@@ -288,6 +300,21 @@ def ingest_ncert_chapters(
     chapter_numbers: list[int],
 ) -> IngestResponse:
     """Download 1-N official NCERT chapter PDFs, extract text & crop diagrams."""
+    book_preview = _find_book(book_code)
+    unique_preview = sorted({int(ch) for ch in chapter_numbers})
+    if book_preview is not None and unique_preview:
+        safe_code = _slugify(book_code)
+        chs_slug = "_".join(f"{ch:02d}" for ch in unique_preview)
+        ingest_cache_file = _NCERT_CACHE_DIR / f"ingest_v2_{safe_code}_cl{class_level}_{chs_slug}.json"
+        if ingest_cache_file.exists():
+            try:
+                cached = IngestResponse(**json.loads(ingest_cache_file.read_text(encoding="utf-8")))
+                diag_dir = _INGEST_WORK_ROOT / cached.combined_hash / "diagrams"
+                if all((diag_dir / Path(d.storage_path).name).exists() for d in cached.diagrams):
+                    return cached
+            except Exception:
+                pass
+
     book, unique_chapters, downloaded = _validate_and_download_chapters(
         class_level=class_level,
         subject=subject,
@@ -322,7 +349,7 @@ def ingest_ncert_chapters(
         storage_prefix=f"extracted-diagrams/{combined_hash}",
     )
 
-    return IngestResponse(
+    response = IngestResponse(
         combined_hash=combined_hash,
         pdf_count=len(documents),
         documents=documents,
@@ -330,3 +357,14 @@ def ingest_ncert_chapters(
         available_pdf_diagrams=prompt_diagrams,
         combined_text_for_prompt=combined_text,
     )
+    try:
+        _NCERT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        safe_code = _slugify(book_code)
+        chs_slug = "_".join(f"{ch:02d}" for ch in unique_chapters)
+        ingest_cache_file = _NCERT_CACHE_DIR / f"ingest_v2_{safe_code}_cl{class_level}_{chs_slug}.json"
+        tmp_cache = ingest_cache_file.with_suffix(".tmp")
+        tmp_cache.write_text(response.model_dump_json(), encoding="utf-8")
+        tmp_cache.replace(ingest_cache_file)
+    except Exception:
+        pass
+    return response
