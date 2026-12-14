@@ -341,6 +341,14 @@ export function MultiPdfDropzone({
     });
   }
 
+  function sanitizeExtractedTitle(raw: string | undefined | null): string | null {
+    const clean = (raw ?? "").trim();
+    if (!clean) return null;
+    const letters = (clean.match(/[A-Za-z0-9]/g) ?? []).length;
+    const denseLen = Math.max(1, clean.replace(/\s+/g, "").length);
+    return letters >= 3 && letters / denseLen >= 0.55 ? clean : null;
+  }
+
   async function handleSyllabusFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     const valid = filterReadableFiles(fileList);
@@ -356,8 +364,9 @@ export function MultiPdfDropzone({
       const res = await extractSyllabusFiles(valid, {
         onStatus: (msg) => setFetchingStage(msg),
       });
-      if (!syllabusTitle.trim() && res.extracted_title) {
-        setSyllabusTitle(res.extracted_title);
+      const safeTitle = sanitizeExtractedTitle(res.extracted_title);
+      if (!syllabusTitle.trim() && safeTitle) {
+        setSyllabusTitle(safeTitle);
       }
       setSyllabusText(
         syllabusText.trim()
@@ -410,8 +419,9 @@ export function MultiPdfDropzone({
       if (res.diagrams && res.diagrams.length > 0) {
         setExtraDiagrams?.(res.diagrams);
       }
-      if (res.extracted_title && !syllabusTitle.trim()) {
-        setSyllabusTitle(res.extracted_title);
+      const safePyqTitle = sanitizeExtractedTitle(res.extracted_title);
+      if (safePyqTitle && !syllabusTitle.trim()) {
+        setSyllabusTitle(safePyqTitle);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to extract question paper PDF.");

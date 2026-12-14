@@ -302,3 +302,15 @@ def test_college_notes_synthesizes_missing_ppt_slides_and_cleans_error_dicts():
     assert msg == "AI response needed extra cleanup and hit a formatting snag."
     assert "validation_errors" not in msg
     assert "{" not in msg
+
+    # Verify asyncio.TimeoutError (with empty str) maps to 504 timeout cleanly
+    import asyncio
+    from app.api.v1.ingest import _clean_extracted_title
+
+    t_code, t_msg = _friendly_generation_error(asyncio.TimeoutError())
+    assert t_code == 504
+    assert "longer than expected" in t_msg
+
+    # Verify garbled OCR title like 'C-, - ~SfD 2,<:;' is rejected cleanly
+    assert _clean_extracted_title("C-, - ~SfD 2,<:;", "Endsem_2023.pdf") == "Endsem 2023"
+    assert _clean_extracted_title("ES-201 Computational Methods", "Endsem_2023.pdf") == "ES-201 Computational Methods"

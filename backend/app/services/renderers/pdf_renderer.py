@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import gc
 import html as html_lib
 import re
 import warnings
@@ -274,6 +275,7 @@ def _render_html_sync(
             warnings.simplefilter("ignore", DeprecationWarning)
             asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
+    gc.collect()
     png_path: Path | None = None
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -283,6 +285,9 @@ def _render_html_sync(
                 "--disable-setuid-sandbox",
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
+                "--disable-extensions",
+                "--renderer-process-limit=1",
+                "--js-flags=--max-old-space-size=256",
             ],
         )
         try:

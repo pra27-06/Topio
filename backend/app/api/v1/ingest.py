@@ -47,9 +47,22 @@ from app.services.pdf_ingest.question_parser import (
     parse_questions_from_xerox_pages,
 )
 from app.services.pdf_ingest.xerox_enhancer import (
+    _measure_text_noise_ratio,
     enhance_pdf_to_xerox,
     get_xerox_artifact_path,
 )
+
+
+def _clean_extracted_title(raw_title: str, fallback_filename: str = "") -> str:
+    """Reject garbled OCR header strings (like 'C-, - ~SfD 2,<:;') before populating UI titles."""
+    cleaned = (raw_title or "").replace("\x00", "").strip()
+    if not cleaned:
+        return Path(fallback_filename).stem.replace("_", " ").strip() if fallback_filename else ""
+    dense = "".join(cleaned.split())
+    alnum_count = sum(1 for ch in dense if ch.isalnum())
+    if alnum_count < 3 or (alnum_count / max(1, len(dense))) < 0.55 or _measure_text_noise_ratio(cleaned) >= 0.20:
+        return Path(fallback_filename).stem.replace("_", " ").strip() if fallback_filename else ""
+    return cleaned
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pdfs", tags=["PDF Ingestion"])
@@ -555,8 +568,11 @@ async def _extract_uploaded_text_bundle(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
             sparse_pages = find_sparse_scanned_pages(doc, pdf_bytes=content)
-            extracted = (doc.full_text or "").strip()
-            needs_vision = is_question_paper or len(extracted) < 80 or (
+            extracted = (doc.full_text or "").replace("\x00", "").strip()
+            noisy_ocr = bool(extracted) and _measure_text_noise_ratio(extracted) >= 0.20
+            if noisy_ocr:
+                extracted = ""
+            needs_vision = is_question_paper or noisy_ocr or len(extracted) < 80 or (
                 doc.page_count > 0 and len(sparse_pages) >= max(1, doc.page_count // 2)
             )
             if is_question_paper or (needs_vision and sparse_pages):
@@ -564,7 +580,7 @@ async def _extract_uploaded_text_bundle(
                     pdf_bytes=content,
                     filename=filename,
                     parse_questions=is_question_paper,
-                    force_clean=bool(sparse_pages),
+                    force_clean=bool(sparse_pages or noisy_ocr),
                     client=_get_vision_client() if is_question_paper else None,
                 )
                 if xerox_result is None:
@@ -574,12 +590,15 @@ async def _extract_uploaded_text_bundle(
                     xerox_diagrams.extend(xr_resp.diagrams)
                     xerox_prompt_diagrams.extend(xr_resp.available_pdf_diagrams)
                     if parsed_payload.subject_name or parsed_payload.exam_title:
-                        titles.append(
-                            " · ".join(p for p in (parsed_payload.exam_title, parsed_payload.paper_code, parsed_payload.subject_name) if p)
+                        good_title = _clean_extracted_title(
+                            " · ".join(p for p in (parsed_payload.exam_title, parsed_payload.paper_code, parsed_payload.subject_name) if p),
+                            filename,
                         )
+                        if good_title:
+                            titles.append(good_title)
                     extracted = xr_resp.combined_text_for_prompt
-                elif sparse_pages and len(extracted) < 120:
-                    target_pages = sparse_pages[:max_scan_pages]
+                elif (sparse_pages or noisy_ocr) and len(extracted) < 120:
+                    target_pages = (sparse_pages or [p.page_number for p in doc.pages])[:max_scan_pages]
                     cleaned_map = {pno: b for pno, b in cleaned_imgs}
                     try:
                         ocr_title, ocr_pages = await asyncio.wait_for(
@@ -594,14 +613,19 @@ async def _extract_uploaded_text_bundle(
                             ),
                             timeout=24.0,
                         )
+                        if noisy_ocr:
+                            for p in doc.pages:
+                                if _measure_text_noise_ratio(p.text or "") >= 0.20:
+                                    p.text = ""
                         _merge_ocr_into_document(doc, ocr_title, ocr_pages)
-                        extracted = (doc.full_text or "").strip()
+                        extracted = (doc.full_text or "").replace("\x00", "").strip()
                     except Exception as ocr_exc:
                         logger.warning("Fallback OCR skipped/timed out for %s: %s", filename, ocr_exc)
 
             if extracted:
-                if doc.chapter_title:
-                    titles.append(doc.chapter_title)
+                good_doc_title = _clean_extracted_title(doc.chapter_title or "", filename)
+                if good_doc_title:
+                    titles.append(good_doc_title)
                 text_blocks.append(f"=== {filename} ===\n{extracted}")
         elif img_mime:
             pending_images.append((filename, content, img_mime))

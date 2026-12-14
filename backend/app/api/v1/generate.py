@@ -75,6 +75,11 @@ def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
             status.HTTP_502_BAD_GATEWAY,
             "AI response needed extra cleanup and hit a formatting snag. Please click Generate again — we will retry cleanly.",
         )
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return (
+            status.HTTP_504_GATEWAY_TIMEOUT,
+            "AI generation took longer than expected. Please click Generate again (or split large units).",
+        )
     msg_lower = str(exc).lower()
     if any(tok in msg_lower for tok in ("503", "unavailable", "overloaded", "high demand")):
         return (
@@ -91,9 +96,15 @@ def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
             status.HTTP_504_GATEWAY_TIMEOUT,
             "AI generation took longer than expected. Please click Generate again (or select fewer chapters at once).",
         )
+    if any(tok in msg_lower for tok in ("target page", "browser has been closed", "chromium", "playwright")):
+        return (
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "PDF renderer ran low on temporary memory. Please click Generate again.",
+        )
+    err_tag = type(exc).__name__
     return (
         status.HTTP_502_BAD_GATEWAY,
-        "Generation encountered a temporary AI formatting or network issue. Please click Generate again.",
+        f"Generation encountered a temporary AI formatting or network issue ({err_tag}). Please click Generate again.",
     )
 
 _DOCUMENT_MODEL_BY_KIND: dict[OutputKind, Type[DocumentUnion]] = {

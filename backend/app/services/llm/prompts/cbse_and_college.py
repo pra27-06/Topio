@@ -1029,8 +1029,7 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     },
                     "detailed_theory_sections": {
                         "type": "array",
-                        "minItems": 3,
-                        "description": "Thorough section (>=3 per topic) covering EVERY subtopic in this topic; never compress or skip named subtopics.",
+                        "description": "Thorough section (provide >=3 sections per topic) covering EVERY subtopic in this topic; never compress or skip named subtopics.",
                         "items": {
                             "type": "object",
                             "required": ["heading", "explanation_latex", "key_points"],
@@ -1286,8 +1285,7 @@ COLLEGE_NOTES_RESPONSE_SCHEMA: dict[str, Any] = {
                     },
                     "practice_questions": {
                         "type": "array",
-                        "minItems": 3,
-                        "description": "REQUIRED >= 3 solved questions per topic covering ALL THREE tiers: at least 1 'Basic', 1 'Medium', and 1 'Hard' (grounded in uploaded PDF questions when present).",
+                        "description": "REQUIRED: provide >= 3 solved questions per topic covering ALL THREE tiers: at least 1 'Basic', 1 'Medium', and 1 'Hard' (grounded in uploaded PDF questions when present).",
                         "items": {
                             "type": "object",
                             "required": [

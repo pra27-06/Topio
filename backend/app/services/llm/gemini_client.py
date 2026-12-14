@@ -233,7 +233,7 @@ class GeminiLLMClient:
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
         retry_backoff_seconds: float = 0.8,
-        request_timeout_seconds: float = 38.0,
+        request_timeout_seconds: float = 65.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -308,15 +308,46 @@ class GeminiLLMClient:
                     contents=contents,
                     config=config,
                 )
-            if "400" in msg and getattr(eff_config, "thinking_config", None) is not None:
-                response = await asyncio.wait_for(
-                    active.aio.models.generate_content(
-                        model=candidate_model,
-                        contents=contents,
-                        config=_without_thinking_config(eff_config),
-                    ),
-                    timeout=self._request_timeout_seconds,
-                )
+            if "400" in msg:
+                if getattr(eff_config, "thinking_config", None) is not None and (
+                    "thinking" in msg or getattr(eff_config, "response_schema", None) is None
+                ):
+                    response = await asyncio.wait_for(
+                        active.aio.models.generate_content(
+                            model=candidate_model,
+                            contents=contents,
+                            config=_without_thinking_config(eff_config),
+                        ),
+                        timeout=self._request_timeout_seconds,
+                    )
+                elif getattr(eff_config, "response_schema", None) is not None:
+                    logger.warning(
+                        "Gemini '%s' rejected response_schema with 400 (%s); retrying in JSON-only mode.",
+                        candidate_model,
+                        exc,
+                    )
+                    json_only_cfg = eff_config.model_copy(
+                        update={"response_schema": None, "thinking_config": None}
+                    )
+                    response = await asyncio.wait_for(
+                        active.aio.models.generate_content(
+                            model=candidate_model,
+                            contents=contents,
+                            config=json_only_cfg,
+                        ),
+                        timeout=self._request_timeout_seconds,
+                    )
+                elif getattr(eff_config, "thinking_config", None) is not None:
+                    response = await asyncio.wait_for(
+                        active.aio.models.generate_content(
+                            model=candidate_model,
+                            contents=contents,
+                            config=_without_thinking_config(eff_config),
+                        ),
+                        timeout=self._request_timeout_seconds,
+                    )
+                else:
+                    raise
             else:
                 raise
 
