@@ -669,6 +669,29 @@ def normalize_school_notes_dict(data: dict[str, Any]) -> dict[str, Any]:
                     "marking_points": m_pts,
                 }
             )
+    if 1 <= len(practice_out) < 4:
+        used_questions = {p["question_text"].lower() for p in practice_out}
+        present_marks = {p["marks"] for p in practice_out}
+        needed_marks = [m for m in (2, 3, 4, 5) if m not in present_marks] or [3, 4, 5]
+        for topic in topics_out:
+            for sub in topic.get("subtopics", []):
+                for sq in sub.get("subtopic_questions", []):
+                    if len(practice_out) >= 4:
+                        break
+                    q_txt = sq.get("question_text", "").strip()
+                    a_txt = sq.get("answer_text", "").strip()
+                    if len(q_txt) >= 10 and len(a_txt) >= 10 and q_txt.lower() not in used_questions:
+                        m_val = needed_marks.pop(0) if needed_marks else max(2, min(5, int(sq.get("marks", 3))))
+                        practice_out.append(
+                            {
+                                "q_no": len(practice_out) + 1,
+                                "marks": m_val,
+                                "question_text": q_txt,
+                                "model_answer": a_txt,
+                                "marking_points": [a_txt[:140]],
+                            }
+                        )
+                        used_questions.add(q_txt.lower())
     out["mixed_practice_questions"] = practice_out
     return out
 

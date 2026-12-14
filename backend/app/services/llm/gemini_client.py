@@ -10,7 +10,7 @@ from typing import Any, Optional, Type, TypeVar
 
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
 from app.schemas.assignment import AssignmentSolutionDocument
@@ -46,18 +46,22 @@ logger = logging.getLogger(__name__)
 _MIN_GEMINI_OUTPUT_TOKENS = 16384
 _THINKING_BUDGET_TOKENS = 512
 _FALLBACK_GEMINI_MODELS = (
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
     "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
+    "gemini-3-flash-preview",
     "gemini-flash-lite-latest",
+    "gemini-flash-latest",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
 _GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
 _GEO_PROXY_ACTIVE = False
 _TRANSIENT_ERROR_MARKERS = (
+    "500",
+    "502",
     "503",
     "504",
+    "internal",
     "unavailable",
     "overloaded",
     "high demand",
@@ -66,6 +70,11 @@ _TRANSIENT_ERROR_MARKERS = (
     "rate limit",
     "timed out",
     "timeout",
+    "connecterror",
+    "remoteprotocol",
+    "readerror",
+    "connection",
+    "reset",
 )
 _ALLOWED_GEMINI_SCHEMA_KEYS = {
     "type",
@@ -226,7 +235,7 @@ class GeminiLLMClient:
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
         retry_backoff_seconds: float = 1.0,
-        request_timeout_seconds: float = 95.0,
+        request_timeout_seconds: float = 55.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -340,7 +349,7 @@ class GeminiLLMClient:
                 last_exc = exc
                 msg = str(exc).lower()
                 is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
-                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or any(
+                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError)) or any(
                     tok in msg for tok in _TRANSIENT_ERROR_MARKERS
                 )
                 if is_retired:
@@ -403,11 +412,14 @@ class GeminiLLMClient:
                 last_exc = exc
                 msg = str(exc).lower()
                 is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
-                is_json_malformed = isinstance(exc, json.JSONDecodeError) or "expecting" in msg
-                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or any(
+                is_parse_or_schema = (not isinstance(exc, ValidationError)) and (
+                    isinstance(exc, (json.JSONDecodeError, ValueError))
+                    or any(tok in msg for tok in ("expecting", "empty response"))
+                )
+                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError)) or any(
                     tok in msg for tok in _TRANSIENT_ERROR_MARKERS
                 )
-                if is_retired or is_json_malformed:
+                if is_retired or is_parse_or_schema:
                     logger.warning(
                         "Gemini '%s' failed (%s); falling back to next model.",
                         candidate_model,
