@@ -49,7 +49,7 @@ router = APIRouter(tags=["Generation"])
 _WEB_DIAGRAM_ROOT = Path(tempfile.gettempdir()) / "topio_ingest" / "web_diagrams"
 _GEN_JOBS: dict[str, dict[str, Any]] = {}
 _BG_TASKS: set[asyncio.Task[Any]] = set()
-_JOB_TTL_SECONDS = 1800.0
+_JOB_TTL_SECONDS = 90.0
 
 
 def _prune_old_jobs() -> None:

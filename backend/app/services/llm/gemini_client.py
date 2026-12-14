@@ -6,6 +6,7 @@ import asyncio
 import copy
 import json
 import logging
+import time
 from typing import Any, Optional, Type, TypeVar
 
 from google import genai
@@ -46,10 +47,13 @@ logger = logging.getLogger(__name__)
 _MIN_GEMINI_OUTPUT_TOKENS = 16384
 _THINKING_BUDGET_TOKENS = 512
 _FALLBACK_GEMINI_MODELS = (
-    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
-    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
 _GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
@@ -63,6 +67,8 @@ _API_KEY_ERROR_MARKERS = (
     "billing",
 )
 _GEO_PROXY_ACTIVE = False
+_DISCOVERED_LIVE_MODELS: list[str] = []
+_DISCOVERED_LIVE_AT: float = 0.0
 _TRANSIENT_ERROR_MARKERS = (
     "500",
     "502",
@@ -266,17 +272,71 @@ class GeminiLLMClient:
         else:
             if not settings.gemini_api_key:
                 raise RuntimeError("GEMINI_API_KEY is not configured.")
-            self._client = genai.Client(api_key=settings.gemini_api_key)
+            self._client = genai.Client(
+                api_key=settings.gemini_api_key,
+                http_options=types.HttpOptions(api_version="v1beta"),
+            )
 
     def _active_client(self) -> genai.Client:
         if not self._custom_client and _GEO_PROXY_ACTIVE and self._proxy_url:
             if self._proxy_client is None:
                 self._proxy_client = genai.Client(
                     api_key=self._api_key,
-                    http_options=types.HttpOptions(base_url=self._proxy_url),
+                    http_options=types.HttpOptions(base_url=self._proxy_url, api_version="v1beta"),
                 )
             return self._proxy_client
         return self._client
+
+    async def _discover_live_models(self, *, already_tried: set[str]) -> list[str]:
+        """Dynamically list active generateContent Flash/Hydrogen models from Gemini v1beta API."""
+        global _DISCOVERED_LIVE_MODELS, _DISCOVERED_LIVE_AT
+        now = time.monotonic()
+        if _DISCOVERED_LIVE_MODELS and (now - _DISCOVERED_LIVE_AT) < 1800.0:
+            return [m for m in _DISCOVERED_LIVE_MODELS if m not in already_tried]
+
+        active = self._active_client()
+        models_svc = getattr(getattr(active, "aio", None), "models", None)
+        list_fn = getattr(models_svc, "list", None)
+        if not callable(list_fn):
+            return []
+        try:
+            pager = await asyncio.wait_for(list_fn(), timeout=8.0)
+            discovered: list[str] = []
+            if hasattr(pager, "__aiter__"):
+                async for m in pager:
+                    name = str(getattr(m, "name", "") or "").removeprefix("models/").strip()
+                    actions = [str(a).lower() for a in (getattr(m, "supported_actions", None) or [])]
+                    if not name or (actions and "generatecontent" not in actions):
+                        continue
+                    low = name.lower()
+                    if any(skip in low for skip in ("embedding", "imagen", "veo", "tts", "audio", "robotics", "computer-use")):
+                        continue
+                    if low.startswith("gemini-"):
+                        discovered.append(name)
+            else:
+                for m in (pager or []):
+                    name = str(getattr(m, "name", "") or "").removeprefix("models/").strip()
+                    if name.lower().startswith("gemini-"):
+                        discovered.append(name)
+
+            # Rank fast Flash-Lite / Flash / Hydrogen models first
+            def _rank(m_name: str) -> tuple[int, str]:
+                ln = m_name.lower()
+                if "flash-lite" in ln:
+                    return (0, m_name)
+                if "hydrogen" in ln or "flash" in ln:
+                    return (1, m_name)
+                return (2, m_name)
+
+            discovered = sorted(dict.fromkeys(discovered), key=_rank)
+            if discovered:
+                _DISCOVERED_LIVE_MODELS = discovered[:8]
+                _DISCOVERED_LIVE_AT = now
+                logger.info("Discovered live Gemini models: %s", _DISCOVERED_LIVE_MODELS)
+                return [m for m in _DISCOVERED_LIVE_MODELS if m not in already_tried]
+        except Exception as exc:
+            logger.warning("Dynamic Gemini model discovery failed: %s", exc)
+        return []
 
     async def _invoke_model(
         self,
@@ -427,6 +487,25 @@ class GeminiLLMClient:
                     if not is_transient:
                         raise
 
+        # If all static model IDs returned 404/retired, discover live active Flash models via models.list()
+        if last_exc is not None and any(tok in str(last_exc).lower() for tok in _RETIRED_MODEL_MARKERS):
+            live_candidates = await self._discover_live_models(already_tried=set(candidates))
+            for candidate_model in live_candidates[:4]:
+                try:
+                    return await self._invoke_model(
+                        candidate_model=candidate_model,
+                        contents=contents,
+                        config=config,
+                    )
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    if any(tok in msg for tok in _RETIRED_MODEL_MARKERS) or ("400" in msg and not any(tok in msg for tok in _API_KEY_ERROR_MARKERS)):
+                        continue
+                    if any(tok in msg for tok in _TRANSIENT_ERROR_MARKERS):
+                        continue
+                    raise
+
         if last_exc is not None:
             raise last_exc
         raise ValueError("Gemini returned an empty response.")
@@ -475,6 +554,28 @@ class GeminiLLMClient:
                     logger.warning("Transient Gemini error on '%s': %s", candidate_model, exc)
                     continue
                 raise
+
+        if last_exc is not None and any(tok in str(last_exc).lower() for tok in _RETIRED_MODEL_MARKERS):
+            live_candidates = await self._discover_live_models(already_tried=set(candidates))
+            for candidate_model in live_candidates[:4]:
+                try:
+                    raw_text = await self._invoke_model(
+                        candidate_model=candidate_model,
+                        contents=contents,
+                        config=config,
+                    )
+                    return normalize_and_validate(raw_text, model_cls)
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    if (
+                        any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
+                        or any(tok in msg for tok in _TRANSIENT_ERROR_MARKERS)
+                        or (isinstance(exc, (json.JSONDecodeError, ValueError)) and not isinstance(exc, ValidationError))
+                        or ("400" in msg and not any(tok in msg for tok in _API_KEY_ERROR_MARKERS))
+                    ):
+                        continue
+                    raise
 
         if last_exc is not None:
             raise last_exc

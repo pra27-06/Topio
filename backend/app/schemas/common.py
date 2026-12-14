@@ -41,6 +41,8 @@ class LLMModelName(str, Enum):
     GEMINI_3_1_FLASH_LITE = "gemini-3.1-flash-lite"
     GEMINI_3_5_FLASH = "gemini-3.5-flash"
     GEMINI_3_5_FLASH_LITE = "gemini-3.5-flash-lite"
+    GEMINI_3_8_FLASH = "gemini-3.8-flash"
+    GEMINI_4_HYDROGEN = "gemini-4-hydrogen"
     GEMINI_FLASH_LATEST = "gemini-flash-latest"
     GEMINI_FLASH_LITE_LATEST = "gemini-flash-lite-latest"
     GEMINI_3_1_PRO_PREVIEW = "gemini-3.1-pro-preview"

@@ -7,6 +7,7 @@ import base64
 import gc
 import html as html_lib
 import re
+import sys
 import warnings
 from dataclasses import dataclass
 from functools import lru_cache
@@ -277,18 +278,21 @@ def _render_html_sync(
 
     gc.collect()
     png_path: Path | None = None
+    launch_args = [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--disable-extensions",
+        "--renderer-process-limit=1",
+        "--js-flags=--max-old-space-size=256",
+    ]
+    if sys.platform.startswith("linux"):
+        launch_args.extend(["--no-zygote", "--single-process"])
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             headless=True,
-            args=[
-                "--no-sandbox",
-                "--disable-setuid-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-gpu",
-                "--disable-extensions",
-                "--renderer-process-limit=1",
-                "--js-flags=--max-old-space-size=256",
-            ],
+            args=launch_args,
         )
         try:
             context = browser.new_context(

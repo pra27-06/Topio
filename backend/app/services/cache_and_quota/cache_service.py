@@ -12,7 +12,7 @@ from app.core.supabase_client import get_supabase_admin
 
 logger = logging.getLogger(__name__)
 
-_MEM_CACHE_MAX = 64
+_MEM_CACHE_MAX = 6
 _SHARED_MEM_CACHE: OrderedDict[str, "CachedOutputRecord"] = OrderedDict()
 
 

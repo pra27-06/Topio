@@ -6,9 +6,6 @@ import hashlib
 import re
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from PIL import Image
 
 _TEXT_MACRO_RE = re.compile(r"\\(?:text|textbf|textit|mathrm)\{([^{}]*)\}")
@@ -151,6 +148,10 @@ def render_equation_png(
     out_path = output_dir / f"eq_{key}.png"
     if out_path.exists():
         return out_path
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
 
     fig = plt.figure(figsize=(8.4, 1.4), dpi=dpi)
     fig.patch.set_alpha(0.0)

@@ -666,11 +666,11 @@ async def test_gemini_fallback_skips_503_404_429_and_succeeds():
     assert doc.doc_type == "school_notes"
     assert [call["model"] for call in fake_gem.calls] == [
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite-preview",
-        "gemini-flash-lite-latest",
-        "gemini-flash-latest",
+        "gemini-3.1-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-4-hydrogen",
     ]
-    assert client.last_model_used == "gemini-flash-latest"
+    assert client.last_model_used == "gemini-4-hydrogen"
 
 
 @pytest.mark.asyncio
@@ -764,3 +764,53 @@ async def test_gemini_400_falls_back_from_schema_to_json_only_and_next_model():
     assert len(fake_gem.calls) == 3
     assert fake_gem.calls[1]["config"].thinking_config is None
     assert fake_gem.calls[2]["config"].response_schema is None
+
+
+@pytest.mark.asyncio
+async def test_gemini_discovers_live_models_when_static_models_return_404():
+    from types import SimpleNamespace
+    import app.services.llm.gemini_client as gc
+
+    gc._DISCOVERED_LIVE_MODELS = []
+    gc._DISCOVERED_LIVE_AT = 0.0
+
+    class _DynamicListFakeClient(_FakeGeminiClient):
+        def __init__(self, responses):
+            super().__init__(responses)
+            parent = self
+
+            class _FakeModelsWithList:
+                async def generate_content(self, **kwargs):
+                    return await parent.aio.models._orig_gen(**kwargs)
+
+                async def list(self):
+                    return [
+                        SimpleNamespace(name="models/gemini-4-hydrogen-live", supported_actions=["generateContent"]),
+                        SimpleNamespace(name="models/text-embedding-004", supported_actions=["embedContent"]),
+                    ]
+
+            self.aio.models._orig_gen = self.aio.models.generate_content
+            self.aio.models.list = _FakeModelsWithList().list
+
+    fake_gem = _DynamicListFakeClient(
+        [
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            RuntimeError("404 NOT_FOUND"),
+            _sample_school_notes_json(),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_gem, model="gemini-3.1-flash-lite-preview", retry_backoff_seconds=0.0)
+    doc = await client.generate_school_notes(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Mirror formula",
+    )
+    assert doc.doc_type == "school_notes"
+    assert client.last_model_used == "gemini-4-hydrogen-live"
