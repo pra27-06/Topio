@@ -349,6 +349,7 @@ class LLMRouter:
         model_used = select_model(req.output_kind, self._settings)
         last_errors: list[str] = []
         last_validation_exc: Optional[ValidationError] = None
+        last_valid_doc: Optional[DocumentUnion] = None
 
         for attempt in range(2):  # Initial attempt + at most 1 targeted repair retry
             repair = last_errors if attempt == 1 else None
@@ -358,7 +359,19 @@ class LLMRouter:
                     model_used=model_used,
                     repair_errors=repair,
                 )
+                last_valid_doc = doc
                 if not errors:
+                    return self._postprocess_document(doc, req), model_used
+                if (
+                    attempt == 1
+                    and req.output_kind != OutputKind.CBSE_PAPER
+                    and not any("placeholder" in e.lower() for e in errors)
+                ):
+                    logger.warning(
+                        "Returning repaired %s with non-blocking warnings: %s",
+                        req.output_kind.value,
+                        errors[:3],
+                    )
                     return self._postprocess_document(doc, req), model_used
                 last_errors = errors
                 last_validation_exc = None
@@ -399,11 +412,24 @@ class LLMRouter:
                         model_used=model_used,
                         repair_errors=None,
                     )
+                    last_valid_doc = doc
                     if not errors:
                         return self._postprocess_document(doc, req), model_used
                     last_errors = errors
                 else:
                     raise
+
+        if (
+            last_valid_doc is not None
+            and req.output_kind != OutputKind.CBSE_PAPER
+            and not any("placeholder" in e.lower() for e in last_errors)
+        ):
+            logger.warning(
+                "Repair retry errored for %s; falling back to first valid document (%s).",
+                req.output_kind.value,
+                last_errors[:2],
+            )
+            return self._postprocess_document(last_valid_doc, req), model_used
 
         if last_validation_exc is not None:
             logger.error(

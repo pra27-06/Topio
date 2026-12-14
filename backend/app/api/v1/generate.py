@@ -71,9 +71,11 @@ def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
             detail = "Generation hit a temporary formatting issue. Please click Generate again."
         return exc.status_code, detail
     if isinstance(exc, LLMGenerationError):
+        raw_hint = (exc.errors[0] if exc.errors else str(exc)).split("For further information")[0].replace("\n", " ").strip()
+        safe_hint = f" ({raw_hint[:120]})" if raw_hint and "http" not in raw_hint.lower() else ""
         return (
             status.HTTP_502_BAD_GATEWAY,
-            "AI response needed extra cleanup and hit a formatting snag. Please click Generate again — we will retry cleanly.",
+            f"AI response needed extra cleanup and hit a formatting snag{safe_hint}. Please click Generate again — we will retry cleanly.",
         )
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return (

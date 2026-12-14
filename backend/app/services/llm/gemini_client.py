@@ -717,7 +717,7 @@ class GeminiLLMClient:
             config=_build_generation_config(
                 system_instruction=COLLEGE_NOTES_PROMPT,
                 temperature=0.2,
-                max_output_tokens=self._max_output_tokens,
+                max_output_tokens=max(self._max_output_tokens, 28672),
                 response_schema=COLLEGE_NOTES_RESPONSE_SCHEMA,
             ),
             model_cls=CollegeNotesDocument,

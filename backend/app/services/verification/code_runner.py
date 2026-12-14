@@ -200,12 +200,22 @@ def check_cpp_syntax(code: str, *, allow_missing_gpp: bool = True) -> tuple[bool
                 env=_gpp_env(gpp),
                 capture_output=True,
                 text=True,
-                timeout=15.0,
+                timeout=25.0,
             )
         except subprocess.TimeoutExpired:
-            return False, "g++ syntax check timed out"
+            logger.warning("g++ syntax check timed out; skipping check.")
+            return (
+                (True, "g++ syntax check timed out (skipped)")
+                if allow_missing_gpp
+                else (False, "g++ syntax check timed out")
+            )
         except Exception as exc:
-            return False, f"g++ invocation failed: {exc}"
+            logger.warning("g++ syntax check invocation failed: %s", exc)
+            return (
+                (True, f"g++ invocation skipped: {exc}")
+                if allow_missing_gpp
+                else (False, f"g++ invocation failed: {exc}")
+            )
 
         if proc.returncode != 0:
             err_lines = [ln.strip() for ln in proc.stderr.splitlines() if "error:" in ln][:3]

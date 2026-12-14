@@ -814,3 +814,37 @@ async def test_gemini_discovers_live_models_when_static_models_return_404():
     )
     assert doc.doc_type == "school_notes"
     assert client.last_model_used == "gemini-4-hydrogen-live"
+
+
+@pytest.mark.asyncio
+async def test_router_returns_college_notes_gracefully_on_soft_validator_warning():
+    soft_college = _build_valid_college_notes()
+    # Rename topic to include "Romberg's Algorithm" (math unit, not programming)
+    # and strip "Hard" tier on practice_questions to trigger a soft validator warning.
+    soft_college["topics"][0]["topic_title"] = "Romberg's Algorithm & Quadrature"
+    soft_college["topics"][0]["practice_questions"] = [
+        {
+            "difficulty": "Easy",
+            "question_text": "State Trapezoidal rule formula.",
+            "solution_outline": "Integral of f(x) over [a,b] using linear segments.",
+        }
+    ]
+    payload = json.dumps(soft_college)
+    topic_payload = json.dumps(soft_college["topics"][0])
+    fake_gem = _FakeGeminiClient([payload, topic_payload, payload, topic_payload])
+    gem_client = GeminiLLMClient(client=fake_gem, model="gemini-3.5-flash-lite", max_output_tokens=16384)
+    router = LLMRouter(gemini_client=gem_client)
+
+    req = RouterRequest(
+        output_kind=OutputKind.COLLEGE_NOTES,
+        class_level="College",
+        class_band=ClassBand.COLLEGE,
+        subject="ES-201 Computational Methods",
+        language="Hinglish",
+        chapters=[{"name": "Unit-2", "content": "Romberg's Algorithm & Simpson's Rule"}],
+        combined_text="Romberg's Algorithm & Simpson's Rule",
+        available_pdf_diagrams=[],
+    )
+    doc, _ = await router.generate(req)
+    assert doc.doc_type == "college_notes"
+    assert fake_gem.calls[0]["config"].max_output_tokens >= 28672
