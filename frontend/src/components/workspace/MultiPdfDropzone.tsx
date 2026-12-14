@@ -273,9 +273,17 @@ export function MultiPdfDropzone({
 
     setError(null);
     setUploading(true);
+    setFetchingStage(
+      autoXeroxUpload
+        ? "Xeroxing scan, removing shadows & parsing Q1–Qn..."
+        : "Extracting text & cropping textbook diagrams...",
+    );
     try {
       if (pdfs.length > 0) {
-        const res = await ingestPdfs(pdfs, { questionPaper: autoXeroxUpload });
+        const res = await ingestPdfs(pdfs, {
+          questionPaper: autoXeroxUpload,
+          onStatus: (msg) => setFetchingStage(msg),
+        });
         onIngestComplete(res);
         if (res.xerox) {
           setXeroxResult?.(res.xerox);
@@ -284,7 +292,10 @@ export function MultiPdfDropzone({
           setExtractedQuestions?.(res.extracted_questions);
         }
       } else if (autoXeroxUpload && images.length > 0) {
-        const xr = await xeroxQuestionPaper(images[0], { parseQuestions: true });
+        const xr = await xeroxQuestionPaper(images[0], {
+          parseQuestions: true,
+          onStatus: (msg) => setFetchingStage(msg),
+        });
         setXeroxResult?.(xr);
         setExtractedQuestions?.(xr.extracted_questions ?? []);
         if (xr.diagrams?.length) {
@@ -304,6 +315,7 @@ export function MultiPdfDropzone({
       setError(err instanceof Error ? err.message : "Failed to process PDFs.");
     } finally {
       setUploading(false);
+      setFetchingStage("");
     }
   }
 
@@ -339,8 +351,11 @@ export function MultiPdfDropzone({
 
     setError(null);
     setExtractingSyllabus(true);
+    setFetchingStage("Reading syllabus from uploaded photo / PDF...");
     try {
-      const res = await extractSyllabusFiles(valid);
+      const res = await extractSyllabusFiles(valid, {
+        onStatus: (msg) => setFetchingStage(msg),
+      });
       if (!syllabusTitle.trim() && res.extracted_title) {
         setSyllabusTitle(res.extracted_title);
       }
@@ -354,6 +369,7 @@ export function MultiPdfDropzone({
       setError(err instanceof Error ? err.message : "Failed to extract syllabus photo/PDF.");
     } finally {
       setExtractingSyllabus(false);
+      setFetchingStage("");
     }
   }
 
@@ -373,8 +389,11 @@ export function MultiPdfDropzone({
 
     setError(null);
     setExtractingPyq(true);
+    setFetchingStage("Analyzing uploaded question paper...");
     try {
-      const res = await extractPyqFiles(valid);
+      const res = await extractPyqFiles(valid, {
+        onStatus: (msg) => setFetchingStage(msg),
+      });
       const nextText = pyqText.trim()
         ? `${pyqText.trim()}\n\n${res.extracted_text}`
         : res.extracted_text;
@@ -398,6 +417,7 @@ export function MultiPdfDropzone({
       setError(err instanceof Error ? err.message : "Failed to extract question paper PDF.");
     } finally {
       setExtractingPyq(false);
+      setFetchingStage("");
     }
   }
 
@@ -740,9 +760,10 @@ export function MultiPdfDropzone({
               <div className="flex flex-col items-center gap-1.5 py-2 text-violet-700">
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <span className="text-xs font-semibold">
-                  {autoXeroxUpload
-                    ? "Xeroxing scan, removing shadows & parsing Q1–Qn..."
-                    : "Extracting text & cropping textbook diagrams..."}
+                  {fetchingStage ||
+                    (autoXeroxUpload
+                      ? "Xeroxing scan, removing shadows & parsing Q1–Qn..."
+                      : "Extracting text & cropping textbook diagrams...")}
                 </span>
               </div>
             ) : (
@@ -820,7 +841,7 @@ export function MultiPdfDropzone({
             {extractingSyllabus ? (
               <div className="flex items-center justify-center gap-2 py-1 text-xs font-semibold text-sky-700">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Reading syllabus from uploaded photo / PDF...</span>
+                <span>{fetchingStage || "Reading syllabus from uploaded photo / PDF..."}</span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-center gap-2 py-0.5 text-xs">
@@ -994,7 +1015,7 @@ export function MultiPdfDropzone({
             {extractingPyq ? (
               <div className="flex items-center justify-center gap-2 py-1 text-xs font-semibold text-amber-800">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Analyzing uploaded question paper...</span>
+                <span>{fetchingStage || "Analyzing uploaded question paper..."}</span>
               </div>
             ) : (
               <div className="space-y-0.5 py-0.5">

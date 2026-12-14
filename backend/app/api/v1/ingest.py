@@ -202,16 +202,19 @@ async def _run_xerox_pipeline_on_pdf(
     if parse_questions and xerox_res.cleaned_page_images:
         try:
             diag_dir = _INGEST_WORK_ROOT / source_hash / "diagrams"
-            parsed_payload, diagrams, prompt_diagrams = await parse_questions_from_xerox_pages(
-                cleaned_page_images=xerox_res.cleaned_page_images,
-                filename=filename,
-                diagram_output_dir=diag_dir,
-                storage_prefix=f"extracted-diagrams/{source_hash}",
-                vision_client=client,
+            parsed_payload, diagrams, prompt_diagrams = await asyncio.wait_for(
+                parse_questions_from_xerox_pages(
+                    cleaned_page_images=xerox_res.cleaned_page_images[:6],
+                    filename=filename,
+                    diagram_output_dir=diag_dir,
+                    storage_prefix=f"extracted-diagrams/{source_hash}",
+                    vision_client=client,
+                ),
+                timeout=42.0,
             )
             combined_question_text = format_questions_as_text(parsed_payload)
         except Exception as exc:
-            # Keep Xerox enhancement artifacts working even if Vision API is temporarily unavailable
+            # Keep Xerox enhancement artifacts working even if Vision API is temporarily slow/unavailable
             combined_question_text = ""
             logger.warning("Vision question parsing skipped/failed for %s: %s", filename, exc)
 
@@ -542,17 +545,23 @@ async def _extract_uploaded_text_bundle(
                 elif sparse_pages:
                     target_pages = sparse_pages[:max_scan_pages]
                     cleaned_map = {pno: b for pno, b in cleaned_imgs}
-                    ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
-                        pdf_bytes=content,
-                        sha256_hash=doc.sha256_hash,
-                        filename=filename,
-                        page_numbers=target_pages,
-                        mode_hint=label,
-                        client=_get_vision_client(),
-                        pre_rendered_pages=cleaned_map,
-                    )
-                    _merge_ocr_into_document(doc, ocr_title, ocr_pages)
-                    extracted = (doc.full_text or "").strip()
+                    try:
+                        ocr_title, ocr_pages = await asyncio.wait_for(
+                            _ocr_pdf_pages_parallel(
+                                pdf_bytes=content,
+                                sha256_hash=doc.sha256_hash,
+                                filename=filename,
+                                page_numbers=target_pages,
+                                mode_hint=label,
+                                client=_get_vision_client(),
+                                pre_rendered_pages=cleaned_map,
+                            ),
+                            timeout=32.0,
+                        )
+                        _merge_ocr_into_document(doc, ocr_title, ocr_pages)
+                        extracted = (doc.full_text or "").strip()
+                    except Exception as ocr_exc:
+                        logger.warning("Fallback OCR skipped/timed out for %s: %s", filename, ocr_exc)
 
             if extracted:
                 if doc.chapter_title:
@@ -604,7 +613,12 @@ async def _extract_uploaded_text_bundle(
                 async def _ocr_img(item: tuple[int, tuple[str, bytes, str]]) -> tuple[str, str]:
                     idx_i, (fname, img_bytes, mime) = item
                     use_bytes = cleaned_map.get(idx_i + 1, img_bytes)
-                    use_mime = "image/png" if use_bytes[:8] == b"\x89PNG\r\n\x1a\n" else mime
+                    if use_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+                        use_mime = "image/png"
+                    elif use_bytes[:3] == b"\xff\xd8\xff":
+                        use_mime = "image/jpeg"
+                    else:
+                        use_mime = mime
                     async with sem:
                         return await vision_client.extract_syllabus_from_image(
                             image_bytes=use_bytes, mime_type=use_mime, filename=fname

@@ -8,6 +8,7 @@ plus before/after page previews for interactive comparison and Vision OCR.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import gc
 import hashlib
 import io
 import logging
@@ -277,7 +278,9 @@ def enhance_page_to_xerox_image(img: Image.Image) -> Image.Image:
     sharpened[:, :bw] = 255
     sharpened[:, -bw:] = 255
 
-    return Image.fromarray(sharpened, mode="L")
+    out_img = Image.fromarray(sharpened, mode="L")
+    del arr_rgb, gray, bg_blur, dilated, bg, norm, boosted, adap, blended, lut, crisp, blur_sharp, sharpened
+    return out_img
 
 
 def _encode_jpeg_under_target(img: Image.Image, target_kb: int = 85, start_quality: int = 74) -> bytes:
@@ -298,8 +301,8 @@ def enhance_pdf_to_xerox(
     pdf_bytes: bytes,
     filename: str = "question_paper.pdf",
     *,
-    dpi: int = 215,
-    max_pages: int = 16,
+    dpi: int = 165,
+    max_pages: int = 8,
     force: bool = True,
 ) -> XeroxEnhancementResult:
     """Clean & deskew every page of an uploaded PDF into a lightweight crisp Xerox PDF + previews."""
@@ -316,13 +319,14 @@ def enhance_pdf_to_xerox(
     cleaned_vision_pages: list[tuple[int, bytes]] = []
     xerox_pdf_path = work_dir / f"{xerox_id}_xerox.pdf"
 
-    # Re-use cached Xerox artifacts cleanly if already generated
-    scale = max(150, min(260, dpi)) / 72.0
-    matrix = fitz.Matrix(scale, scale)
-
     out_doc = fitz.open()
     try:
         with fitz.open(stream=pdf_bytes, filetype="pdf") as src_doc:
+            # Keep memory safely bounded inside Render 512MB container for multi-page PDFs
+            effective_dpi = min(dpi, 140) if src_doc.page_count > 4 else dpi
+            scale = max(120, min(220, effective_dpi)) / 72.0
+            matrix = fitz.Matrix(scale, scale)
+
             total_pages = min(src_doc.page_count, max_pages)
             for idx in range(total_pages):
                 page_num = idx + 1
@@ -330,13 +334,15 @@ def enhance_pdf_to_xerox(
 
                 pix = page.get_pixmap(matrix=matrix, alpha=False)
                 raw_pil = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                del pix
 
-                # Save compact UI before-preview (max width 960px)
+                # Save compact UI before-preview (max width 900px)
                 before_path = work_dir / f"before_p{page_num}.jpg"
                 if not before_path.exists():
                     prev_before = raw_pil.copy()
-                    prev_before.thumbnail((960, 1400), Image.Resampling.LANCZOS)
-                    before_path.write_bytes(_encode_jpeg_under_target(prev_before, target_kb=110, start_quality=78))
+                    prev_before.thumbnail((900, 1300), Image.Resampling.LANCZOS)
+                    before_path.write_bytes(_encode_jpeg_under_target(prev_before, target_kb=95, start_quality=76))
+                    del prev_before
                 before_paths.append(before_path)
 
                 # Run Xerox enhancement on scanned pages (or all pages when force=True)
@@ -345,36 +351,44 @@ def enhance_pdf_to_xerox(
                     xerox_pil = enhance_page_to_xerox_image(raw_pil)
                 else:
                     xerox_pil = ImageOps.grayscale(raw_pil)
+                del raw_pil
 
                 # Save UI after-preview (same aspect/dims as before_preview so slider aligns 1:1!)
                 after_path = work_dir / f"after_p{page_num}.jpg"
                 prev_after = xerox_pil.copy()
-                prev_after.thumbnail((960, 1400), Image.Resampling.LANCZOS)
-                after_jpg = _encode_jpeg_under_target(prev_after, target_kb=75, start_quality=72)
+                prev_after.thumbnail((900, 1300), Image.Resampling.LANCZOS)
+                after_jpg = _encode_jpeg_under_target(prev_after, target_kb=72, start_quality=72)
                 after_path.write_bytes(after_jpg)
                 after_paths.append(after_path)
+                del prev_after
 
-                # Vision OCR crisp PNG/JPEG bytes (1500px max side keeps math & tree edges sharp)
+                # Vision OCR compact JPEG bytes (1300px max side keeps math & tree edges sharp at ~100KB/page)
                 vision_img = xerox_pil.copy()
-                vision_img.thumbnail((1500, 2200), Image.Resampling.LANCZOS)
+                vision_img.thumbnail((1300, 1900), Image.Resampling.LANCZOS)
                 v_buf = io.BytesIO()
-                vision_img.save(v_buf, format="PNG", optimize=True)
+                vision_img.save(v_buf, format="JPEG", quality=84, optimize=True)
                 cleaned_vision_pages.append((page_num, v_buf.getvalue()))
+                del vision_img, v_buf
 
-                # Insert crisp compressed grayscale JPEG page into lightweight Xerox PDF (~40-90 KB/page)
+                # Insert crisp compressed grayscale JPEG page into lightweight Xerox PDF (~40-85 KB/page)
                 pdf_page_img = xerox_pil.copy()
-                pdf_page_img.thumbnail((1550, 2250), Image.Resampling.LANCZOS)
-                page_jpg_bytes = _encode_jpeg_under_target(pdf_page_img, target_kb=82, start_quality=72)
+                pdf_page_img.thumbnail((1400, 2000), Image.Resampling.LANCZOS)
+                page_jpg_bytes = _encode_jpeg_under_target(pdf_page_img, target_kb=78, start_quality=72)
+                del pdf_page_img, xerox_pil
 
                 pw = page.rect.width or 595.0
                 ph = page.rect.height or 842.0
                 new_page = out_doc.new_page(width=pw, height=ph)
                 new_page.insert_image(fitz.Rect(0, 0, pw, ph), stream=page_jpg_bytes)
+                del page_jpg_bytes
+                fitz.TOOLS.store_shrink(100)
+                gc.collect()
 
         xerox_bytes = out_doc.tobytes(garbage=4, deflate=True)
     finally:
         out_doc.close()
         fitz.TOOLS.store_shrink(100)
+        gc.collect()
 
     xerox_pdf_path.write_bytes(xerox_bytes)
     xerox_size_kb = max(1, math.ceil(len(xerox_bytes) / 1024))

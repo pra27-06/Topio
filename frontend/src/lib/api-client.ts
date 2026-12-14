@@ -65,15 +65,16 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function warmUpBackend(): Promise<boolean> {
+export async function warmUpBackend(force = false): Promise<boolean> {
   const now = Date.now();
-  if (_warmPromise && now - _lastWarmAt < 45_000) {
+  if (!force && _warmPromise && now - _lastWarmAt < 45_000) {
     return _warmPromise;
   }
-  _lastWarmAt = now;
+  const startedAt = now;
+  _lastWarmAt = startedAt;
   _warmPromise = (async () => {
     const base = getApiBaseUrl();
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15_000);
       try {
@@ -87,9 +88,13 @@ export async function warmUpBackend(): Promise<boolean> {
       } catch {
         clearTimeout(timer);
       }
-      if (attempt < 2) {
-        await sleep(1500 * (attempt + 1));
+      if (attempt < 3) {
+        await sleep(2000 * (attempt + 1));
       }
+    }
+    if (_lastWarmAt === startedAt) {
+      _warmPromise = null;
+      _lastWarmAt = 0;
     }
     return false;
   })();
@@ -108,7 +113,7 @@ async function fetchWithRetry(
   options: FetchRetryOptions = {},
 ): Promise<Response> {
   const maxAttempts = options.maxAttempts ?? 4;
-  const timeoutMs = options.timeoutMs ?? 90_000;
+  const timeoutMs = options.timeoutMs ?? 95_000;
   const base = getApiBaseUrl();
   const targetUrl = path.startsWith("http") ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`;
 
@@ -130,16 +135,27 @@ async function fetchWithRetry(
     } catch (err) {
       clearTimeout(timer);
       lastError = err;
-      if (attempt === maxAttempts - 1) {
+      const isAbort = err instanceof Error && err.name === "AbortError";
+      if (attempt === maxAttempts - 1 || (isAbort && attempt >= 1)) {
         break;
       }
       options.onStatus?.(
-        attempt === 0
-          ? "Waking cloud server... Retrying connection..."
-          : "Still connecting to cloud server... Almost ready...",
+        isAbort
+          ? "Server is busy processing... Retrying safely..."
+          : attempt === 0
+            ? "Waking cloud server... Waiting for backend..."
+            : "Still connecting to cloud server... Almost ready...",
       );
+      if (!isAbort) {
+        // Probe /health until the container finishes cold-start or deploy restart
+        const woke = await warmUpBackend(true);
+        if (woke) {
+          options.onStatus?.("Cloud server ready — retrying request...");
+          continue;
+        }
+      }
     }
-    const backoffMs = Math.min(6000, 1200 * Math.pow(2, attempt));
+    const backoffMs = Math.min(8000, 1800 * Math.pow(2, attempt));
     await sleep(backoffMs);
   }
 
@@ -494,7 +510,7 @@ export async function ingestPdfs(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 3, timeoutMs: 110_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || "Failed to ingest PDF files.");
@@ -514,7 +530,7 @@ export async function xeroxQuestionPaper(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 3, timeoutMs: 110_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || "Failed to Xerox-enhance uploaded question paper.");
@@ -555,6 +571,7 @@ async function uploadExtractBundle(
   endpoint: "/v1/pdfs/syllabus-extract" | "/v1/pdfs/pyq-extract",
   files: File[],
   fallbackError: string,
+  options?: { onStatus?: (msg: string) => void },
 ): Promise<SyllabusExtractResponse> {
   const form = new FormData();
   for (const file of files) {
@@ -565,7 +582,7 @@ async function uploadExtractBundle(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 3, timeoutMs: 110_000 });
+  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || fallbackError);
@@ -573,19 +590,27 @@ async function uploadExtractBundle(
   return res.json();
 }
 
-export async function extractSyllabusFiles(files: File[]): Promise<SyllabusExtractResponse> {
+export async function extractSyllabusFiles(
+  files: File[],
+  options?: { onStatus?: (msg: string) => void },
+): Promise<SyllabusExtractResponse> {
   return uploadExtractBundle(
     "/v1/pdfs/syllabus-extract",
     files,
     "Failed to read syllabus image or PDF.",
+    options,
   );
 }
 
-export async function extractPyqFiles(files: File[]): Promise<SyllabusExtractResponse> {
+export async function extractPyqFiles(
+  files: File[],
+  options?: { onStatus?: (msg: string) => void },
+): Promise<SyllabusExtractResponse> {
   return uploadExtractBundle(
     "/v1/pdfs/pyq-extract",
     files,
     "Failed to extract text from question paper PDF.",
+    options,
   );
 }
 
