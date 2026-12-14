@@ -301,31 +301,37 @@ class LLMRouter:
             )
             sparse = find_sparse_college_topics(doc)
             if sparse and repair_errors is None and hasattr(gemini, "enrich_college_topic"):
+                indices = list(sparse.keys())[:2]
                 logger.info(
-                    "Enriching %d sparse CollegeTopic sections in parallel for %s",
-                    len(sparse),
+                    "Enriching %d sparse CollegeTopic section(s) in parallel for %s",
+                    len(indices),
                     req.subject,
                 )
-                indices = list(sparse.keys())
-                enriched_results = await asyncio.gather(
-                    *(
-                        gemini.enrich_college_topic(
-                            topic=doc.topics[idx],
-                            validation_errors=sparse[idx],
-                            subject_name=req.subject,
-                            language_mode=req.language,
-                            syllabus_or_chapter_text=effective_combined_text,
-                            reference_paper_text=effective_ref_text,
-                        )
-                        for idx in indices
-                    ),
-                    return_exceptions=True,
-                )
-                for idx, res in zip(indices, enriched_results):
-                    if isinstance(res, Exception):
-                        logger.warning("Topic %d parallel enrichment failed: %s", idx, res)
-                    else:
-                        doc.topics[idx] = res
+                try:
+                    enriched_results = await asyncio.wait_for(
+                        asyncio.gather(
+                            *(
+                                gemini.enrich_college_topic(
+                                    topic=doc.topics[idx],
+                                    validation_errors=sparse[idx],
+                                    subject_name=req.subject,
+                                    language_mode=req.language,
+                                    syllabus_or_chapter_text=effective_combined_text,
+                                    reference_paper_text=effective_ref_text,
+                                )
+                                for idx in indices
+                            ),
+                            return_exceptions=True,
+                        ),
+                        timeout=30.0,
+                    )
+                    for idx, res in zip(indices, enriched_results):
+                        if isinstance(res, Exception):
+                            logger.warning("Topic %d parallel enrichment failed: %s", idx, res)
+                        else:
+                            doc.topics[idx] = res
+                except Exception as enrich_exc:
+                    logger.warning("Parallel CollegeTopic enrichment timed out/skipped: %s", enrich_exc)
             return doc, validate_college_notes(doc)
 
         if kind == OutputKind.ASSIGNMENT_SOLUTIONS:

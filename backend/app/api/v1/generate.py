@@ -62,7 +62,13 @@ def _prune_old_jobs() -> None:
 def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
     """Convert raw provider/validation exceptions into crisp, retryable user messages."""
     if isinstance(exc, HTTPException):
-        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        raw = exc.detail
+        if isinstance(raw, dict):
+            detail = str(raw.get("message") or raw.get("detail") or "Generation hit a temporary formatting issue. Please click Generate again.")
+        elif isinstance(raw, str):
+            detail = raw
+        else:
+            detail = "Generation hit a temporary formatting issue. Please click Generate again."
         return exc.status_code, detail
     if isinstance(exc, LLMGenerationError):
         return (

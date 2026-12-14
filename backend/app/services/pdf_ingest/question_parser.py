@@ -7,6 +7,7 @@ cropping ONLY embedded printed diagrams (ignoring student pencil scribbles).
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import logging
@@ -219,6 +220,39 @@ def format_questions_as_text(payload: ParsedExamPaperPayload) -> str:
     return "\n".join(lines).strip()
 
 
+async def _parse_page_batch(
+    *,
+    batch: list[tuple[int, bytes]],
+    filename: str,
+    vision_client: Any,
+    types_mod: Any,
+) -> ParsedExamPaperPayload:
+    contents: list[Any] = []
+    for pno, img_bytes in batch:
+        mime = "image/png" if img_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"
+        contents.append(f"--- Page {pno} of {filename} ---")
+        contents.append(types_mod.Part.from_bytes(data=img_bytes, mime_type=mime))
+
+    contents.append(
+        f"Extract EVERY single question & sub-question shown on Page(s) {', '.join(str(p[0]) for p in batch)} "
+        "in exact sequential order. Include printed diagrams' [ymin, xmin, ymax, xmax] (0..1000) while "
+        "strictly ignoring student handwritten doodles/roll numbers. Set exact page_number for each question."
+    )
+
+    cfg = types_mod.GenerateContentConfig(
+        system_instruction=_PARSER_INSTRUCTION,
+        temperature=0.1,
+        max_output_tokens=8192,
+        response_mime_type="application/json",
+        response_schema=_QUESTION_PARSER_SCHEMA,
+        thinking_config=types_mod.ThinkingConfig(thinking_budget=512),
+    )
+
+    raw_text = await vision_client._call_gemini(contents=contents, config=cfg)
+    raw_dict = parse_llm_json(raw_text)
+    return ParsedExamPaperPayload.model_validate(raw_dict)
+
+
 async def parse_questions_from_xerox_pages(
     *,
     cleaned_page_images: list[tuple[int, bytes]],
@@ -227,40 +261,82 @@ async def parse_questions_from_xerox_pages(
     storage_prefix: str,
     vision_client: Any = None,
 ) -> tuple[ParsedExamPaperPayload, list[DiagramAsset], list[PromptDiagramItem]]:
-    """Call Gemini Vision on crisp Xeroxed pages to parse Q1..Qn sequentially and crop figures."""
+    """Call Gemini Vision on crisp Xeroxed pages in fast parallel batches to parse Q1..Qn sequentially."""
     if not cleaned_page_images:
         return ParsedExamPaperPayload(), [], []
 
     if vision_client is None:
         from app.services.llm.gemini_client import GeminiLLMClient
 
-        vision_client = GeminiLLMClient()
+        vision_client = GeminiLLMClient(request_timeout_seconds=22.0)
 
     from google.genai import types
 
-    contents: list[Any] = []
-    for pno, img_bytes in cleaned_page_images:
-        mime = "image/png" if img_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"
-        contents.append(f"--- Page {pno} of {filename} ---")
-        contents.append(types.Part.from_bytes(data=img_bytes, mime_type=mime))
+    # Split multi-page papers into 2-page parallel batches so 6 pages parse in ~6-9s instead of timing out
+    ordered_pages = sorted(cleaned_page_images, key=lambda item: item[0])
+    batch_size = 2
+    batches = [ordered_pages[i : i + batch_size] for i in range(0, len(ordered_pages), batch_size)]
 
-    contents.append(
-        "Extract EVERY single question & sub-question across all pages in exact sequential order. "
-        "Include printed diagrams' [ymin, xmin, ymax, xmax] (0..1000) while strictly ignoring student handwritten doodles/roll numbers."
-    )
+    if len(batches) == 1:
+        payload = await _parse_page_batch(
+            batch=batches[0],
+            filename=filename,
+            vision_client=vision_client,
+            types_mod=types,
+        )
+    else:
+        sem = asyncio.Semaphore(4)
 
-    cfg = types.GenerateContentConfig(
-        system_instruction=_PARSER_INSTRUCTION,
-        temperature=0.1,
-        max_output_tokens=16384,
-        response_mime_type="application/json",
-        response_schema=_QUESTION_PARSER_SCHEMA,
-        thinking_config=types.ThinkingConfig(thinking_budget=512),
-    )
+        async def _run_batch(b: list[tuple[int, bytes]]) -> ParsedExamPaperPayload:
+            async with sem:
+                return await _parse_page_batch(
+                    batch=b,
+                    filename=filename,
+                    vision_client=vision_client,
+                    types_mod=types,
+                )
 
-    raw_text = await vision_client._call_gemini(contents=contents, config=cfg)
-    raw_dict = parse_llm_json(raw_text)
-    payload = ParsedExamPaperPayload.model_validate(raw_dict)
+        batch_results = await asyncio.gather(*(_run_batch(b) for b in batches), return_exceptions=True)
+        merged_title = ""
+        merged_code = ""
+        merged_subj = ""
+        merged_questions: list[ExtractedExamQuestion] = []
+        seen_keys: set[tuple[str, str]] = set()
+        last_unit = "General"
+
+        for b_idx, res in enumerate(batch_results):
+            if isinstance(res, Exception):
+                logger.warning("Vision batch %d/%d failed for %s: %s", b_idx + 1, len(batches), filename, res)
+                continue
+            if not merged_title and res.exam_title:
+                merged_title = res.exam_title
+            if not merged_code and res.paper_code:
+                merged_code = res.paper_code
+            if not merged_subj and res.subject_name:
+                merged_subj = res.subject_name
+            for q in res.questions:
+                if q.unit and q.unit.lower() != "general":
+                    last_unit = q.unit
+                elif last_unit and (not q.unit or q.unit.lower() == "general"):
+                    q.unit = last_unit
+                dedup_key = (q.question_number.strip().lower(), q.question_text[:45].strip().lower())
+                if dedup_key in seen_keys:
+                    continue
+                seen_keys.add(dedup_key)
+                merged_questions.append(q)
+
+        if not merged_questions:
+            first_err = next((r for r in batch_results if isinstance(r, Exception)), None)
+            if first_err is not None:
+                raise first_err
+
+        merged_questions.sort(key=lambda item: item.page_number)
+        payload = ParsedExamPaperPayload(
+            exam_title=merged_title,
+            paper_code=merged_code,
+            subject_name=merged_subj,
+            questions=merged_questions,
+        )
 
     diagrams, prompt_diagrams = _crop_question_diagrams(
         questions=payload.questions,

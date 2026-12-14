@@ -2,11 +2,13 @@
 
 import {
   BookOpen,
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Copy,
   FileCheck2,
   Lightbulb,
   Square,
@@ -42,6 +44,27 @@ function resolveDiagramUrl(
   );
   if (!match) return null;
   return resolveDiagramImageUrl(match.diagram_id, combinedHash, requestHash);
+}
+
+function CopyCodeButton({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (typeof navigator !== "undefined" && navigator.clipboard) {
+          void navigator.clipboard.writeText(code).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1800);
+          });
+        }
+      }}
+      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-100 transition hover:bg-slate-700"
+    >
+      {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
 }
 
 function ToggleAnswer({
@@ -854,9 +877,12 @@ export function NotesReader({
                   <div className="font-extrabold text-slate-900">
                     {ce.code_id}: {ce.title}
                   </div>
-                  <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {ce.language}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <CopyCodeButton code={ce.code} />
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {ce.language}
+                    </span>
+                  </div>
                 </div>
 
                 {ce.prerequisite_terms.length > 0 && (

@@ -199,3 +199,69 @@ def test_xerox_upload_and_artifact_serving_endpoints():
             assert r_after.status_code == 200 and r_after.headers["content-type"] == "image/jpeg"
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.asyncio
+async def test_question_parser_batches_multi_page_pdf_in_parallel(tmp_path: Path):
+    dummy_img = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+    pages = [(1, dummy_img), (2, dummy_img), (3, dummy_img), (4, dummy_img)]
+    call_count = 0
+
+    class _BatchVisionClient:
+        async def _call_gemini(self, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            contents_str = " ".join(str(c) for c in kwargs.get("contents", []) if isinstance(c, str))
+            if "Page 1" in contents_str:
+                return json.dumps(
+                    {
+                        "exam_title": "End Term",
+                        "paper_code": "ES-201",
+                        "subject_name": "Computational Methods",
+                        "questions": [
+                            {
+                                "question_number": "Q1(a)",
+                                "unit": "Unit-I",
+                                "marks": 5,
+                                "question_text": "Apply Newton forward interpolation on tabular nodes.",
+                                "topic_tag": "Interpolation",
+                                "has_diagram": False,
+                                "diagram_bbox": None,
+                                "diagram_caption": "",
+                                "page_number": 1,
+                            }
+                        ],
+                    }
+                )
+            return json.dumps(
+                {
+                    "exam_title": "",
+                    "paper_code": "",
+                    "subject_name": "",
+                    "questions": [
+                        {
+                            "question_number": "Q5(b)",
+                            "unit": "General",
+                            "marks": 7,
+                            "question_text": "Evaluate integral using Simpson 3/8 rule with h=0.25.",
+                            "topic_tag": "Numerical Integration",
+                            "has_diagram": False,
+                            "diagram_bbox": None,
+                            "diagram_caption": "",
+                            "page_number": 3,
+                        }
+                    ],
+                }
+            )
+
+    payload, diagrams, _ = await parse_questions_from_xerox_pages(
+        cleaned_page_images=pages,
+        filename="es201.pdf",
+        diagram_output_dir=tmp_path / "diags",
+        storage_prefix="extracted-diagrams/es201",
+        vision_client=_BatchVisionClient(),
+    )
+    assert call_count == 2  # 4 pages -> two 2-page parallel batches
+    assert diagrams == []
+    assert [q.question_number for q in payload.questions] == ["Q1(a)", "Q5(b)"]
+    assert payload.questions[1].unit == "Unit-I"  # Unit carried over cleanly across batches

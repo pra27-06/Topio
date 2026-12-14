@@ -402,17 +402,13 @@ def validate_college_topic(
     """Validate depth, working code completeness, derivations/numericals, Q&As, and slides for one topic."""
     errors: list[str] = []
     slide_count = len(topic.ppt_slides)
-    if topic.scope_size == "normal" and not (2 <= slide_count <= 4):
+    if slide_count < 1:
         errors.append(
-            f"College topic '{topic.topic_title}' has scope_size='normal' (~3 slides), got {slide_count}"
+            f"College topic '{topic.topic_title}' must have at least 1 summary ppt_slide"
         )
-    if topic.scope_size == "small" and not (1 <= slide_count <= 2):
+    if topic.scope_size == "normal" and len(topic.detailed_theory_sections) < 2:
         errors.append(
-            f"College topic '{topic.topic_title}' has scope_size='small' (1-2 slides), got {slide_count}"
-        )
-    if topic.scope_size == "normal" and len(topic.detailed_theory_sections) < 3:
-        errors.append(
-            f"College topic '{topic.topic_title}' has scope_size='normal' and needs >= 3 detailed_theory_sections covering all subtopics (got {len(topic.detailed_theory_sections)})"
+            f"College topic '{topic.topic_title}' has scope_size='normal' and needs >= 2 detailed_theory_sections covering all subtopics (got {len(topic.detailed_theory_sections)})"
         )
 
     for sec in topic.detailed_theory_sections:

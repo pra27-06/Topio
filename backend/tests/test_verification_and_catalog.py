@@ -207,3 +207,98 @@ def test_college_catalog_endpoint_lists_seven_delhi_universities():
     codes = {sub["subject_code"] for sub in sem3["subjects"]}
     assert "ES-201" in codes
     assert "CIC-209" in codes
+
+
+def test_college_notes_synthesizes_missing_ppt_slides_and_cleans_error_dicts():
+    import json
+    from fastapi import HTTPException
+    from app.api.v1.generate import _friendly_generation_error
+    from app.schemas.assignment import AssignmentSolutionDocument
+    from app.services.llm.normalizer import normalize_and_validate
+
+    # Reproduces the exact failure shown in UI when Gemini omits ppt_slides on Notes generation
+    raw_college = json.dumps(
+        {
+            "module_metadata": {
+                "unit_title": "Interpolation & Numerical Integration",
+                "subject_domain": "Computational Methods",
+                "language_mode": "Formal English",
+                "estimated_study_time_minutes": 40,
+            },
+            "syllabus_check_sheet": [],
+            "topics": [
+                {
+                    "topic_id": "TOP-01",
+                    "topic_title": "Lagrange Interpolation",
+                    "scope_size": "normal",
+                    "zero_to_hero_intuition": "Fits a unique polynomial through unequally spaced nodes.",
+                    "textbook_definition": "Lagrange formula constructs basis polynomials L_i(x).",
+                    "detailed_theory_sections": [
+                        {
+                            "heading": "Unequal Spacing Formula",
+                            "explanation_latex": "Construct Lagrange basis polynomials $L_i(x)$ for nodes $x_0..x_n$.",
+                            "key_points": ["Works on arbitrary spacing", "Exact degree <= n"],
+                        },
+                        {
+                            "heading": "Error Term Bound",
+                            "explanation_latex": "Remainder involves $(n+1)$-th derivative and $\\omega(x)$.",
+                            "key_points": ["Runge phenomenon near endpoints"],
+                        },
+                    ],
+                    "ppt_slides": [],
+                    "practice_questions": [
+                        {
+                            "difficulty": "Basic",
+                            "question_text_latex": "Find Lagrange polynomial for (0,1), (1,3), (3,13).",
+                            "model_answer_latex": "Substitute points cleanly to obtain quadratic $P(x)=x^2+x+1$.",
+                        },
+                        {
+                            "difficulty": "Medium",
+                            "question_text_latex": "Compare Lagrange vs Newton Divided Difference.",
+                            "model_answer_latex": "Divided differences reuse tables when adding nodes; Lagrange recomputes all basis terms.",
+                        },
+                        {
+                            "difficulty": "Hard",
+                            "question_text_latex": "Derive the interpolation error bound using Rolle's theorem.",
+                            "model_answer_latex": "Construct auxiliary function $g(t)$ with $n+2$ roots and apply Rolle's theorem $n+1$ times.",
+                        },
+                    ],
+                    "exam_writing_tip": "Show each L_i(x) numerator & denominator clearly.",
+                }
+            ],
+            "possible_university_exam_questions": [],
+        }
+    )
+
+    doc = normalize_and_validate(raw_college, CollegeNotesDocument)
+    assert len(doc.topics[0].ppt_slides) >= 1
+    assert len(doc.syllabus_check_sheet) >= 1
+    assert len(doc.possible_university_exam_questions) >= 1
+
+    # Verify AssignmentSolutionDocument normalizer handles omitted final_answer/steps cleanly
+    assign = normalize_and_validate(
+        json.dumps(
+            {
+                "assignment_title": "ES-201 Numerical Integration Sheet",
+                "subject": "Computational Methods",
+                "questions": [{"question_number": "Q1", "question_text": "Evaluate integral with Simpson 1/3 rule.", "answer_points": ["Result I = 1.366"]}],
+            }
+        ),
+        AssignmentSolutionDocument,
+    )
+    assert assign.questions[0].final_answer == "Result I = 1.366"
+
+    # Verify HTTPException(dict) never serializes raw Python dict syntax to users
+    code, msg = _friendly_generation_error(
+        HTTPException(
+            status_code=502,
+            detail={
+                "message": "AI response needed extra cleanup and hit a formatting snag.",
+                "validation_errors": ["Schema validation error: ppt_slides"],
+            },
+        )
+    )
+    assert code == 502
+    assert msg == "AI response needed extra cleanup and hit a formatting snag."
+    assert "validation_errors" not in msg
+    assert "{" not in msg

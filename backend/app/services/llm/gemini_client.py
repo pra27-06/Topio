@@ -47,11 +47,9 @@ _MIN_GEMINI_OUTPUT_TOKENS = 16384
 _THINKING_BUDGET_TOKENS = 512
 _FALLBACK_GEMINI_MODELS = (
     "gemini-3.1-flash-lite-preview",
-    "gemini-3.1-flash-lite",
-    "gemini-3.5-flash-lite",
-    "gemini-3-flash-preview",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
+    "gemini-3-flash-preview",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
 _GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
@@ -234,8 +232,8 @@ class GeminiLLMClient:
         client: Optional[genai.Client] = None,
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
-        retry_backoff_seconds: float = 1.0,
-        request_timeout_seconds: float = 55.0,
+        retry_backoff_seconds: float = 0.8,
+        request_timeout_seconds: float = 38.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -366,11 +364,11 @@ class GeminiLLMClient:
                     continue
                 raise
 
-        # Backoff retry pass on top transient candidates when spikes hit all models at once.
+        # Quick single retry pass on the top transient candidate when spikes hit models together.
         if transient_candidates:
-            for pass_idx, candidate_model in enumerate(transient_candidates[:3]):
+            for pass_idx, candidate_model in enumerate(transient_candidates[:1]):
                 if self._retry_backoff_seconds > 0:
-                    await asyncio.sleep(min(6.0, self._retry_backoff_seconds * (2 ** pass_idx)))
+                    await asyncio.sleep(min(2.5, self._retry_backoff_seconds * (2 ** pass_idx)))
                 try:
                     return await self._invoke_model(
                         candidate_model=candidate_model,

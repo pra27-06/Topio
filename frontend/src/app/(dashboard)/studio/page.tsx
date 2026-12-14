@@ -121,8 +121,20 @@ export default function WorkspacePage() {
 
   const [generating, setGenerating] = useState(false);
   const [loadingStage, setLoadingStage] = useState("");
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [quotaBlockedMsg, setQuotaBlockedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!generating) {
+      setElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [generating]);
 
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [lastCheatSheet, setLastCheatSheet] = useState<CheatSheetDocument | null>(null);
@@ -628,8 +640,30 @@ export default function WorkspacePage() {
       )}
 
       {errorMsg && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-semibold text-rose-800">
-          {errorMsg}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/95 px-4 py-3 text-xs font-semibold text-rose-800 shadow-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span className="break-words">{errorMsg}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasSources && !generating && (
+              <button
+                type="button"
+                onClick={() => void runGeneration()}
+                className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
+              >
+                Retry Generate
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              aria-label="Dismiss error"
+              className="rounded-lg p-1 text-rose-500 transition hover:bg-rose-100 hover:text-rose-800"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1198,6 +1232,38 @@ export default function WorkspacePage() {
               </div>
             )}
 
+            {/* Active Sources Readiness Strip */}
+            {hasSources && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3 py-1.5 text-[10px] font-bold text-emerald-900">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>Ready:</span>
+                {hasPdfs && (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-emerald-800 shadow-xs">
+                    {ingestResult?.pdf_count} PDF{(ingestResult?.pdf_count ?? 0) > 1 ? "s" : ""}
+                  </span>
+                )}
+                {hasSyllabus && (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-sky-800 shadow-xs">
+                    Syllabus
+                  </span>
+                )}
+                {extractedQuestions.length > 0 ? (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-violet-800 shadow-xs">
+                    {extractedQuestions.length} PYQs Parsed
+                  </span>
+                ) : hasPyqSource ? (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-amber-800 shadow-xs">
+                    PYQ Reference
+                  </span>
+                ) : null}
+                {(ingestResult?.diagrams?.length ?? 0) + extraDiagrams.length > 0 && (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-indigo-800 shadow-xs">
+                    {(ingestResult?.diagrams?.length ?? 0) + extraDiagrams.length} Diagrams
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* Primary CTA Button */}
             <button
               type="button"
@@ -1228,10 +1294,32 @@ export default function WorkspacePage() {
         {/* Right Live Preview Pane */}
         <div className="xl:col-span-5">
           <div className="flex h-full min-h-[460px] flex-col rounded-2xl border border-white/95 bg-white/92 p-3.5 shadow-xs backdrop-blur-md">
-            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
                 <Eye className="h-4 w-4 text-violet-600" />
                 <span>Live Preview</span>
+                {activeDoc && (activeDoc.doc_type === "school_notes" || activeDoc.doc_type === "college_notes") && (
+                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setOutputView("notes")}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        outputView === "notes" ? "bg-white text-violet-700 shadow-xs" : "text-slate-600"
+                      }`}
+                    >
+                      Notes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOutputView("ppt")}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        outputView === "ppt" ? "bg-white text-indigo-700 shadow-xs" : "text-slate-600"
+                      }`}
+                    >
+                      PPT Slides
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 {result && (
@@ -1260,7 +1348,69 @@ export default function WorkspacePage() {
               </div>
             </div>
 
-            {previewBody ? (
+            {generating ? (
+              <div className="flex flex-1 flex-col justify-between space-y-4 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-sky-50/70 p-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-[11px] font-extrabold text-violet-800">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Generating with AI
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-600 shadow-xs">
+                      {elapsedSec}s elapsed
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-800">
+                    {loadingStage || "Building exam-ready study material..."}
+                  </p>
+                  <div className="space-y-1.5 pt-1 text-[11px] font-semibold">
+                    {[
+                      "1. Shared Study Library Cache Check",
+                      "2. Syllabus & PYQ Question Alignment",
+                      "3. Verified Formulas, Proofs & Dry-Run Code",
+                      "4. Interactive Plots & Print PDF / PPTX Export",
+                    ].map((stepLabel, sIdx) => {
+                      const activeStep =
+                        loadingStage.toLowerCase().includes("render") || loadingStage.toLowerCase().includes("diagram")
+                          ? 3
+                          : loadingStage.toLowerCase().includes("generating")
+                            ? 2
+                            : loadingStage.toLowerCase().includes("found")
+                              ? 3
+                              : 1;
+                      const done = sIdx < activeStep;
+                      const curr = sIdx === activeStep;
+                      return (
+                        <div
+                          key={stepLabel}
+                          className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${
+                            curr
+                              ? "border border-violet-200 bg-white text-violet-900 shadow-xs"
+                              : done
+                                ? "bg-emerald-50/80 text-emerald-800"
+                                : "text-slate-400"
+                          }`}
+                        >
+                          {done ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          ) : curr ? (
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-violet-600" />
+                          ) : (
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+                          )}
+                          <span>{stepLabel}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="space-y-2 animate-pulse pt-2">
+                  <div className="h-3 w-3/4 rounded-full bg-violet-100" />
+                  <div className="h-16 w-full rounded-xl bg-slate-100" />
+                  <div className="h-12 w-5/6 rounded-xl bg-sky-100/70" />
+                </div>
+              </div>
+            ) : previewBody ? (
               <div className="flex-1 overflow-y-auto pr-1">{previewBody}</div>
             ) : lastCheatSheet ? (
               <div className="space-y-2 rounded-2xl border border-pink-200 bg-pink-50/55 p-3 text-xs">

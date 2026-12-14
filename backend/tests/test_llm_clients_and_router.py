@@ -667,10 +667,10 @@ async def test_gemini_fallback_skips_503_404_429_and_succeeds():
     assert [call["model"] for call in fake_gem.calls] == [
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite-preview",
-        "gemini-3.1-flash-lite",
-        "gemini-3-flash-preview",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
     ]
-    assert client.last_model_used == "gemini-3-flash-preview"
+    assert client.last_model_used == "gemini-flash-latest"
 
 
 @pytest.mark.asyncio

@@ -107,13 +107,38 @@ interface FetchRetryOptions {
   onStatus?: (message: string) => void;
 }
 
+function cleanDisplayErrorMessage(raw: unknown, fallback: string): string {
+  if (!raw) return fallback;
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if (obj.detail !== undefined) {
+      return cleanDisplayErrorMessage(obj.detail, fallback);
+    }
+    if (typeof obj.message === "string" && obj.message.trim()) {
+      return obj.message.trim();
+    }
+    return fallback;
+  }
+  const text = String(raw).trim();
+  if (!text) return fallback;
+  // Unwrap accidental stringified Python dict `{'message': '...', ...}` if ever received
+  const dictMsgMatch = text.match(/['"]message['"]\s*:\s*['"]([^'"]+)['"]/);
+  if (text.startsWith("{") && dictMsgMatch?.[1]) {
+    return dictMsgMatch[1].trim();
+  }
+  if (text.includes("errors.pydantic.dev") || text.includes("validation_errors")) {
+    return fallback;
+  }
+  return text;
+}
+
 async function fetchWithRetry(
   path: string,
   init: RequestInit = {},
   options: FetchRetryOptions = {},
 ): Promise<Response> {
   const maxAttempts = options.maxAttempts ?? 4;
-  const timeoutMs = options.timeoutMs ?? 95_000;
+  const timeoutMs = options.timeoutMs ?? 65_000;
   const base = getApiBaseUrl();
   const targetUrl = path.startsWith("http") ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`;
 
@@ -136,33 +161,29 @@ async function fetchWithRetry(
       clearTimeout(timer);
       lastError = err;
       const isAbort = err instanceof Error && err.name === "AbortError";
-      if (attempt === maxAttempts - 1 || (isAbort && attempt >= 1)) {
+      if (isAbort || attempt === maxAttempts - 1) {
         break;
       }
       options.onStatus?.(
-        isAbort
-          ? "Server is busy processing... Retrying safely..."
-          : attempt === 0
-            ? "Waking cloud server... Waiting for backend..."
-            : "Still connecting to cloud server... Almost ready...",
+        attempt === 0
+          ? "Waking cloud server... Waiting for backend..."
+          : "Still connecting to cloud server... Almost ready...",
       );
-      if (!isAbort) {
-        // Probe /health until the container finishes cold-start or deploy restart
-        const woke = await warmUpBackend(true);
-        if (woke) {
-          options.onStatus?.("Cloud server ready — retrying request...");
-          continue;
-        }
+      // Probe /health until the container finishes cold-start or deploy restart
+      const woke = await warmUpBackend(true);
+      if (woke) {
+        options.onStatus?.("Cloud server ready — retrying request...");
+        continue;
       }
     }
-    const backoffMs = Math.min(8000, 1800 * Math.pow(2, attempt));
+    const backoffMs = Math.min(7000, 1600 * Math.pow(2, attempt));
     await sleep(backoffMs);
   }
 
   const rawMsg = lastError instanceof Error ? lastError.message : "";
   if (rawMsg.toLowerCase().includes("abort")) {
     throw new Error(
-      "The cloud server took longer than expected to respond. Please retry — cached chapters will load instantly.",
+      "The file took longer than expected to analyze. Try uploading 1–4 pages at a time or retry — processed PDFs load instantly.",
     );
   }
   throw new Error(
@@ -510,10 +531,10 @@ export async function ingestPdfs(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 3, timeoutMs: 65_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Failed to ingest PDF files.");
+    throw new Error(cleanDisplayErrorMessage(err, "Failed to ingest PDF files."));
   }
   return res.json();
 }
@@ -530,10 +551,10 @@ export async function xeroxQuestionPaper(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 3, timeoutMs: 65_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Failed to Xerox-enhance uploaded question paper.");
+    throw new Error(cleanDisplayErrorMessage(err, "Failed to Xerox-enhance uploaded question paper."));
   }
   return res.json();
 }
@@ -582,10 +603,10 @@ async function uploadExtractBundle(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 4, timeoutMs: 95_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 3, timeoutMs: 65_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || fallbackError);
+    throw new Error(cleanDisplayErrorMessage(err, fallbackError));
   }
   return res.json();
 }
@@ -788,7 +809,10 @@ export async function generateOutputWithPolling(
       return statusData.result;
     }
     if (statusData.status === "failed") {
-      const errMsg = statusData.error || "Generation failed. Please try again.";
+      const errMsg = cleanDisplayErrorMessage(
+        statusData.error,
+        "AI generation hit a temporary formatting snag. Please click Generate again.",
+      );
       if (statusData.error_code === 429 && errMsg.toLowerCase().includes("daily generation limit")) {
         throw new QuotaExceededError(errMsg);
       }

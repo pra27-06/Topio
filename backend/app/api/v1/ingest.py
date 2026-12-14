@@ -16,12 +16,14 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import FileResponse
 
 from app.core.auth import AuthenticatedUser, get_current_user
+from app.schemas.common import DiagramAsset
 
 from app.schemas.ingestion import (
     ExtractedQuestionItem,
     IngestResponse,
     NcertCatalogResponse,
     NcertIngestRequest,
+    PromptDiagramItem,
     SyllabusExtractResponse,
     XeroxPagePreview,
     XeroxPdfResponse,
@@ -188,18 +190,34 @@ async def _run_xerox_pipeline_on_pdf(
     pdf_bytes: bytes,
     filename: str,
     parse_questions: bool = True,
+    force_clean: bool = True,
     client: GeminiLLMClient | None = None,
 ) -> tuple[XeroxPdfResponse, ParsedExamPaperPayload, list[tuple[int, bytes]]]:
     """Run shadow-removing Xerox enhancer + sequential Question-by-Question Vision parser."""
-    xerox_res = await asyncio.to_thread(enhance_pdf_to_xerox, pdf_bytes, filename, force=True)
+    xerox_res = await asyncio.to_thread(enhance_pdf_to_xerox, pdf_bytes, filename, force=force_clean)
     source_hash = hashlib.sha256(pdf_bytes).hexdigest()
 
     parsed_payload = ParsedExamPaperPayload()
-    diagrams = []
-    prompt_diagrams = []
+    diagrams: list[DiagramAsset] = []
+    prompt_diagrams: list[PromptDiagramItem] = []
     combined_question_text = ""
 
-    if parse_questions and xerox_res.cleaned_page_images:
+    qcache_path = _INGEST_WORK_ROOT / f"qparse_{source_hash[:24]}.json"
+    cache_hit = False
+    if parse_questions and qcache_path.exists():
+        try:
+            raw_cached = json.loads(qcache_path.read_text(encoding="utf-8"))
+            parsed_payload = ParsedExamPaperPayload.model_validate(raw_cached.get("payload") or {})
+            diagrams = [DiagramAsset.model_validate(d) for d in (raw_cached.get("diagrams") or [])]
+            prompt_diagrams = [
+                PromptDiagramItem.model_validate(p) for p in (raw_cached.get("prompt_diagrams") or [])
+            ]
+            combined_question_text = format_questions_as_text(parsed_payload)
+            cache_hit = bool(parsed_payload.questions)
+        except Exception:
+            cache_hit = False
+
+    if parse_questions and not cache_hit and xerox_res.cleaned_page_images:
         try:
             diag_dir = _INGEST_WORK_ROOT / source_hash / "diagrams"
             parsed_payload, diagrams, prompt_diagrams = await asyncio.wait_for(
@@ -210,9 +228,25 @@ async def _run_xerox_pipeline_on_pdf(
                     storage_prefix=f"extracted-diagrams/{source_hash}",
                     vision_client=client,
                 ),
-                timeout=42.0,
+                timeout=34.0,
             )
             combined_question_text = format_questions_as_text(parsed_payload)
+            if parsed_payload.questions:
+                try:
+                    _INGEST_WORK_ROOT.mkdir(parents=True, exist_ok=True)
+                    qcache_path.write_text(
+                        json.dumps(
+                            {
+                                "payload": parsed_payload.model_dump(mode="json"),
+                                "diagrams": [d.model_dump(mode="json") for d in diagrams],
+                                "prompt_diagrams": [p.model_dump(mode="json") for p in prompt_diagrams],
+                            },
+                            ensure_ascii=False,
+                        ),
+                        encoding="utf-8",
+                    )
+                except Exception:
+                    pass
         except Exception as exc:
             # Keep Xerox enhancement artifacts working even if Vision API is temporarily slow/unavailable
             combined_question_text = ""
@@ -312,7 +346,7 @@ async def ingest_pdfs(
     def _get_client() -> GeminiLLMClient:
         nonlocal vision_client
         if vision_client is None:
-            vision_client = GeminiLLMClient()
+            vision_client = GeminiLLMClient(request_timeout_seconds=22.0)
         return vision_client
 
     skip_diagram_indices: set[int] = set()
@@ -332,6 +366,7 @@ async def ingest_pdfs(
                 pdf_bytes=raw_pdf_bytes,
                 filename=doc.filename,
                 parse_questions=question_paper,
+                force_clean=bool(sparse_pages),
                 client=_get_client() if question_paper else None,
             )
             cleaned_page_map = {pno: b for pno, b in cleaned_imgs}
@@ -483,7 +518,7 @@ async def _extract_uploaded_text_bundle(
     def _get_vision_client() -> GeminiLLMClient:
         nonlocal client
         if client is None:
-            client = GeminiLLMClient()
+            client = GeminiLLMClient(request_timeout_seconds=22.0)
         return client
 
     pending_images: list[tuple[str, bytes, str]] = []
@@ -529,6 +564,7 @@ async def _extract_uploaded_text_bundle(
                     pdf_bytes=content,
                     filename=filename,
                     parse_questions=is_question_paper,
+                    force_clean=bool(sparse_pages),
                     client=_get_vision_client() if is_question_paper else None,
                 )
                 if xerox_result is None:
@@ -542,7 +578,7 @@ async def _extract_uploaded_text_bundle(
                             " · ".join(p for p in (parsed_payload.exam_title, parsed_payload.paper_code, parsed_payload.subject_name) if p)
                         )
                     extracted = xr_resp.combined_text_for_prompt
-                elif sparse_pages:
+                elif sparse_pages and len(extracted) < 120:
                     target_pages = sparse_pages[:max_scan_pages]
                     cleaned_map = {pno: b for pno, b in cleaned_imgs}
                     try:
@@ -556,7 +592,7 @@ async def _extract_uploaded_text_bundle(
                                 client=_get_vision_client(),
                                 pre_rendered_pages=cleaned_map,
                             ),
-                            timeout=32.0,
+                            timeout=24.0,
                         )
                         _merge_ocr_into_document(doc, ocr_title, ocr_pages)
                         extracted = (doc.full_text or "").strip()
@@ -703,11 +739,12 @@ async def xerox_question_paper(
         finally:
             buf_doc.close()
 
-    client = GeminiLLMClient() if parse_questions else None
+    client = GeminiLLMClient(request_timeout_seconds=22.0) if parse_questions else None
     xr_resp, _, _ = await _run_xerox_pipeline_on_pdf(
         pdf_bytes=content,
         filename=filename,
         parse_questions=parse_questions,
+        force_clean=True,
         client=client,
     )
     return xr_resp
