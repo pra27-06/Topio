@@ -101,10 +101,24 @@ def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "PDF renderer ran low on temporary memory. Please click Generate again.",
         )
+    if any(
+        tok in msg_lower
+        for tok in ("api key", "api_key", "permission_denied", "unauthenticated", "consumer", "billing", "403")
+    ):
+        return (
+            status.HTTP_502_BAD_GATEWAY,
+            "Gemini API key on the cloud server was rejected or expired (400/403). Please update GEMINI_API_KEY in Render Environment Variables.",
+        )
     err_tag = type(exc).__name__
+    err_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    raw_msg = str(exc).replace("\n", " ").strip()
+    short_detail = ""
+    if raw_msg and "AIza" not in raw_msg and "sk-" not in raw_msg and "http" not in raw_msg.lower():
+        short_detail = f": {raw_msg[:140]}"
+    code_prefix = f" {err_code}" if err_code else ""
     return (
         status.HTTP_502_BAD_GATEWAY,
-        f"Generation encountered a temporary AI formatting or network issue ({err_tag}). Please click Generate again.",
+        f"Generation encountered a temporary AI formatting or network issue ({err_tag}{code_prefix}{short_detail}). Please click Generate again.",
     )
 
 _DOCUMENT_MODEL_BY_KIND: dict[OutputKind, Type[DocumentUnion]] = {

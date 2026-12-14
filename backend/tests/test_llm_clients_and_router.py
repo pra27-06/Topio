@@ -742,3 +742,25 @@ def test_generate_endpoint_returns_clean_503_on_upstream_demand_spike():
         app.dependency_overrides.pop(get_cache_service, None)
         app.dependency_overrides.pop(get_quota_service, None)
         app.dependency_overrides.pop(get_llm_router, None)
+
+
+@pytest.mark.asyncio
+async def test_gemini_400_falls_back_from_schema_to_json_only_and_next_model():
+    fake_gem = _FakeGeminiClient(
+        [
+            RuntimeError("400 INVALID_ARGUMENT: thinking_level not supported"),
+            RuntimeError("400 INVALID_ARGUMENT: response_schema constraint has too many states"),
+            _sample_school_notes_json(),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_gem, model="gemini-3.1-flash-lite-preview", retry_backoff_seconds=0.0)
+    doc = await client.generate_school_notes(
+        class_level=10,
+        subject="Science",
+        language="Hinglish",
+        source_text="Mirror formula",
+    )
+    assert doc.doc_type == "school_notes"
+    assert len(fake_gem.calls) == 3
+    assert fake_gem.calls[1]["config"].thinking_config is None
+    assert fake_gem.calls[2]["config"].response_schema is None

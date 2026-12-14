@@ -53,6 +53,15 @@ _FALLBACK_GEMINI_MODELS = (
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
 _GEO_BLOCKED_MARKERS = ("location is not supported", "failed_precondition")
+_API_KEY_ERROR_MARKERS = (
+    "api key",
+    "api_key",
+    "permission_denied",
+    "unauthenticated",
+    "consumer",
+    "suspended",
+    "billing",
+)
 _GEO_PROXY_ACTIVE = False
 _TRANSIENT_ERROR_MARKERS = (
     "500",
@@ -309,22 +318,32 @@ class GeminiLLMClient:
                     config=config,
                 )
             if "400" in msg:
-                if getattr(eff_config, "thinking_config", None) is not None and (
-                    "thinking" in msg or getattr(eff_config, "response_schema", None) is None
-                ):
-                    response = await asyncio.wait_for(
-                        active.aio.models.generate_content(
-                            model=candidate_model,
-                            contents=contents,
-                            config=_without_thinking_config(eff_config),
-                        ),
-                        timeout=self._request_timeout_seconds,
-                    )
-                elif getattr(eff_config, "response_schema", None) is not None:
+                if any(tok in msg for tok in _API_KEY_ERROR_MARKERS):
+                    raise
+                last_400: Exception = exc
+                if getattr(eff_config, "thinking_config", None) is not None:
+                    try:
+                        response = await asyncio.wait_for(
+                            active.aio.models.generate_content(
+                                model=candidate_model,
+                                contents=contents,
+                                config=_without_thinking_config(eff_config),
+                            ),
+                            timeout=self._request_timeout_seconds,
+                        )
+                    except Exception as exc_no_think:
+                        last_400 = exc_no_think
+                        if "400" not in str(exc_no_think).lower():
+                            raise
+                        response = None  # type: ignore[assignment]
+                else:
+                    response = None  # type: ignore[assignment]
+
+                if response is None and getattr(eff_config, "response_schema", None) is not None:
                     logger.warning(
-                        "Gemini '%s' rejected response_schema with 400 (%s); retrying in JSON-only mode.",
+                        "Gemini '%s' rejected structured config with 400 (%s); retrying in JSON-only mode.",
                         candidate_model,
-                        exc,
+                        last_400,
                     )
                     json_only_cfg = eff_config.model_copy(
                         update={"response_schema": None, "thinking_config": None}
@@ -337,17 +356,8 @@ class GeminiLLMClient:
                         ),
                         timeout=self._request_timeout_seconds,
                     )
-                elif getattr(eff_config, "thinking_config", None) is not None:
-                    response = await asyncio.wait_for(
-                        active.aio.models.generate_content(
-                            model=candidate_model,
-                            contents=contents,
-                            config=_without_thinking_config(eff_config),
-                        ),
-                        timeout=self._request_timeout_seconds,
-                    )
-                else:
-                    raise
+                elif response is None:
+                    raise last_400
             else:
                 raise
 
@@ -378,10 +388,12 @@ class GeminiLLMClient:
                 last_exc = exc
                 msg = str(exc).lower()
                 is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
+                is_key_err = any(tok in msg for tok in _API_KEY_ERROR_MARKERS)
+                is_model_bad_req = ("400" in msg or "invalid_argument" in msg) and not is_key_err
                 is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError)) or any(
                     tok in msg for tok in _TRANSIENT_ERROR_MARKERS
                 )
-                if is_retired:
+                if is_retired or is_model_bad_req:
                     logger.info("Skipping unavailable/retired Gemini model '%s': %s", candidate_model, exc)
                     continue
                 if is_transient:
@@ -441,6 +453,8 @@ class GeminiLLMClient:
                 last_exc = exc
                 msg = str(exc).lower()
                 is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
+                is_key_err = any(tok in msg for tok in _API_KEY_ERROR_MARKERS)
+                is_model_bad_req = ("400" in msg or "invalid_argument" in msg) and not is_key_err
                 is_parse_or_schema = (not isinstance(exc, ValidationError)) and (
                     isinstance(exc, (json.JSONDecodeError, ValueError))
                     or any(tok in msg for tok in ("expecting", "empty response"))
@@ -448,7 +462,7 @@ class GeminiLLMClient:
                 is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError)) or any(
                     tok in msg for tok in _TRANSIENT_ERROR_MARKERS
                 )
-                if is_retired or is_parse_or_schema:
+                if is_retired or is_parse_or_schema or is_model_bad_req:
                     logger.warning(
                         "Gemini '%s' failed (%s); falling back to next model.",
                         candidate_model,
