@@ -246,7 +246,7 @@ def render_visual_graph_svg(graph: VisualGraphSpec) -> Markup:
         return pad_t + ((y_max - y) / (y_max - y_min)) * plot_h
 
     parts: list[str] = [
-        f'<div class="diagram-figure" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0;break-inside:avoid;">',
+        f'<div class="diagram-figure chart-box" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0;break-inside:avoid;">',
         f'<div style="font-weight:700;font-size:10pt;color:#0f172a;margin-bottom:4px;">{html.escape(graph.title)}'
         + (f' <span style="font-weight:400;color:#64748b;font-size:8.5pt;">— {html.escape(graph.subtitle)}</span>' if graph.subtitle else "")
         + "</div>",
@@ -358,25 +358,80 @@ def render_visual_graph_svg(graph: VisualGraphSpec) -> Markup:
             parts.append(f'<line x1="{px(x_min):.1f}" y1="{py(y1):.1f}" x2="{px(x_max):.1f}" y2="{py(y2):.1f}" stroke="#f97316" stroke-width="1.6" stroke-dasharray="6,4"/>')
             parts.append(f'<circle cx="{px(tx):.1f}" cy="{py(fx0):.1f}" r="4" fill="#f97316" stroke="#ffffff" stroke-width="1.2"/>')
 
-    # Highlight Points
+    # Highlight Points with collision-free smart label placement
+    placed_boxes: list[tuple[float, float, float, float]] = []
     for hp in graph.highlight_points:
         col = _COLOR_HEX.get(hp.color, "#22c55e")
         hx, hy = px(hp.x), py(hp.y)
         parts.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="4.5" fill="{col}" stroke="#0b1220" stroke-width="1.2"/>')
-        parts.append(f'<text x="{hx + 6:.1f}" y="{hy - 6:.1f}" fill="#f8fafc" font-size="9.5" font-weight="700" font-family="sans-serif">{html.escape(hp.label)}</text>')
+        lbl_w = max(24.0, len(hp.label) * 5.7 + 6.0)
+        lbl_h = 13.0
+        candidates = [
+            (7.0, -7.0, "start"),
+            (7.0, 14.0, "start"),
+            (-7.0, -7.0, "end"),
+            (-7.0, 14.0, "end"),
+            (7.0, -21.0, "start"),
+            (7.0, 26.0, "start"),
+            (-7.0, -21.0, "end"),
+            (-7.0, 26.0, "end"),
+        ]
+        chosen: tuple[float, float, str] = (7.0, -7.0, "start")
+        chosen_box: tuple[float, float, float, float] | None = None
+        for dx, dy, anchor in candidates:
+            tx = hx + dx
+            ty = hy + dy
+            bx0 = tx if anchor == "start" else tx - lbl_w
+            bx1 = bx0 + lbl_w
+            by0 = ty - lbl_h + 2.0
+            by1 = ty + 2.0
+            if bx0 < pad_l + 2 or bx1 > pad_l + plot_w - 2 or by0 < pad_t + 2 or by1 > pad_t + plot_h - 2:
+                continue
+            overlaps = any(not (bx1 < ox0 or bx0 > ox1 or by1 < oy0 or by0 > oy1) for ox0, oy0, ox1, oy1 in placed_boxes)
+            if not overlaps:
+                chosen = (tx, ty, anchor)
+                chosen_box = (bx0, by0, bx1, by1)
+                break
+        if chosen_box is None:
+            tx = min(max(hx + 7.0, pad_l + 4), pad_l + plot_w - lbl_w - 2)
+            ty = min(max(hy - 7.0 + len(placed_boxes) * 14.0, pad_t + 12), pad_t + plot_h - 4)
+            chosen = (tx, ty, "start")
+            chosen_box = (tx, ty - lbl_h + 2.0, tx + lbl_w, ty + 2.0)
+        placed_boxes.append(chosen_box)
+        tx, ty, anchor = chosen
+        parts.append(
+            f'<text x="{tx:.1f}" y="{ty:.1f}" text-anchor="{anchor}" '
+            f'fill="#f8fafc" stroke="#0b1220" stroke-width="2.5" paint-order="stroke" '
+            f'font-size="9.5" font-weight="700" font-family="sans-serif">{html.escape(hp.label)}</text>'
+        )
 
     parts.append("</g>")
     parts.append(f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#334155" stroke-width="1"/>')
     parts.append("</svg>")
 
-    # Curve Legend & Takeaway
-    legend = " ".join(
-        f'<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:8.5pt;color:#334155;">'
-        f'<span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:{_COLOR_HEX.get(c.color, "#38bdf8")};"></span>'
-        f'{html.escape(c.label)}</span>'
-        for c in graph.curves
-    )
-    parts.append(f'<div style="margin-top:4px;">{legend}</div>')
+    # Curve Legend & Takeaway (include every plotted series & overlay!)
+    legend_items: list[str] = []
+    for c in graph.curves:
+        chex = _COLOR_HEX.get(c.color, "#38bdf8")
+        if c.dashed:
+            swatch = f'<span style="display:inline-block;width:14px;height:0;border-top:2.5px dashed {chex};"></span>'
+        else:
+            swatch = f'<span style="display:inline-block;width:12px;height:3px;border-radius:2px;background:{chex};"></span>'
+        legend_items.append(
+            f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:11px;font-size:8.5pt;color:#334155;">'
+            f'{swatch}{html.escape(c.label)}</span>'
+        )
+    if graph.interactive_tangent_x is not None:
+        legend_items.append(
+            '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:11px;font-size:8.5pt;color:#334155;">'
+            '<span style="display:inline-block;width:14px;height:0;border-top:2.5px dashed #f97316;"></span>Tangent Line</span>'
+        )
+    if graph.shaded_region is not None:
+        legend_items.append(
+            '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:11px;font-size:8.5pt;color:#334155;">'
+            '<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:rgba(34,197,94,0.35);border:1px solid #f97316;"></span>Approx Integral Region</span>'
+        )
+    parts.append(f'<div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;">{" ".join(legend_items)}</div>')
     if graph.key_takeaway:
         parts.append(f'<div style="margin-top:4px;font-size:8.5pt;color:#065f46;background:#ecfdf5;padding:4px 8px;border-radius:4px;"><strong>Takeaway:</strong> {html.escape(graph.key_takeaway)}</div>')
     parts.append("</div>")

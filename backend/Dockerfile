@@ -6,10 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system dependencies required by Playwright Chromium & Pillow
+# Install system dependencies required by Playwright Chromium, Pillow & C++ verification sandbox
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
+    g++ \
     libatomic1 \
     fonts-liberation \
     fonts-noto-core \

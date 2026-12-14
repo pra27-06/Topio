@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 
+import {
+  CollegeSyllabusSelector,
+  type CollegeSelectionMeta,
+} from "@/components/workspace/CollegeSyllabusSelector";
+import { XeroxSplitComparison } from "@/components/workspace/XeroxSplitComparison";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import {
   extractPyqFiles,
@@ -20,10 +25,14 @@ import {
   ingestNcertChapters,
   ingestPdfs,
   prepareNcertChapters,
+  xeroxQuestionPaper,
+  type ExtractedQuestionItem,
   type IngestResponse,
   type NcertBookInfo,
   type NcertClassCatalog,
+  type XeroxPdfResponse,
 } from "@/lib/api-client";
+import type { DiagramAsset } from "@/lib/schemas";
 
 interface MultiPdfDropzoneProps {
   classLevel: number;
@@ -40,6 +49,12 @@ interface MultiPdfDropzoneProps {
   setPyqText?: (text: string) => void;
   pyqHashes?: string[];
   setPyqHashes?: (hashes: string[]) => void;
+  xeroxResult?: XeroxPdfResponse | null;
+  setXeroxResult?: (xr: XeroxPdfResponse | null) => void;
+  extractedQuestions?: ExtractedQuestionItem[];
+  setExtractedQuestions?: (qs: ExtractedQuestionItem[]) => void;
+  setExtraDiagrams?: (diags: DiagramAsset[]) => void;
+  onCollegeMetaChange?: (meta: CollegeSelectionMeta) => void;
 }
 
 export function MultiPdfDropzone({
@@ -57,10 +72,17 @@ export function MultiPdfDropzone({
   setPyqText,
   pyqHashes = [],
   setPyqHashes,
+  xeroxResult = null,
+  setXeroxResult,
+  extractedQuestions = [],
+  setExtractedQuestions,
+  setExtraDiagrams,
+  onCollegeMetaChange,
 }: MultiPdfDropzoneProps) {
   const { mode, studioTrack, searchQuery } = useWorkspace();
   const canUseNcert = mode === "school_cbse" && studioTrack !== "college_student";
   const showPyqOption = mode === "college_ug";
+  const [autoXeroxUpload, setAutoXeroxUpload] = useState<boolean>(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const syllabusInputRef = useRef<HTMLInputElement | null>(null);
@@ -102,7 +124,7 @@ export function MultiPdfDropzone({
     if (catalogByClass[classLevel]) return;
     let active = true;
     setCatalogLoading(true);
-    void getNcertCatalog()
+    void getNcertCatalog(undefined, { onStatus: (msg) => setFetchingStage(msg) })
       .then((res) => {
         if (!active) return;
         const nextMap: Record<number, NcertClassCatalog> = {};
@@ -193,12 +215,15 @@ export function MultiPdfDropzone({
           const doneCount = Math.min(i + chunk.length, selectedChapters.length);
           setFetchingStage(`Downloading chapters (${doneCount}/${selectedChapters.length})...`);
           try {
-            await prepareNcertChapters({
-              class_level: classLevel,
-              subject: resolvedSubject,
-              book_code: activeBook.book_code,
-              chapter_numbers: chunk,
-            });
+            await prepareNcertChapters(
+              {
+                class_level: classLevel,
+                subject: resolvedSubject,
+                book_code: activeBook.book_code,
+                chapter_numbers: chunk,
+              },
+              { onStatus: (msg) => setFetchingStage(msg) },
+            );
           } catch (prepErr) {
             // If an un-updated backend returns 404 for /prepare, fall straight through to /ingest
             const msg = prepErr instanceof Error ? prepErr.message : "";
@@ -209,12 +234,15 @@ export function MultiPdfDropzone({
       }
 
       setFetchingStage("Processing text & cropping diagrams...");
-      const res = await ingestNcertChapters({
-        class_level: classLevel,
-        subject: resolvedSubject,
-        book_code: activeBook.book_code,
-        chapter_numbers: selectedChapters,
-      });
+      const res = await ingestNcertChapters(
+        {
+          class_level: classLevel,
+          subject: resolvedSubject,
+          book_code: activeBook.book_code,
+          chapter_numbers: selectedChapters,
+        },
+        { onStatus: (msg) => setFetchingStage(msg) },
+      );
       onIngestComplete(res);
     } catch (err) {
       setError(
@@ -228,19 +256,50 @@ export function MultiPdfDropzone({
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
-    const pdfs = Array.from(fileList).filter(
+    const readable = filterReadableFiles(fileList);
+    const pdfs = readable.filter(
       (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
     );
-    if (pdfs.length === 0) {
-      setError("Please select valid PDF files.");
+    const images = readable.filter((f) => !pdfs.includes(f));
+
+    if (pdfs.length === 0 && !(autoXeroxUpload && images.length > 0)) {
+      setError(
+        autoXeroxUpload
+          ? "Please select valid Question Paper PDF or photo (PNG/JPG/WEBP) files."
+          : "Please select valid PDF files.",
+      );
       return;
     }
 
     setError(null);
     setUploading(true);
     try {
-      const res = await ingestPdfs(pdfs);
-      onIngestComplete(res);
+      if (pdfs.length > 0) {
+        const res = await ingestPdfs(pdfs, { questionPaper: autoXeroxUpload });
+        onIngestComplete(res);
+        if (res.xerox) {
+          setXeroxResult?.(res.xerox);
+        }
+        if (res.extracted_questions && res.extracted_questions.length > 0) {
+          setExtractedQuestions?.(res.extracted_questions);
+        }
+      } else if (autoXeroxUpload && images.length > 0) {
+        const xr = await xeroxQuestionPaper(images[0], { parseQuestions: true });
+        setXeroxResult?.(xr);
+        setExtractedQuestions?.(xr.extracted_questions ?? []);
+        if (xr.diagrams?.length) {
+          setExtraDiagrams?.(xr.diagrams);
+        }
+        if (xr.combined_text_for_prompt) {
+          setPyqText?.(xr.combined_text_for_prompt);
+          if (xr.source_hash) {
+            setPyqHashes?.(Array.from(new Set([...pyqHashes, xr.source_hash])));
+          }
+          if (!syllabusText.trim()) {
+            setSyllabusText(xr.combined_text_for_prompt);
+          }
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to process PDFs.");
     } finally {
@@ -323,6 +382,18 @@ export function MultiPdfDropzone({
       const nextHashes = Array.from(new Set([...pyqHashes, ...(res.source_hashes ?? [])]));
       setPyqHashes?.(nextHashes);
       setPyqFiles((prev) => Array.from(new Set([...prev, ...res.source_filenames])));
+      if (res.xerox) {
+        setXeroxResult?.(res.xerox);
+      }
+      if (res.extracted_questions && res.extracted_questions.length > 0) {
+        setExtractedQuestions?.(res.extracted_questions);
+      }
+      if (res.diagrams && res.diagrams.length > 0) {
+        setExtraDiagrams?.(res.diagrams);
+      }
+      if (res.extracted_title && !syllabusTitle.trim()) {
+        setSyllabusTitle(res.extracted_title);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to extract question paper PDF.");
     } finally {
@@ -360,6 +431,15 @@ export function MultiPdfDropzone({
       </div>
 
       {/* Bento Source Tiles matching Topio Studio */}
+      {mode === "college_ug" && onCollegeMetaChange && (
+        <CollegeSyllabusSelector
+          setSubject={setSubject}
+          setSyllabusTitle={setSyllabusTitle}
+          setSyllabusText={setSyllabusText}
+          onMetaChange={onCollegeMetaChange}
+        />
+      )}
+
       <div className={`grid gap-2 ${canUseNcert ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {canUseNcert && (
           <button
@@ -615,6 +695,21 @@ export function MultiPdfDropzone({
         </div>
       ) : sourceTab === "pdf" ? (
         <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/55 px-3 py-1.5 text-[11px]">
+            <label className="flex cursor-pointer items-center gap-2 font-bold text-emerald-950">
+              <input
+                type="checkbox"
+                checked={autoXeroxUpload}
+                onChange={(e) => setAutoXeroxUpload(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>Upload Question Paper (Auto-Xerox + Parse Q1–Qn)</span>
+            </label>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">
+              {autoXeroxUpload ? "Shadow Removal ON" : "Standard PDF"}
+            </span>
+          </div>
+
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -633,7 +728,11 @@ export function MultiPdfDropzone({
               ref={inputRef}
               type="file"
               multiple
-              accept="application/pdf,.pdf"
+              accept={
+                autoXeroxUpload
+                  ? "application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  : "application/pdf,.pdf"
+              }
               className="hidden"
               onChange={(e) => void handleFiles(e.target.files)}
             />
@@ -641,14 +740,18 @@ export function MultiPdfDropzone({
               <div className="flex flex-col items-center gap-1.5 py-2 text-violet-700">
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <span className="text-xs font-semibold">
-                  Extracting text &amp; cropping textbook diagrams...
+                  {autoXeroxUpload
+                    ? "Xeroxing scan, removing shadows & parsing Q1–Qn..."
+                    : "Extracting text & cropping textbook diagrams..."}
                 </span>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-1 py-1">
                 <UploadCloud className="h-6 w-6 text-violet-500" />
                 <p className="text-xs font-bold text-slate-800">
-                  Drop 1 or more textbook / coaching / college PDFs
+                  {autoXeroxUpload
+                    ? "Drop photographed Question Paper PDF or camera photo"
+                    : "Drop 1 or more textbook / coaching / college PDFs"}
                 </p>
                 <p className="text-[11px] text-slate-500">
                   {canUseNcert
@@ -923,6 +1026,10 @@ export function MultiPdfDropzone({
             </div>
           )}
         </div>
+      )}
+
+      {xeroxResult && (
+        <XeroxSplitComparison xerox={xeroxResult} questions={extractedQuestions} />
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import gc
 import hashlib
 import json
 import re
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -27,10 +28,11 @@ _MAX_PAGE_COVERAGE = 0.80
 _MAX_ASPECT_RATIO = 5.5
 _VECTOR_CLUSTER_GAP_PT = 16.0
 _CROP_PADDING_PT = 8.0
-_MAX_DIAGRAMS_PER_PDF = 8
-_RENDER_MATRIX = fitz.Matrix(1.25, 1.25)
+_MAX_DIAGRAMS_PER_PDF = 6
+_RENDER_MATRIX = fitz.Matrix(1.15, 1.15)
 _MAX_MASCOT_PIXELS = 650_000
 _MAX_VECTOR_PRIMITIVES = 2500
+_DEFAULT_CROP_TIME_BUDGET_SEC = 7.0
 
 
 def _rect_area(r: fitz.Rect) -> float:
@@ -310,9 +312,11 @@ def crop_diagrams_from_pdf(
     output_dir: Path,
     storage_prefix: str = "extracted-diagrams",
     max_diagrams: int = _MAX_DIAGRAMS_PER_PDF,
+    max_seconds: float = _DEFAULT_CROP_TIME_BUDGET_SEC,
 ) -> list[DiagramAsset]:
-    """Extract high-DPI PNG crops of genuine educational diagrams (skipping mascots & icons)."""
+    """Extract crisp PNG crops of genuine educational diagrams within strict latency & memory bounds."""
     output_dir.mkdir(parents=True, exist_ok=True)
+    started_at = time.monotonic()
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     candidates: list[tuple[int, int, fitz.Rect, str | None, bool]] = []
 
@@ -320,6 +324,8 @@ def crop_diagrams_from_pdf(
         xref_counts, hash_counts, xref_digests = _count_repeated_raster_hashes(doc)
 
         for page_idx in range(doc.page_count):
+            if page_idx > 0 and (time.monotonic() - started_at) > max_seconds:
+                break
             page = doc.load_page(page_idx)
             raster_rects = _collect_raster_rects(page, xref_counts, hash_counts, xref_digests)
             vector_rects = _collect_vector_clusters(page)

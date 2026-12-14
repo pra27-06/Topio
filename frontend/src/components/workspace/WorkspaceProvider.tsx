@@ -17,6 +17,7 @@ import {
   getQuota,
   getStoredAuthToken,
   setStoredAuthToken,
+  warmUpBackend,
   type QuotaResponse,
 } from "@/lib/api-client";
 import type { GenerationMode, OutputKind, OutputLanguage } from "@/lib/schemas";
@@ -147,6 +148,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    void warmUpBackend();
     void refreshQuota();
   }, [refreshQuota]);
 

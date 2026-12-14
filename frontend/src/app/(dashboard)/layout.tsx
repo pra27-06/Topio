@@ -109,12 +109,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       ? [
           { href: "/studio", label: "Studio", icon: Sparkles },
           { href: "/history", label: "History", icon: FolderClock },
+          { href: "/library", label: "Notes Vault", icon: GraduationCap },
           { href: "/branding", label: "Branding", icon: Building2 },
           { href: "/upgrade", label: "Upgrade", icon: Crown },
         ]
       : [
           { href: "/studio", label: "Studio", icon: Sparkles },
           { href: "/history", label: "History", icon: FolderClock },
+          { href: "/library", label: "Notes Vault", icon: GraduationCap },
           { href: "/upgrade", label: "Upgrade", icon: Crown },
         ];
 

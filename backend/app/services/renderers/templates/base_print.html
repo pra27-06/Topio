@@ -156,15 +156,32 @@
       color: {{ theme.pdf_accent }};
       border-bottom: 1px solid {{ theme.pdf_border }};
       padding-bottom: 3px;
-      margin: 16px 0 8px 0;
+      margin: 14px 0 8px 0;
+      break-after: avoid;
       page-break-after: avoid;
     }
 
     h3 {
       font-size: {{ (11.5 * theme.pdf_heading_scale) | round(1) }}pt;
       color: {{ theme.pdf_text }};
-      margin: 12px 0 6px 0;
+      margin: 11px 0 6px 0;
+      break-after: avoid;
       page-break-after: avoid;
+    }
+
+    .code-header, .table-title, caption {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .question-card, .code-block, .chart-box {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    p, li, .callout-box, .formula-box {
+      orphans: 3;
+      widows: 3;
     }
 
     p {
@@ -320,6 +337,13 @@
     {% endif %}
 
     {% block content %}{% endblock %}
+
+    {% if not branding.enabled %}
+    <div style="margin-top: 16px; padding-top: 6px; border-top: 1px dashed {{ theme.pdf_border }}; display: flex; justify-content: space-between; align-items: center; font-size: 7.5pt; color: {{ theme.pdf_muted_text }};">
+      <span>Made with <strong>Topio</strong> · Free NCERT &amp; Engineering Exam Revision Vault</span>
+      <span>topio.vercel.app</span>
+    </div>
+    {% endif %}
   </div>
 
   {% if katex_js_uri and katex_autorender_uri %}

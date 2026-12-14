@@ -461,6 +461,21 @@ def validate_college_topic(
                 f"Code '{ex.code_id}' ({ex.title}) in '{topic.topic_title}'",
             )
         )
+        if "c" in (ex.language or "").lower() and "python" not in (ex.language or "").lower():
+            from app.services.verification.code_runner import (
+                check_cpp_syntax,
+                is_cpp_code,
+                lint_cpp_code,
+            )
+
+            if is_cpp_code(ex.language, ex.code):
+                for lint_err in lint_cpp_code(ex.code, topic_context=topic_surface):
+                    errors.append(f"Code '{ex.code_id}' ({ex.title}): {lint_err}")
+                comp_ok, comp_err = check_cpp_syntax(ex.code, allow_missing_gpp=True)
+                if not comp_ok:
+                    errors.append(
+                        f"Code '{ex.code_id}' ({ex.title}) failed C++ g++ compile check: {comp_err}"
+                    )
         if len(ex.line_by_line_explanation) < 4:
             errors.append(
                 f"Code '{ex.code_id}' ({ex.title}) in '{topic.topic_title}' needs >= 4 detailed line_by_line_explanation entries (got {len(ex.line_by_line_explanation)})"
@@ -479,6 +494,42 @@ def validate_college_topic(
         errors.append(
             f"Quantitative/algorithmic topic '{topic.topic_title}' needs at least 1 step-by-step solved_numerical or derivation (do not skip numericals or complexity/method derivations)"
         )
+
+    # Conceptual & subtopic completeness guards for Numerical Methods / ODEs / PDEs
+    solved_corpus = " ".join(
+        f"{n.problem_statement_latex} {n.final_answer_latex} "
+        + " ".join(f"{s.step_heading} {s.calculation_latex}" for s in n.solution_steps)
+        for n in topic.solved_numericals
+    ).lower()
+    theory_corpus = " ".join(
+        f"{s.heading} {s.explanation_latex}" for s in topic.detailed_theory_sections
+    ).lower()
+    if "milne" in topic_surface:
+        if "milne" not in solved_corpus:
+            errors.append(
+                f"Topic '{topic.topic_title}' discusses Milne's method but lacks a complete solved_numerical for Milne"
+            )
+        if re.search(r"milne[^.]{0,120}\(\s*y_?0\s*,\s*y_?1\s*,\s*y_?2\s*\)", theory_corpus + " " + solved_corpus):
+            errors.append(
+                f"Topic '{topic.topic_title}' wrongly lists Milne starting values as (y_0, y_1, y_2); must use (y_1, y_2, y_3) since y_0 is already given"
+            )
+    if "adams" in topic_surface and "adams" not in solved_corpus:
+        errors.append(
+            f"Topic '{topic.topic_title}' discusses Adams-Bashforth/Moulton but lacks a complete solved_numerical for Adams"
+        )
+    if any(tok in topic_surface for tok in ("partial differential", "pde", "elliptic", "hyperbolic", "parabolic")):
+        if ("elliptic" in topic_surface or "laplace" in topic_surface) and not any(
+            k in solved_corpus for k in ("laplace", "elliptic", "liebmann", "5-point", "five-point")
+        ):
+            errors.append(
+                f"PDE topic '{topic.topic_title}' lists Elliptic/Laplace equation but has NO solved_numerical for Laplace/Liebmann"
+            )
+        if ("hyperbolic" in topic_surface or "wave equation" in topic_surface) and not any(
+            k in solved_corpus for k in ("wave", "hyperbolic")
+        ):
+            errors.append(
+                f"PDE topic '{topic.topic_title}' lists Hyperbolic/Wave equation but has NO solved_numerical for 1D Wave equation"
+            )
 
     diffs = {pq.difficulty for pq in topic.practice_questions}
     missing = {"Basic", "Medium", "Hard"} - diffs

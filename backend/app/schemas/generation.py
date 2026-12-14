@@ -10,6 +10,7 @@ from app.schemas.common import (
     StrictBaseModel,
 )
 from app.schemas.envelope import TopioRenderPayload
+from app.schemas.ingestion import ExtractedQuestionItem
 
 
 class ChapterInput(StrictBaseModel):
@@ -33,6 +34,11 @@ class GenerateRequest(StrictBaseModel):
     reference_paper_hashes: list[str] = Field(default_factory=list)
     map_chapters: list[str] = Field(default_factory=list)
     ingestion_diagrams: list[DiagramAsset] = Field(default_factory=list)
+    extracted_questions: list[ExtractedQuestionItem] = Field(default_factory=list)
+    university: Optional[str] = None
+    branch: Optional[str] = None
+    semester: Optional[str] = None
+    unit_code: Optional[str] = None
     branding: BrandingConfig = Field(default_factory=BrandingConfig)
 
     @model_validator(mode="after")
@@ -62,3 +68,18 @@ class GenerateResponse(StrictBaseModel):
     daily_limit: Optional[int] = None
     exports: ExportUrls = Field(default_factory=ExportUrls)
     payload: TopioRenderPayload
+
+
+class GenerateJobStartResponse(StrictBaseModel):
+    job_id: str
+    status: Literal["queued", "running", "completed", "failed"]
+    stage: str
+
+
+class GenerateJobStatusResponse(StrictBaseModel):
+    job_id: str
+    status: Literal["queued", "running", "completed", "failed"]
+    stage: str
+    result: Optional[GenerateResponse] = None
+    error: Optional[str] = None
+    error_code: Optional[int] = None

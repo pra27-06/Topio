@@ -16,8 +16,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Any, Optional
 
 import openai
 from pydantic import ValidationError
@@ -63,6 +63,30 @@ class RouterRequest:
     difficulty: str = "Board-Level"
     reference_paper_text: Optional[str] = None
     map_chapters: list[str] | None = None
+    extracted_questions: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _format_verified_questions_block(questions: list[dict[str, Any]]) -> str:
+    """Build deterministic Q1..Qn coverage block so Notes / Cheat Sheets / Papers cover every subpart."""
+    if not questions:
+        return ""
+    lines = [
+        f'<verified_exam_questions_sequential total="{len(questions)}">',
+        "MANDATORY INSTRUCTION: Cover and solve EVERY SINGLE ONE of these verified exam questions in exact sequential order "
+        "(Q1 to QN — including every sub-part like (a), (b), (c)). Include step-by-step solutions, tree/graph traces, C/C++ algorithms, "
+        "marking breakdown, and underlying theory. Attach referenced diagram_id crops via `diagram.pdf_diagram_id`. NEVER skip any sub-question!",
+    ]
+    for q in questions:
+        qno = q.get("question_number", "")
+        unit = q.get("unit", "")
+        marks = q.get("marks", "")
+        tag = q.get("topic_tag", "")
+        text = q.get("question_text", "")
+        diag = q.get("diagram_id")
+        diag_tag = f' diagram_id="{diag}"' if diag else ""
+        lines.append(f'  <q id="{qno}" unit="{unit}" marks="{marks}" topic="{tag}"{diag_tag}>{text}</q>')
+    lines.append("</verified_exam_questions_sequential>")
+    return "\n".join(lines)
 
 
 def is_usable_openai_key(api_key: str) -> bool:
@@ -152,6 +176,17 @@ class LLMRouter:
         repair_errors: list[str] | None = None,
     ) -> tuple[DocumentUnion, list[str]]:
         kind = req.output_kind
+        q_seq_block = _format_verified_questions_block(req.extracted_questions)
+        effective_combined_text = (
+            f"{req.combined_text}\n\n{q_seq_block}".strip()
+            if q_seq_block
+            else req.combined_text
+        )
+        effective_ref_text = (
+            f"{q_seq_block}\n\n{req.reference_paper_text or ''}".strip()
+            if q_seq_block
+            else req.reference_paper_text
+        )
 
         if kind == OutputKind.SCHOOL_NOTES:
             if req.class_level is None:
@@ -167,7 +202,7 @@ class LLMRouter:
                 part
                 for part in (
                     dataset_pyq_context or None,
-                    req.reference_paper_text,
+                    effective_ref_text,
                 )
                 if part
             ) or None
@@ -180,7 +215,7 @@ class LLMRouter:
                 class_level=req.class_level,
                 subject=req.subject,
                 language=req.language,
-                source_text=req.combined_text,
+                source_text=effective_combined_text,
                 available_pdf_diagrams=req.available_pdf_diagrams,
                 reference_paper_text=notes_reference_context,
                 repair_errors=repair_errors,
@@ -196,9 +231,9 @@ class LLMRouter:
             doc = await client.generate_cheat_sheet(
                 class_band=req.class_band,
                 subject=req.subject,
-                source_text=req.combined_text,
+                source_text=effective_combined_text,
                 available_pdf_diagrams=req.available_pdf_diagrams,
-                reference_paper_text=req.reference_paper_text,
+                reference_paper_text=effective_ref_text,
                 repair_errors=repair_errors,
             )
             return doc, validate_cheat_sheet(doc)
@@ -235,8 +270,8 @@ class LLMRouter:
                     base_exemplars,
                     dataset_exemplars or None,
                     (
-                        f"Uploaded Reference Previous-Year Question Paper (match its exact question rigor & pattern):\n{req.reference_paper_text}"
-                        if req.reference_paper_text
+                        f"Uploaded Reference / Extracted Exam Questions (cover every question sequentially with exact rigor):\n{effective_ref_text}"
+                        if effective_ref_text
                         else None
                     ),
                 )
@@ -257,11 +292,11 @@ class LLMRouter:
         if kind == OutputKind.COLLEGE_NOTES:
             gemini = self._get_gemini()
             doc = await gemini.generate_college_notes(
-                syllabus_or_chapter_text=req.combined_text,
+                syllabus_or_chapter_text=effective_combined_text,
                 language_mode=req.language,
                 subject_name=req.subject,
                 available_pdf_diagrams=req.available_pdf_diagrams,
-                reference_paper_text=req.reference_paper_text,
+                reference_paper_text=effective_ref_text,
                 repair_errors=repair_errors,
             )
             sparse = find_sparse_college_topics(doc)
@@ -279,8 +314,8 @@ class LLMRouter:
                             validation_errors=sparse[idx],
                             subject_name=req.subject,
                             language_mode=req.language,
-                            syllabus_or_chapter_text=req.combined_text,
-                            reference_paper_text=req.reference_paper_text,
+                            syllabus_or_chapter_text=effective_combined_text,
+                            reference_paper_text=effective_ref_text,
                         )
                         for idx in indices
                     ),
@@ -297,7 +332,7 @@ class LLMRouter:
             doc = await self._get_gemini().generate_assignment_solutions(
                 subject=req.subject,
                 language=req.language,
-                assignment_text=req.combined_text,
+                assignment_text=effective_combined_text,
                 repair_errors=repair_errors,
             )
             return doc, validate_assignment_solutions(doc)
@@ -318,7 +353,7 @@ class LLMRouter:
                     repair_errors=repair,
                 )
                 if not errors:
-                    return doc, model_used
+                    return self._postprocess_document(doc, req), model_used
                 last_errors = errors
                 last_validation_exc = None
             except ValidationError as exc:
@@ -359,7 +394,7 @@ class LLMRouter:
                         repair_errors=None,
                     )
                     if not errors:
-                        return doc, model_used
+                        return self._postprocess_document(doc, req), model_used
                     last_errors = errors
                 else:
                     raise
@@ -382,3 +417,15 @@ class LLMRouter:
             f"Generation failed validation after repair retry for {req.output_kind.value}: {concise_reason}",
             errors=last_errors,
         )
+
+    @staticmethod
+    def _postprocess_document(doc: DocumentUnion, req: RouterRequest) -> DocumentUnion:
+        """Run deterministic C++/math verification & LaTeX/Hinglish sanitization."""
+        from app.services.llm.text_sanitizer import sanitize_document_text
+
+        if req.output_kind == OutputKind.COLLEGE_NOTES:
+            from app.services.verification.code_runner import verify_and_fix_college_document
+
+            verify_and_fix_college_document(doc)
+
+        return sanitize_document_text(doc, language_mode=req.language)

@@ -118,4 +118,19 @@ def serve_resolved_diagram(
         if match.is_file():
             return FileResponse(path=match, media_type="image/png")
 
+    # Supabase Storage fallback when Render container filesystem restarted
+    sb = get_supabase_admin()
+    if sb is not None:
+        remote_candidates = [f"{diagram_id}.png", f"ncert_shared/{diagram_id}.png"]
+        if combined_hash and _SAFE_ID_RE.match(combined_hash):
+            remote_candidates.insert(0, f"extracted-diagrams/{combined_hash}/{diagram_id}.png")
+        for remote_key in remote_candidates:
+            try:
+                res = sb.storage.from_("extracted-diagrams").create_signed_url(remote_key, 3600)
+                url = res.get("signedURL") or res.get("signedUrl")
+                if url:
+                    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+            except Exception:
+                continue
+
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diagram image not found.")

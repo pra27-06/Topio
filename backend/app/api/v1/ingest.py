@@ -5,19 +5,26 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import tempfile
 from pathlib import Path
 from typing import Optional
 
+import fitz
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 
 from app.core.auth import AuthenticatedUser, get_current_user
 
 from app.schemas.ingestion import (
+    ExtractedQuestionItem,
     IngestResponse,
     NcertCatalogResponse,
     NcertIngestRequest,
     SyllabusExtractResponse,
+    XeroxPagePreview,
+    XeroxPdfResponse,
 )
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.ncert_service import (
@@ -32,7 +39,17 @@ from app.services.pdf_ingest.extractor import (
     find_sparse_scanned_pages,
     render_pdf_pages_as_jpeg,
 )
+from app.services.pdf_ingest.question_parser import (
+    ParsedExamPaperPayload,
+    format_questions_as_text,
+    parse_questions_from_xerox_pages,
+)
+from app.services.pdf_ingest.xerox_enhancer import (
+    enhance_pdf_to_xerox,
+    get_xerox_artifact_path,
+)
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pdfs", tags=["PDF Ingestion"])
 
 _MAX_FILES_PER_REQUEST = 10
@@ -59,6 +76,7 @@ async def _ocr_pdf_pages_parallel(
     page_numbers: list[int],
     mode_hint: str,
     client: GeminiLLMClient,
+    pre_rendered_pages: dict[int, bytes] | None = None,
 ) -> tuple[str, dict[int, str]]:
     """Run batched parallel Gemini Vision OCR on scanned PDF pages with SHA-256 disk cache."""
     if not page_numbers:
@@ -80,13 +98,25 @@ async def _ocr_pdf_pages_parallel(
 
     missing_pages = [p for p in page_numbers if p not in cached_pages]
     if missing_pages:
-        rendered = await asyncio.to_thread(
-            render_pdf_pages_as_jpeg,
-            pdf_bytes,
-            missing_pages,
-            dpi=125,
-            quality=80,
-        )
+        rendered: list[tuple[int, bytes]] = []
+        raw_needed: list[int] = []
+        for pno in missing_pages:
+            if pre_rendered_pages and pno in pre_rendered_pages:
+                rendered.append((pno, pre_rendered_pages[pno]))
+            else:
+                raw_needed.append(pno)
+        if raw_needed:
+            rendered.extend(
+                await asyncio.to_thread(
+                    render_pdf_pages_as_jpeg,
+                    pdf_bytes,
+                    raw_needed,
+                    dpi=145,
+                    quality=84,
+                )
+            )
+            rendered.sort(key=lambda item: item[0])
+
         batches = [
             rendered[i : i + _OCR_PAGES_PER_BATCH]
             for i in range(0, len(rendered), _OCR_PAGES_PER_BATCH)
@@ -95,7 +125,10 @@ async def _ocr_pdf_pages_parallel(
 
         async def _run_batch(batch: list[tuple[int, bytes]]) -> tuple[str, dict[int, str]]:
             async with sem:
-                page_images = [(pno, jb, "image/jpeg") for pno, jb in batch]
+                page_images = [
+                    (pno, jb, "image/png" if jb[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg")
+                    for pno, jb in batch
+                ]
                 return await client.extract_document_batch_from_images(
                     page_images=page_images,
                     source_name=filename,
@@ -150,9 +183,92 @@ def _merge_ocr_into_document(doc, ocr_title: str, ocr_pages: dict[int, str]) -> 
         doc.chapter_title = ocr_title
 
 
+async def _run_xerox_pipeline_on_pdf(
+    *,
+    pdf_bytes: bytes,
+    filename: str,
+    parse_questions: bool = True,
+    client: GeminiLLMClient | None = None,
+) -> tuple[XeroxPdfResponse, ParsedExamPaperPayload, list[tuple[int, bytes]]]:
+    """Run shadow-removing Xerox enhancer + sequential Question-by-Question Vision parser."""
+    xerox_res = await asyncio.to_thread(enhance_pdf_to_xerox, pdf_bytes, filename, force=True)
+    source_hash = hashlib.sha256(pdf_bytes).hexdigest()
+
+    parsed_payload = ParsedExamPaperPayload()
+    diagrams = []
+    prompt_diagrams = []
+    combined_question_text = ""
+
+    if parse_questions and xerox_res.cleaned_page_images:
+        try:
+            diag_dir = _INGEST_WORK_ROOT / source_hash / "diagrams"
+            parsed_payload, diagrams, prompt_diagrams = await parse_questions_from_xerox_pages(
+                cleaned_page_images=xerox_res.cleaned_page_images,
+                filename=filename,
+                diagram_output_dir=diag_dir,
+                storage_prefix=f"extracted-diagrams/{source_hash}",
+                vision_client=client,
+            )
+            combined_question_text = format_questions_as_text(parsed_payload)
+        except Exception as exc:
+            # Keep Xerox enhancement artifacts working even if Vision API is temporarily unavailable
+            combined_question_text = ""
+            logger.warning("Vision question parsing skipped/failed for %s: %s", filename, exc)
+
+    page_previews = [
+        XeroxPagePreview(
+            page_number=i + 1,
+            before_url=f"/v1/pdfs/xerox/{xerox_res.xerox_id}/before?page={i + 1}",
+            after_url=f"/v1/pdfs/xerox/{xerox_res.xerox_id}/after?page={i + 1}",
+        )
+        for i in range(xerox_res.page_count)
+    ]
+    saved_pct = (
+        max(0, round((1.0 - (xerox_res.xerox_size_kb / max(1, xerox_res.raw_size_kb))) * 100))
+        if xerox_res.xerox_size_kb < xerox_res.raw_size_kb
+        else 0
+    )
+    q_items = [
+        ExtractedQuestionItem(
+            question_number=q.question_number,
+            unit=q.unit,
+            marks=q.marks,
+            question_text=q.question_text,
+            topic_tag=q.topic_tag,
+            has_diagram=q.has_diagram,
+            diagram_caption=q.diagram_caption,
+            page_number=q.page_number,
+            diagram_id=q.diagram_id,
+        )
+        for q in parsed_payload.questions
+    ]
+
+    xerox_resp = XeroxPdfResponse(
+        xerox_id=xerox_res.xerox_id,
+        filename=filename,
+        page_count=xerox_res.page_count,
+        raw_size_kb=xerox_res.raw_size_kb,
+        xerox_size_kb=xerox_res.xerox_size_kb,
+        compression_saved_pct=saved_pct,
+        needs_xerox=xerox_res.needs_xerox,
+        detection_reason=xerox_res.detection_reason,
+        xerox_pdf_url=f"/v1/pdfs/xerox/{xerox_res.xerox_id}/download",
+        before_preview_url=f"/v1/pdfs/xerox/{xerox_res.xerox_id}/before?page=1",
+        after_preview_url=f"/v1/pdfs/xerox/{xerox_res.xerox_id}/after?page=1",
+        page_previews=page_previews,
+        extracted_questions=q_items,
+        diagrams=diagrams,
+        available_pdf_diagrams=prompt_diagrams,
+        combined_text_for_prompt=combined_question_text,
+        source_hash=source_hash,
+    )
+    return xerox_resp, parsed_payload, xerox_res.cleaned_page_images
+
+
 @router.post("/ingest", response_model=IngestResponse, status_code=status.HTTP_200_OK)
 async def ingest_pdfs(
     files: list[UploadFile] = File(...),
+    question_paper: bool = Query(default=False),
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> IngestResponse:
     """Ingest 1-N uploaded PDFs, run Vision OCR on scanned pages, hash bundle, and crop native diagrams."""
@@ -197,18 +313,53 @@ async def ingest_pdfs(
         return vision_client
 
     skip_diagram_indices: set[int] = set()
+    xerox_result: Optional[XeroxPdfResponse] = None
+    all_extracted_questions: list[ExtractedQuestionItem] = []
+    xerox_diagrams = []
+    xerox_prompt_diagrams = []
+
     for idx, doc in enumerate(documents):
-        sparse_pages = find_sparse_scanned_pages(doc)
-        if sparse_pages:
+        raw_pdf_bytes = loaded_files[idx][1]
+        sparse_pages = find_sparse_scanned_pages(doc, pdf_bytes=raw_pdf_bytes)
+        should_xerox = bool(sparse_pages) or question_paper
+
+        cleaned_page_map: dict[int, bytes] | None = None
+        if should_xerox:
+            xr_resp, _, cleaned_imgs = await _run_xerox_pipeline_on_pdf(
+                pdf_bytes=raw_pdf_bytes,
+                filename=doc.filename,
+                parse_questions=question_paper,
+                client=_get_client() if question_paper else None,
+            )
+            cleaned_page_map = {pno: b for pno, b in cleaned_imgs}
+            if xerox_result is None:
+                xerox_result = xr_resp
+            if xr_resp.extracted_questions:
+                all_extracted_questions.extend(xr_resp.extracted_questions)
+                xerox_diagrams.extend(xr_resp.diagrams)
+                xerox_prompt_diagrams.extend(xr_resp.available_pdf_diagrams)
+                # Prefer clean Xeroxed Question-by-Question extraction over broken PDF text
+                if xr_resp.combined_text_for_prompt:
+                    doc.full_text = xr_resp.combined_text_for_prompt
+                    if xr_resp.extracted_questions[0].topic_tag:
+                        doc.chapter_title = doc.chapter_title or Path(doc.filename).stem
+            elif sparse_pages:
+                # Clear garbled hidden OCR layer on photo pages before merging clean Vision OCR
+                for p in doc.pages:
+                    if p.page_number in sparse_pages:
+                        p.text = ""
+
+        if sparse_pages and not (question_paper and all_extracted_questions):
             target_pages = sparse_pages[:_MAX_INGEST_VISION_PAGES]
             try:
                 ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
-                    pdf_bytes=loaded_files[idx][1],
+                    pdf_bytes=raw_pdf_bytes,
                     sha256_hash=doc.sha256_hash,
                     filename=doc.filename,
                     page_numbers=target_pages,
                     mode_hint="exam_or_notes",
                     client=_get_client(),
+                    pre_rendered_pages=cleaned_page_map,
                 )
             except Exception as exc:
                 raise HTTPException(
@@ -223,7 +374,7 @@ async def ingest_pdfs(
                 detail=f"PDF '{doc.filename}' yielded no readable text even after Vision OCR.",
             )
 
-        if doc.page_count > 0 and len(sparse_pages) >= max(1, int(doc.page_count * 0.6)):
+        if doc.page_count > 0 and (len(sparse_pages) >= max(1, int(doc.page_count * 0.6)) or question_paper):
             skip_diagram_indices.add(idx)
 
     combined_text = "\n\n".join(
@@ -239,6 +390,8 @@ async def ingest_pdfs(
         f"extracted-diagrams/{combined_hash}",
         skip_pdf_indices=skip_diagram_indices,
     )
+    diagrams = [*xerox_diagrams, *diagrams]
+    prompt_diagrams = [*xerox_prompt_diagrams, *prompt_diagrams]
 
     return IngestResponse(
         combined_hash=combined_hash,
@@ -247,6 +400,8 @@ async def ingest_pdfs(
         diagrams=diagrams,
         available_pdf_diagrams=prompt_diagrams,
         combined_text_for_prompt=combined_text,
+        xerox=xerox_result,
+        extracted_questions=all_extracted_questions,
     )
 
 
@@ -329,6 +484,11 @@ async def _extract_uploaded_text_bundle(
         return client
 
     pending_images: list[tuple[str, bytes, str]] = []
+    xerox_result: Optional[XeroxPdfResponse] = None
+    all_extracted_questions: list[ExtractedQuestionItem] = []
+    xerox_diagrams = []
+    xerox_prompt_diagrams = []
+    is_question_paper = "question" in label.lower()
 
     for idx, upload in enumerate(files):
         filename = upload.filename or f"{label}_{idx + 1}"
@@ -356,23 +516,43 @@ async def _extract_uploaded_text_bundle(
             except ValueError as exc:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-            sparse_pages = find_sparse_scanned_pages(doc)
+            sparse_pages = find_sparse_scanned_pages(doc, pdf_bytes=content)
             extracted = (doc.full_text or "").strip()
-            needs_vision = len(extracted) < 80 or (
+            needs_vision = is_question_paper or len(extracted) < 80 or (
                 doc.page_count > 0 and len(sparse_pages) >= max(1, doc.page_count // 2)
             )
-            if needs_vision and sparse_pages:
-                target_pages = sparse_pages[:max_scan_pages]
-                ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
+            if is_question_paper or (needs_vision and sparse_pages):
+                xr_resp, parsed_payload, cleaned_imgs = await _run_xerox_pipeline_on_pdf(
                     pdf_bytes=content,
-                    sha256_hash=doc.sha256_hash,
                     filename=filename,
-                    page_numbers=target_pages,
-                    mode_hint=label,
-                    client=_get_vision_client(),
+                    parse_questions=is_question_paper,
+                    client=_get_vision_client() if is_question_paper else None,
                 )
-                _merge_ocr_into_document(doc, ocr_title, ocr_pages)
-                extracted = (doc.full_text or "").strip()
+                if xerox_result is None:
+                    xerox_result = xr_resp
+                if xr_resp.extracted_questions:
+                    all_extracted_questions.extend(xr_resp.extracted_questions)
+                    xerox_diagrams.extend(xr_resp.diagrams)
+                    xerox_prompt_diagrams.extend(xr_resp.available_pdf_diagrams)
+                    if parsed_payload.subject_name or parsed_payload.exam_title:
+                        titles.append(
+                            " · ".join(p for p in (parsed_payload.exam_title, parsed_payload.paper_code, parsed_payload.subject_name) if p)
+                        )
+                    extracted = xr_resp.combined_text_for_prompt
+                elif sparse_pages:
+                    target_pages = sparse_pages[:max_scan_pages]
+                    cleaned_map = {pno: b for pno, b in cleaned_imgs}
+                    ocr_title, ocr_pages = await _ocr_pdf_pages_parallel(
+                        pdf_bytes=content,
+                        sha256_hash=doc.sha256_hash,
+                        filename=filename,
+                        page_numbers=target_pages,
+                        mode_hint=label,
+                        client=_get_vision_client(),
+                        pre_rendered_pages=cleaned_map,
+                    )
+                    _merge_ocr_into_document(doc, ocr_title, ocr_pages)
+                    extracted = (doc.full_text or "").strip()
 
             if extracted:
                 if doc.chapter_title:
@@ -389,23 +569,69 @@ async def _extract_uploaded_text_bundle(
 
     if pending_images:
         vision_client = _get_vision_client()
-        sem = asyncio.Semaphore(_OCR_MAX_CONCURRENCY)
+        if is_question_paper:
+            # Wrap uploaded phone photos into a multi-page PDF and run the full Xerox + Question Parser
+            buf_doc = fitz.open()
+            try:
+                for _, img_bytes, _ in pending_images:
+                    img_page = buf_doc.new_page(width=595, height=842)
+                    img_page.insert_image(img_page.rect, stream=img_bytes)
+                bundle_pdf_bytes = buf_doc.tobytes(garbage=2, deflate=True)
+            finally:
+                buf_doc.close()
 
-        async def _ocr_img(item: tuple[str, bytes, str]) -> tuple[str, str]:
-            fname, img_bytes, mime = item
-            async with sem:
-                return await vision_client.extract_syllabus_from_image(
-                    image_bytes=img_bytes,
-                    mime_type=mime,
-                    filename=fname,
-                )
+            xr_resp, parsed_payload, cleaned_imgs = await _run_xerox_pipeline_on_pdf(
+                pdf_bytes=bundle_pdf_bytes,
+                filename=pending_images[0][0],
+                parse_questions=True,
+                client=vision_client,
+            )
+            if xerox_result is None:
+                xerox_result = xr_resp
+            if xr_resp.extracted_questions:
+                all_extracted_questions.extend(xr_resp.extracted_questions)
+                xerox_diagrams.extend(xr_resp.diagrams)
+                xerox_prompt_diagrams.extend(xr_resp.available_pdf_diagrams)
+                if parsed_payload.subject_name or parsed_payload.exam_title:
+                    titles.append(
+                        " · ".join(p for p in (parsed_payload.exam_title, parsed_payload.paper_code, parsed_payload.subject_name) if p)
+                    )
+                text_blocks.append(xr_resp.combined_text_for_prompt)
+            else:
+                cleaned_map = {pno: b for pno, b in cleaned_imgs}
+                sem = asyncio.Semaphore(_OCR_MAX_CONCURRENCY)
 
-        img_results = await asyncio.gather(*(_ocr_img(item) for item in pending_images))
-        for t, txt in img_results:
-            if t:
-                titles.append(t)
-            if txt:
-                text_blocks.append(txt)
+                async def _ocr_img(item: tuple[int, tuple[str, bytes, str]]) -> tuple[str, str]:
+                    idx_i, (fname, img_bytes, mime) = item
+                    use_bytes = cleaned_map.get(idx_i + 1, img_bytes)
+                    use_mime = "image/png" if use_bytes[:8] == b"\x89PNG\r\n\x1a\n" else mime
+                    async with sem:
+                        return await vision_client.extract_syllabus_from_image(
+                            image_bytes=use_bytes, mime_type=use_mime, filename=fname
+                        )
+
+                img_results = await asyncio.gather(*(_ocr_img(pair) for pair in enumerate(pending_images)))
+                for t, txt in img_results:
+                    if t:
+                        titles.append(t)
+                    if txt:
+                        text_blocks.append(txt)
+        else:
+            sem = asyncio.Semaphore(_OCR_MAX_CONCURRENCY)
+
+            async def _ocr_img_plain(item: tuple[str, bytes, str]) -> tuple[str, str]:
+                fname, img_bytes, mime = item
+                async with sem:
+                    return await vision_client.extract_syllabus_from_image(
+                        image_bytes=img_bytes, mime_type=mime, filename=fname
+                    )
+
+            img_results = await asyncio.gather(*(_ocr_img_plain(item) for item in pending_images))
+            for t, txt in img_results:
+                if t:
+                    titles.append(t)
+                if txt:
+                    text_blocks.append(txt)
 
     combined_text = "\n\n".join(b for b in text_blocks if b).strip()
     if len(combined_text) > max_chars:
@@ -421,7 +647,76 @@ async def _extract_uploaded_text_bundle(
         extracted_text=combined_text,
         source_filenames=filenames,
         source_hashes=hashes,
+        xerox=xerox_result,
+        extracted_questions=all_extracted_questions,
+        diagrams=xerox_diagrams,
+        available_pdf_diagrams=xerox_prompt_diagrams,
     )
+
+
+@router.post("/xerox", response_model=XeroxPdfResponse, status_code=status.HTTP_200_OK)
+async def xerox_question_paper(
+    file: UploadFile = File(...),
+    parse_questions: bool = Query(default=True),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> XeroxPdfResponse:
+    """Clean shadows/tilt from a photographed exam PDF or image into a crisp Xerox PDF & parse Q1..Qn."""
+    filename = file.filename or "question_paper.pdf"
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+    if len(content) > _MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File exceeds 25 MB limit.",
+        )
+
+    ext = Path(filename).suffix.lower()
+    ctype = (file.content_type or "").lower()
+    is_pdf = ctype == "application/pdf" or ext == ".pdf" or content.lstrip().startswith(b"%PDF")
+    if not is_pdf:
+        img_mime = _IMAGE_MIME_BY_EXT.get(ext) or (ctype if ctype.startswith("image/") else None)
+        if not img_mime:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Unsupported file. Upload a PDF or PNG/JPG/WEBP photo of the question paper.",
+            )
+        buf_doc = fitz.open()
+        try:
+            page = buf_doc.new_page(width=595, height=842)
+            page.insert_image(page.rect, stream=content)
+            content = buf_doc.tobytes(garbage=2, deflate=True)
+        finally:
+            buf_doc.close()
+
+    client = GeminiLLMClient() if parse_questions else None
+    xr_resp, _, _ = await _run_xerox_pipeline_on_pdf(
+        pdf_bytes=content,
+        filename=filename,
+        parse_questions=parse_questions,
+        client=client,
+    )
+    return xr_resp
+
+
+@router.get("/xerox/{xerox_id}/{artifact_kind}", status_code=status.HTTP_200_OK)
+async def serve_xerox_artifact(
+    xerox_id: str,
+    artifact_kind: str,
+    page: int = Query(default=1, ge=1, le=50),
+) -> FileResponse:
+    """Serve Xeroxed crisp PDF download or before/after comparison preview JPEGs."""
+    kind_norm = artifact_kind.lower().strip()
+    mapped = "pdf" if kind_norm in ("download", "pdf") else kind_norm
+    path = get_xerox_artifact_path(xerox_id, mapped, page=page)
+    if not path:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Xerox artifact not found.")
+    media_type = "application/pdf" if mapped == "pdf" else "image/jpeg"
+    dl_name = f"topio_xerox_{xerox_id[:8]}.pdf" if mapped == "pdf" else f"{mapped}_p{page}.jpg"
+    headers = {"Cache-Control": "public, max-age=3600"}
+    if mapped == "pdf":
+        headers["Content-Disposition"] = f'inline; filename="{dl_name}"'
+    return FileResponse(path=str(path), media_type=media_type, headers=headers)
 
 
 @router.post("/syllabus-extract", response_model=SyllabusExtractResponse, status_code=status.HTTP_200_OK)

@@ -19,12 +19,75 @@ TModel = TypeVar("TModel", bound=BaseModel)
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+
+
+def _repair_truncated_json(text: str) -> str:
+    """Close unterminated strings, trim dangling tokens, and close open brackets/braces."""
+    s = text.strip()
+    start = s.find("{")
+    if start > 0:
+        s = s[start:]
+    if not s:
+        return s
+
+    stack: list[str] = []
+    in_string = False
+    escape = False
+    for ch in s:
+        if escape:
+            escape = False
+            continue
+        if in_string:
+            if ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in ("{", "["):
+            stack.append("}" if ch == "{" else "]")
+        elif ch in ("}", "]"):
+            if stack and stack[-1] == ch:
+                stack.pop()
+
+    # If ended mid-escape or mid-string, cleanly close the string
+    if escape:
+        s = s[:-1]
+    if in_string:
+        s += '"'
+
+    # Trim trailing dangling separators or partial colons before closing containers
+    s = s.rstrip()
+    if s.endswith(":"):
+        s += " null"
+    elif s.endswith(","):
+        s = s[:-1]
+
+    while stack:
+        closing = stack.pop()
+        s = s.rstrip()
+        if s.endswith(","):
+            s = s[:-1]
+        elif s.endswith(":"):
+            s += " null"
+        s += closing
+
+    s = _TRAILING_COMMA_RE.sub(r"\1", s)
+    return s
+
+
 def parse_llm_json(raw_text: str) -> dict[str, Any]:
-    """Parse raw LLM JSON text, stripping accidental markdown code fences."""
+    """Parse raw LLM JSON text, stripping fences and repairing truncated outputs if needed."""
     cleaned = (raw_text or "").strip()
     if cleaned.startswith("```"):
         cleaned = _CODE_FENCE_RE.sub("", cleaned).strip()
-    data = json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        repaired = _repair_truncated_json(cleaned)
+        data = json.loads(repaired)
     if not isinstance(data, dict):
         raise ValueError(f"Expected top-level JSON object, got {type(data).__name__}.")
     return data

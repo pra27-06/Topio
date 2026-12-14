@@ -28,6 +28,7 @@ import { AuthEntryForm } from "@/components/auth/AuthEntryForm";
 import { StudyCanvasEngine } from "@/components/landing/StudyCanvasEngine";
 import { TopioIntroSplash } from "@/components/landing/TopioIntroSplash";
 import { type AccountRole, useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import { warmUpBackend } from "@/lib/api-client";
 
 interface SpatialTiltCardProps {
   children: ReactNode;
@@ -77,6 +78,10 @@ export default function EntryLandingPage() {
   const [modalRole, setModalRole] = useState<AccountRole>("student");
   const [activeOutputIdx, setActiveOutputIdx] = useState(0);
   const [scrollP, setScrollP] = useState(0);
+
+  useEffect(() => {
+    void warmUpBackend();
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -835,34 +840,28 @@ export default function EntryLandingPage() {
             <img src="/topio-logo.png" alt="Topio" className="h-7 w-auto object-contain" />
             <span>· Exam-Ready Study &amp; Teaching Studio</span>
           </div>
-          <div className="flex items-center gap-5 font-semibold">
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
             {isAuthenticated ? (
               <>
                 <Link href="/studio" className="hover:text-violet-700">
                   Generate Studio
                 </Link>
                 <Link href="/history" className="hover:text-violet-700">
-                  Library
+                  My History
                 </Link>
               </>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("signin", "student")}
-                  className="hover:text-violet-700"
-                >
-                  Generate Studio
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("signin", "student")}
-                  className="hover:text-violet-700"
-                >
-                  Library
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => openAuthModal("signin", "student")}
+                className="hover:text-violet-700"
+              >
+                Generate Studio
+              </button>
             )}
+            <Link href="/library" className="hover:text-violet-700">
+              Notes Vault
+            </Link>
             {accountRole === "teacher" && (
               <Link href="/branding" className="inline-flex items-center gap-1 hover:text-violet-700">
                 <Building2 className="h-3.5 w-3.5" />
@@ -870,7 +869,19 @@ export default function EntryLandingPage() {
               </Link>
             )}
             <Link href="/upgrade" className="hover:text-amber-700">
-              Upgrade
+              Pricing &amp; Passes
+            </Link>
+            <Link href="/about" className="hover:text-slate-900">
+              About
+            </Link>
+            <Link href="/privacy" className="hover:text-slate-900">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-slate-900">
+              Terms
+            </Link>
+            <Link href="/contact" className="hover:text-slate-900">
+              Contact
             </Link>
           </div>
         </div>

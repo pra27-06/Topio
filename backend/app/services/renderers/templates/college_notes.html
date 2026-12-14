@@ -154,7 +154,7 @@
 
 {% for ce in topic.code_examples %}
 <div class="callout-box">
-  <div class="callout-title">{{ ce.code_id }} · {{ ce.title }} [{{ ce.language }}]</div>
+  <div class="callout-title code-header">{{ ce.code_id }} · {{ ce.title }} [{{ ce.language }}]</div>
   {% if ce.prerequisite_terms %}
   <p style="margin: 4px 0 3px 0; font-size: 9pt;"><strong>Before Reading the Code — Terms You Need:</strong></p>
   <ul style="margin: 0 0 8px 0;">
@@ -163,9 +163,9 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <pre style="background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: 'Consolas', 'Courier New', monospace; font-size: 8.5pt; line-height: 1.45; margin: 6px 0; break-inside: avoid;"><code>{{ ce.code }}</code></pre>
+  <pre class="code-block" style="background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: 'Consolas', 'Courier New', monospace; font-size: 8.5pt; line-height: 1.45; margin: 6px 0;"><code>{{ ce.code }}</code></pre>
   {% if ce.line_by_line_explanation %}
-  <p style="margin: 6px 0 3px 0; font-size: 9pt;"><strong>Line-by-Line Explanation:</strong></p>
+  <p class="table-title" style="margin: 6px 0 3px 0; font-size: 9pt;"><strong>Line-by-Line Explanation:</strong></p>
   <table style="margin: 4px 0 8px 0;">
     <thead>
       <tr>
@@ -190,7 +190,7 @@
 
 {% for tbl in topic.comparison_tables %}
 <table>
-  <caption><strong>{{ tbl.table_id }}: {{ tbl.table_title }}</strong></caption>
+  <caption class="table-title"><strong>{{ tbl.table_id }}: {{ tbl.table_title }}</strong></caption>
   <thead>
     <tr>
       {% for h in tbl.column_headers %}
@@ -215,7 +215,7 @@
 {% if topic.practice_questions %}
 <h3>Topic Practice Questions (Basic → Medium → Hard)</h3>
 {% for pq in topic.practice_questions %}
-<div class="callout-box" style="page-break-inside: avoid;">
+<div class="callout-box question-card">
   <div class="callout-title">Q{{ loop.index }} [{{ pq.difficulty }}]</div>
   <p style="margin-bottom: 4px;"><strong>Question:</strong> {{ pq.question_text_latex | format_rich_text }}</p>
   <p style="margin-bottom: 4px;"><strong>Answer:</strong> {{ pq.model_answer_latex | format_rich_text }}</p>
@@ -254,9 +254,9 @@
 {% endif %}
 {% endfor %}
 
-<h2 style="margin-top: 18px;">Possible University Exam Questions (5–7 Marks)</h2>
+<h2 style="margin-top: 16px;">Possible University Exam Questions (5–7 Marks)</h2>
 {% for uq in doc.possible_university_exam_questions %}
-<div class="callout-box">
+<div class="callout-box question-card">
   <div class="callout-title">Q{{ uq.question_number }} [{{ uq.marks }} Marks · Expected: {{ uq.expected_length_pages }}] — {{ uq.topic_covered }}</div>
   <p>{{ uq.question_text_latex | format_rich_text }}</p>
   <p style="margin-bottom: 3px;"><strong>Full-Marks Answer Structure:</strong></p>

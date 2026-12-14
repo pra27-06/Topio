@@ -560,8 +560,9 @@ export function VisualGraphCanvas({ spec }: { spec: VisualGraphSpec }) {
       }
     }
 
-    // Highlight Points
+    // Highlight Points with collision-avoidant label offsets
     ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const placedBoxes: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
     spec.highlight_points.forEach((hp) => {
       const px = toPxX(hp.x);
       const py = toPxY(hp.y);
@@ -574,8 +575,47 @@ export function VisualGraphCanvas({ spec }: { spec: VisualGraphSpec }) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
+      const lblW = Math.max(28, ctx.measureText(hp.label).width + 6);
+      const lblH = 14;
+      const candidates: Array<[number, number, CanvasTextAlign]> = [
+        [8, -8, "left"],
+        [8, 15, "left"],
+        [-8, -8, "right"],
+        [-8, 15, "right"],
+        [8, -22, "left"],
+        [8, 28, "left"],
+        [-8, -22, "right"],
+        [-8, 28, "right"],
+      ];
+      let chosen: { tx: number; ty: number; align: CanvasTextAlign; box: { x0: number; y0: number; x1: number; y1: number } } | null = null;
+      for (const [dx, dy, align] of candidates) {
+        const tx = px + dx;
+        const ty = py + dy;
+        const x0 = align === "left" ? tx : tx - lblW;
+        const x1 = x0 + lblW;
+        const y0 = ty - lblH + 2;
+        const y1 = ty + 2;
+        if (x0 < padL + 2 || x1 > padL + plotW - 2 || y0 < padT + 2 || y1 > padT + plotH - 2) continue;
+        const collides = placedBoxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1));
+        if (!collides) {
+          chosen = { tx, ty, align, box: { x0, y0, x1, y1 } };
+          break;
+        }
+      }
+      if (!chosen) {
+        const tx = Math.min(Math.max(px + 8, padL + 4), padL + plotW - lblW - 2);
+        const ty = Math.min(Math.max(py - 8 + placedBoxes.length * 15, padT + 14), padT + plotH - 4);
+        chosen = { tx, ty, align: "left", box: { x0: tx, y0: ty - lblH + 2, x1: tx + lblW, y1: ty + 2 } };
+      }
+      placedBoxes.push(chosen.box);
+      ctx.save();
+      ctx.textAlign = chosen.align;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#0b1220";
+      ctx.strokeText(hp.label, chosen.tx, chosen.ty);
       ctx.fillStyle = "#f8fafc";
-      ctx.fillText(hp.label, px + 7, py - 7);
+      ctx.fillText(hp.label, chosen.tx, chosen.ty);
+      ctx.restore();
     });
 
     // Hover crosshair

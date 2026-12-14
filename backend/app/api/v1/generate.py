@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import tempfile
+import time
+import uuid
 from pathlib import Path
-from typing import Type
+from typing import Any, Callable, Optional, Type
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -27,7 +30,13 @@ from app.schemas.common import (
     OutputLanguage,
 )
 from app.schemas.envelope import DocumentUnion, GenerationMeta, TopioRenderPayload
-from app.schemas.generation import ExportUrls, GenerateRequest, GenerateResponse
+from app.schemas.generation import (
+    ExportUrls,
+    GenerateJobStartResponse,
+    GenerateJobStatusResponse,
+    GenerateRequest,
+    GenerateResponse,
+)
 from app.schemas.notes import SchoolNotesDocument
 from app.services.cache_and_quota.cache_service import CacheService
 from app.services.cache_and_quota.quota_service import QuotaService
@@ -38,6 +47,48 @@ from app.services.renderers.export_service import ExportService
 router = APIRouter(tags=["Generation"])
 
 _WEB_DIAGRAM_ROOT = Path(tempfile.gettempdir()) / "topio_ingest" / "web_diagrams"
+_GEN_JOBS: dict[str, dict[str, Any]] = {}
+_BG_TASKS: set[asyncio.Task[Any]] = set()
+_JOB_TTL_SECONDS = 1800.0
+
+
+def _prune_old_jobs() -> None:
+    now = time.monotonic()
+    stale = [jid for jid, job in _GEN_JOBS.items() if now - float(job.get("created_at", now)) > _JOB_TTL_SECONDS]
+    for jid in stale:
+        _GEN_JOBS.pop(jid, None)
+
+
+def _friendly_generation_error(exc: Exception) -> tuple[int, str]:
+    """Convert raw provider/validation exceptions into crisp, retryable user messages."""
+    if isinstance(exc, HTTPException):
+        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        return exc.status_code, detail
+    if isinstance(exc, LLMGenerationError):
+        return (
+            status.HTTP_502_BAD_GATEWAY,
+            "AI response needed extra cleanup and hit a formatting snag. Please click Generate again — we will retry cleanly.",
+        )
+    msg_lower = str(exc).lower()
+    if any(tok in msg_lower for tok in ("503", "unavailable", "overloaded", "high demand")):
+        return (
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "AI models are temporarily experiencing high demand (503) even after automatic fallback models. Please wait a few seconds and click Generate again.",
+        )
+    if any(tok in msg_lower for tok in ("429", "resource_exhausted", "rate limit", "quota")):
+        return (
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "AI provider rate limit reached temporarily. Please wait ~20 seconds and click Generate again.",
+        )
+    if any(tok in msg_lower for tok in ("timeout", "timed out")):
+        return (
+            status.HTTP_504_GATEWAY_TIMEOUT,
+            "AI generation took longer than expected. Please click Generate again (or select fewer chapters at once).",
+        )
+    return (
+        status.HTTP_502_BAD_GATEWAY,
+        "Generation encountered a temporary AI formatting or network issue. Please click Generate again.",
+    )
 
 _DOCUMENT_MODEL_BY_KIND: dict[OutputKind, Type[DocumentUnion]] = {
     OutputKind.SCHOOL_NOTES: SchoolNotesDocument,
@@ -93,15 +144,21 @@ def _extract_document_title(doc: DocumentUnion, fallback: str) -> str:
     return fallback
 
 
-@router.post("/generate", response_model=GenerateResponse, status_code=status.HTTP_200_OK)
-async def generate_study_material(
+async def _execute_generation(
+    *,
     req: GenerateRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
-    cache_service: CacheService = Depends(get_cache_service),
-    quota_service: QuotaService = Depends(get_quota_service),
-    llm_router: LLMRouter = Depends(get_llm_router),
-    export_service: ExportService = Depends(get_export_service),
+    user: AuthenticatedUser,
+    cache_service: CacheService,
+    quota_service: QuotaService,
+    llm_router: LLMRouter,
+    export_service: ExportService,
+    on_stage: Optional[Callable[[str], None]] = None,
 ) -> GenerateResponse:
+    def _stage(text: str) -> None:
+        if on_stage:
+            on_stage(text)
+
+    _stage("Checking shared study library cache...")
     class_band = _resolve_class_band(req.mode, req.class_level)
     effective_blueprint = req.blueprint_id or (
         f"CBSE_STD_{req.total_marks}M" if req.output_kind == OutputKind.CBSE_PAPER else None
@@ -123,12 +180,16 @@ async def generate_study_material(
         difficulty=req.difficulty if req.output_kind == OutputKind.CBSE_PAPER else None,
         reference_paper_hashes=req.reference_paper_hashes,
         map_chapters=req.map_chapters if req.output_kind == OutputKind.CBSE_PAPER else None,
+        university=req.university,
+        branch=req.branch,
+        semester=req.semester,
+        unit_code=req.unit_code,
     )
 
-    # 1. Hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
-    #    Re-stamps coaching branding if requested without invoking any LLM!
+    # 1. Cross-user hash-based cache check (Rs. 0 LLM cost, 0 daily credits deducted)
     cached = cache_service.get_by_hash(request_hash)
     if cached is not None:
+        _stage("Found in shared study library! Preparing your files...")
         cache_service.record_hit(user.user_id, cached.id)
         doc_cls = _DOCUMENT_MODEL_BY_KIND[req.output_kind]
         cached_doc = doc_cls.model_validate(cached.structured_json)
@@ -174,7 +235,8 @@ async def generate_study_material(
     # 2. Cache miss -> atomic daily quota consumption before calling any LLM
     quota = quota_service.consume_credit(user.user_id, is_dev_bypass=user.is_dev_bypass)
 
-    # 3. Route to OpenAI (gpt-4o-mini) or Gemini (gemini-2.5-flash)
+    # 3. Route to OpenAI or Gemini with multi-model fallback
+    _stage("Generating exam-ready material & visuals with AI...")
     combined_text = req.combined_text or "\n\n".join(
         f"=== {ch.name} ===\n{ch.content}" for ch in req.chapters
     )
@@ -199,6 +261,7 @@ async def generate_study_material(
         difficulty=req.difficulty,
         reference_paper_text=(req.reference_paper_text or "").strip() or None,
         map_chapters=[c.strip() for c in req.map_chapters if c and c.strip()],
+        extracted_questions=[q.model_dump() for q in req.extracted_questions],
     )
 
     try:
@@ -207,40 +270,25 @@ async def generate_study_material(
         logger.warning("LLM validation error for %s: %s", req.output_kind.value, exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail={"message": str(exc), "validation_errors": exc.errors},
+            detail={
+                "message": "AI response needed extra cleanup and hit a formatting snag. Please click Generate again.",
+                "validation_errors": exc.errors,
+            },
         ) from exc
     except Exception as exc:
         logger.exception("LLM provider failure during %s generation", req.output_kind.value)
-        msg_lower = str(exc).lower()
-        if any(tok in msg_lower for tok in ("503", "unavailable", "overloaded", "high demand")):
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    "Gemini models are temporarily experiencing high demand (503 UNAVAILABLE) "
-                    "even after trying automatic fallback models. Please wait a few seconds and click Generate again."
-                ),
-            ) from exc
-        if any(tok in msg_lower for tok in ("429", "resource_exhausted", "rate limit", "quota")):
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=(
-                    "AI provider rate/quota limit reached (429). Please wait ~30 seconds and retry, "
-                    "or add an OPENAI_API_KEY in backend/.env."
-                ),
-            ) from exc
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"LLM provider error: {type(exc).__name__}: {exc}",
-        ) from exc
+        code, friendly = _friendly_generation_error(exc)
+        raise HTTPException(status_code=code, detail=friendly) from exc
 
     # 4. Resolve PDF crops & web_search_query fallbacks into actual PNG assets
+    _stage("Resolving diagrams, interactive plots & rendering PDF/PPTX...")
     resolved = await resolve_diagrams(
         document=generated_doc,
         ingestion_manifest=req.ingestion_diagrams,
         web_output_dir=_WEB_DIAGRAM_ROOT / request_hash,
     )
 
-    # 5. Assemble TopioRenderPayload, render PDF/PNG/PPTX, and store in cache
+    # 5. Assemble TopioRenderPayload, render PDF/PNG/PPTX, and store in cross-user cache
     meta = GenerationMeta(
         mode=req.mode,
         class_level=req.class_level,
@@ -260,6 +308,18 @@ async def generate_study_material(
         document=resolved.document,
     )
 
+    college_label_parts = [
+        p
+        for p in (
+            req.university,
+            req.branch,
+            f"Sem {req.semester}" if req.semester else "",
+            req.unit_code,
+        )
+        if p and str(p).strip()
+    ]
+    source_label = " · ".join(str(p).strip() for p in college_label_parts) if college_label_parts else None
+
     cached_id = cache_service.store_output(
         request_hash=request_hash,
         input_pdf_hashes=req.input_pdf_hashes,
@@ -273,6 +333,8 @@ async def generate_study_material(
         diagram_manifest=[d.model_dump(mode="json") for d in resolved.diagrams],
         structured_json=resolved.document.model_dump(mode="json"),
         user_id=None if user.is_dev_bypass else user.user_id,
+        chapters=[ch.name for ch in req.chapters],
+        source_label=source_label,
     )
 
     artifacts = await export_service.render_exports(
@@ -296,4 +358,103 @@ async def generate_study_material(
             png_url=artifacts.png_url,
         ),
         payload=payload,
+    )
+
+
+@router.post("/generate", response_model=GenerateResponse, status_code=status.HTTP_200_OK)
+async def generate_study_material(
+    req: GenerateRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    cache_service: CacheService = Depends(get_cache_service),
+    quota_service: QuotaService = Depends(get_quota_service),
+    llm_router: LLMRouter = Depends(get_llm_router),
+    export_service: ExportService = Depends(get_export_service),
+) -> GenerateResponse:
+    return await _execute_generation(
+        req=req,
+        user=user,
+        cache_service=cache_service,
+        quota_service=quota_service,
+        llm_router=llm_router,
+        export_service=export_service,
+    )
+
+
+@router.post("/generate/start", response_model=GenerateJobStartResponse, status_code=status.HTTP_202_ACCEPTED)
+async def start_generation_job(
+    req: GenerateRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    cache_service: CacheService = Depends(get_cache_service),
+    quota_service: QuotaService = Depends(get_quota_service),
+    llm_router: LLMRouter = Depends(get_llm_router),
+    export_service: ExportService = Depends(get_export_service),
+) -> GenerateJobStartResponse:
+    """Start async study-material generation immediately and return a pollable `job_id`."""
+    _prune_old_jobs()
+    job_id = uuid.uuid4().hex[:16]
+    job_record: dict[str, Any] = {
+        "job_id": job_id,
+        "user_id": user.user_id,
+        "status": "queued",
+        "stage": "Checking shared study library cache...",
+        "result": None,
+        "error": None,
+        "error_code": None,
+        "created_at": time.monotonic(),
+    }
+    _GEN_JOBS[job_id] = job_record
+
+    async def _runner() -> None:
+        job_record["status"] = "running"
+        try:
+            res = await _execute_generation(
+                req=req,
+                user=user,
+                cache_service=cache_service,
+                quota_service=quota_service,
+                llm_router=llm_router,
+                export_service=export_service,
+                on_stage=lambda st: job_record.__setitem__("stage", st),
+            )
+            job_record["result"] = res
+            job_record["stage"] = "Completed"
+            job_record["status"] = "completed"
+        except Exception as exc:
+            logger.warning("Async generation job %s failed: %s", job_id, exc)
+            code, friendly = _friendly_generation_error(exc)
+            job_record["error_code"] = code
+            job_record["error"] = friendly
+            job_record["stage"] = "Failed"
+            job_record["status"] = "failed"
+
+    task = asyncio.create_task(_runner())
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
+
+    return GenerateJobStartResponse(
+        job_id=job_id,
+        status="queued",
+        stage=job_record["stage"],
+    )
+
+
+@router.get("/generate/status/{job_id}", response_model=GenerateJobStatusResponse, status_code=status.HTTP_200_OK)
+async def get_generation_job_status(
+    job_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> GenerateJobStatusResponse:
+    """Poll status and result for a generation job started via `POST /v1/generate/start`."""
+    job = _GEN_JOBS.get(job_id)
+    if not job or job.get("user_id") != user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Generation job not found or expired.",
+        )
+    return GenerateJobStatusResponse(
+        job_id=job_id,
+        status=job["status"],
+        stage=job["stage"],
+        result=job.get("result"),
+        error=job.get("error"),
+        error_code=job.get("error_code"),
     )

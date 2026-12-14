@@ -27,6 +27,44 @@ class PromptDiagramItem(StrictBaseModel):
     description: str
 
 
+class ExtractedQuestionItem(StrictBaseModel):
+    question_number: str
+    unit: str = "General"
+    marks: float = 0.0
+    question_text: str
+    topic_tag: str = "Core Concept"
+    has_diagram: bool = False
+    diagram_caption: str = ""
+    page_number: int = 1
+    diagram_id: Optional[str] = None
+
+
+class XeroxPagePreview(StrictBaseModel):
+    page_number: int = Field(..., ge=1)
+    before_url: str
+    after_url: str
+
+
+class XeroxPdfResponse(StrictBaseModel):
+    xerox_id: str
+    filename: str
+    page_count: int = Field(..., ge=1)
+    raw_size_kb: int = Field(..., ge=1)
+    xerox_size_kb: int = Field(..., ge=1)
+    compression_saved_pct: int = 0
+    needs_xerox: bool = True
+    detection_reason: str = ""
+    xerox_pdf_url: str
+    before_preview_url: str
+    after_preview_url: str
+    page_previews: list[XeroxPagePreview] = Field(default_factory=list)
+    extracted_questions: list[ExtractedQuestionItem] = Field(default_factory=list)
+    diagrams: list[DiagramAsset] = Field(default_factory=list)
+    available_pdf_diagrams: list[PromptDiagramItem] = Field(default_factory=list)
+    combined_text_for_prompt: str = ""
+    source_hash: str = ""
+
+
 class IngestResponse(StrictBaseModel):
     combined_hash: str
     pdf_count: int = Field(..., ge=1)
@@ -34,6 +72,8 @@ class IngestResponse(StrictBaseModel):
     diagrams: list[DiagramAsset] = Field(default_factory=list)
     available_pdf_diagrams: list[PromptDiagramItem] = Field(default_factory=list)
     combined_text_for_prompt: str
+    xerox: Optional[XeroxPdfResponse] = None
+    extracted_questions: list[ExtractedQuestionItem] = Field(default_factory=list)
 
 
 class NcertChapterInfo(StrictBaseModel):
@@ -74,3 +114,7 @@ class SyllabusExtractResponse(StrictBaseModel):
     extracted_text: str
     source_filenames: list[str] = Field(default_factory=list)
     source_hashes: list[str] = Field(default_factory=list)
+    xerox: Optional[XeroxPdfResponse] = None
+    extracted_questions: list[ExtractedQuestionItem] = Field(default_factory=list)
+    diagrams: list[DiagramAsset] = Field(default_factory=list)
+    available_pdf_diagrams: list[PromptDiagramItem] = Field(default_factory=list)

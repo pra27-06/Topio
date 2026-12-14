@@ -31,6 +31,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { AssignmentReader } from "@/components/workspace/AssignmentReader";
+import type { CollegeSelectionMeta } from "@/components/workspace/CollegeSyllabusSelector";
 import { MathText } from "@/components/workspace/MathText";
 import { MultiPdfDropzone } from "@/components/workspace/MultiPdfDropzone";
 import { NotesReader } from "@/components/workspace/NotesReader";
@@ -40,15 +41,18 @@ import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import {
   appendHistoryItem,
   DEFAULT_BRANDING,
-  generateOutput,
+  generateOutputWithPolling,
   loadBrandingConfig,
   QuotaExceededError,
   resolveExportUrl,
   saveActiveTestSeries,
+  warmUpBackend,
+  type ExtractedQuestionItem,
   type GenerateResponse,
   type IngestResponse,
+  type XeroxPdfResponse,
 } from "@/lib/api-client";
-import type { CheatSheetDocument, OutputKind } from "@/lib/schemas";
+import type { CheatSheetDocument, DiagramAsset, OutputKind } from "@/lib/schemas";
 
 const SCHOOL_SUBJECT_PRESETS = [
   "Science",
@@ -99,6 +103,15 @@ export default function WorkspacePage() {
   const [syllabusText, setSyllabusText] = useState<string>("");
   const [pyqText, setPyqText] = useState<string>("");
   const [pyqHashes, setPyqHashes] = useState<string[]>([]);
+  const [xeroxResult, setXeroxResult] = useState<XeroxPdfResponse | null>(null);
+  const [extractedQuestions, setExtractedQuestions] = useState<ExtractedQuestionItem[]>([]);
+  const [extraDiagrams, setExtraDiagrams] = useState<DiagramAsset[]>([]);
+  const [collegeMeta, setCollegeMeta] = useState<CollegeSelectionMeta>({
+    university: null,
+    branch: null,
+    semester: null,
+    unit_code: null,
+  });
   const [classLevel, setClassLevel] = useState<number>(10);
   const [subject, setSubject] = useState<string>("Science");
   const [totalMarks, setTotalMarks] = useState<number>(40);
@@ -118,6 +131,7 @@ export default function WorkspacePage() {
   const [applyTestBranding, setApplyTestBranding] = useState(true);
 
   useEffect(() => {
+    void warmUpBackend();
     const loaded = loadBrandingConfig();
     setSavedBranding(loaded);
     setApplyTestBranding(loaded.enabled);
@@ -192,7 +206,8 @@ export default function WorkspacePage() {
   const trimmedSyllabus = syllabusText.trim();
   const hasSyllabus = trimmedSyllabus.length >= 10;
   const hasPdfs = Boolean(ingestResult && ingestResult.documents.length > 0);
-  const hasSources = hasPdfs || hasSyllabus;
+  const hasPyqSource = pyqText.trim().length >= 10 || extractedQuestions.length > 0;
+  const hasSources = hasPdfs || hasSyllabus || hasPyqSource;
 
   // Derived active button out of Output Formats (+ Assignment Solutions for College students)
   const showCollegeAssignments = studioTrack === "college_student";
@@ -263,9 +278,6 @@ export default function WorkspacePage() {
         accountRole === "teacher" && targetKind === "cbse_paper" && applyTestBranding
           ? loadBrandingConfig()
           : DEFAULT_BRANDING;
-      const stageTimer = window.setTimeout(() => {
-        setLoadingStage("Generating & rendering PDF/PPTX...");
-      }, 900);
 
       const inputHashes: string[] = ingestResult
         ? ingestResult.documents.map((d) => d.sha256_hash)
@@ -290,6 +302,17 @@ export default function WorkspacePage() {
         inputHashes.push(`syllabus_${syllabusHash}`);
         chapters.push({ name: cleanTitle, content: trimmedSyllabus });
       }
+      if (!hasPdfs && !hasSyllabus && hasPyqSource) {
+        const qpTitle =
+          syllabusTitle.trim() || xeroxResult?.filename || `${effectiveSubject} Question Paper`;
+        const qpContent = pyqText.trim() || xeroxResult?.combined_text_for_prompt || "";
+        const qpHash =
+          pyqHashes[0] ||
+          xeroxResult?.source_hash ||
+          (await computeTextSha256(qpContent || qpTitle));
+        inputHashes.push(`qpaper_${qpHash}`);
+        chapters.push({ name: qpTitle, content: qpContent || qpTitle });
+      }
 
       const combinedParts: string[] = [];
       if (ingestResult?.combined_text_for_prompt) {
@@ -298,6 +321,9 @@ export default function WorkspacePage() {
       if (hasSyllabus) {
         const cleanTitle = syllabusTitle.trim() || `${effectiveSubject || "Written"} Syllabus`;
         combinedParts.push(`=== WRITTEN SYLLABUS: ${cleanTitle} ===\n${trimmedSyllabus}`);
+      }
+      if (!hasPdfs && !hasSyllabus && hasPyqSource && pyqText.trim()) {
+        combinedParts.push(pyqText.trim());
       }
 
       const activePyqText = mode === "college_ug" && pyqText.trim() ? pyqText.trim() : null;
@@ -317,6 +343,13 @@ export default function WorkspacePage() {
             )
           : [];
 
+      const mergedDiagrams = [
+        ...(ingestResult?.diagrams ?? []),
+        ...extraDiagrams.filter(
+          (ed) => !(ingestResult?.diagrams ?? []).some((d) => d.diagram_id === ed.diagram_id),
+        ),
+      ];
+
       const payloadWithoutBranding = {
         mode,
         class_level: mode === "school_cbse" ? classLevel : null,
@@ -331,15 +364,21 @@ export default function WorkspacePage() {
         reference_paper_text: activePyqText,
         reference_paper_hashes: activePyqHashes,
         ...(activeMapChapters.length > 0 ? { map_chapters: activeMapChapters } : {}),
-        ingestion_diagrams: ingestResult?.diagrams ?? [],
+        ingestion_diagrams: mergedDiagrams,
+        ...(extractedQuestions.length > 0 ? { extracted_questions: extractedQuestions } : {}),
+        ...(mode === "college_ug" && collegeMeta.university ? collegeMeta : {}),
       };
 
-      const res = await generateOutput({
-        ...payloadWithoutBranding,
-        branding,
-      });
+      const res = await generateOutputWithPolling(
+        {
+          ...payloadWithoutBranding,
+          branding,
+        },
+        {
+          onStage: (stage) => setLoadingStage(stage),
+        },
+      );
 
-      window.clearTimeout(stageTimer);
       setResult(res);
       if (res.payload.document.doc_type === "cheat_sheet") {
         setLastCheatSheet(res.payload.document);
@@ -773,6 +812,12 @@ export default function WorkspacePage() {
                 setPyqText={setPyqText}
                 pyqHashes={pyqHashes}
                 setPyqHashes={setPyqHashes}
+                xeroxResult={xeroxResult}
+                setXeroxResult={setXeroxResult}
+                extractedQuestions={extractedQuestions}
+                setExtractedQuestions={setExtractedQuestions}
+                setExtraDiagrams={setExtraDiagrams}
+                onCollegeMetaChange={setCollegeMeta}
               />
             </div>
 

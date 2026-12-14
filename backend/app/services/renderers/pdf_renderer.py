@@ -165,11 +165,15 @@ _BOLD_MD_RE = _re_mod.compile(r"\*\*([^*\n]+?)\*\*")
 _CODE_MD_RE = _re_mod.compile(r"`([^`\n]+?)`")
 
 
+from app.services.llm.text_sanitizer import wrap_bare_latex
+
+
 def _format_rich_text(value: str) -> _Markup:
     """Safely render markdown **bold**, `code`, and real/escaped line breaks outside KaTeX math."""
     if not value:
         return _Markup("")
-    parts = _RICH_MATH_SPLIT_RE.split(str(value))
+    sanitized_val = wrap_bare_latex(str(value))
+    parts = _RICH_MATH_SPLIT_RE.split(sanitized_val)
     out: list[str] = []
     for idx, part in enumerate(parts):
         if not part:

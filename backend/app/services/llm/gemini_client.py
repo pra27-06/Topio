@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import logging
-from typing import Any, Optional
+from typing import Any, Optional, Type, TypeVar
 
 from google import genai
 from google.genai import types
@@ -42,13 +43,13 @@ from app.services.llm.prompts.school_notes import (
 
 logger = logging.getLogger(__name__)
 
-_MIN_GEMINI_OUTPUT_TOKENS = 32768
+_MIN_GEMINI_OUTPUT_TOKENS = 16384
 _THINKING_BUDGET_TOKENS = 512
 _FALLBACK_GEMINI_MODELS = (
     "gemini-3-flash-preview",
-    "gemini-flash-latest",
-    "gemini-3.1-flash-lite-preview",
+    "gemini-2.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-flash-latest",
     "gemini-flash-lite-latest",
 )
 _RETIRED_MODEL_MARKERS = ("404", "not_found", "no longer available")
@@ -209,7 +210,7 @@ def _thinking_config_for_model(
         if low.startswith("gemini-3-") or low.startswith("gemini-3.1-"):
             try:
                 cur_tokens = getattr(config, "max_output_tokens", None) or 0
-                level = "LOW" if cur_tokens >= 16384 else "MINIMAL"
+                level = "LOW" if cur_tokens >= 24576 else "MINIMAL"
                 updates["thinking_config"] = types.ThinkingConfig(thinking_level=level)
             except Exception:
                 pass
@@ -225,7 +226,7 @@ class GeminiLLMClient:
         model: Optional[str] = None,
         max_output_tokens: Optional[int] = None,
         retry_backoff_seconds: float = 1.0,
-        request_timeout_seconds: float = 180.0,
+        request_timeout_seconds: float = 95.0,
     ) -> None:
         settings = get_settings()
         self._model = model or settings.gemini_model
@@ -356,11 +357,11 @@ class GeminiLLMClient:
                     continue
                 raise
 
-        # One short backoff retry pass on the top transient candidates when all models spiked at once.
+        # Backoff retry pass on top transient candidates when spikes hit all models at once.
         if transient_candidates:
-            if self._retry_backoff_seconds > 0:
-                await asyncio.sleep(self._retry_backoff_seconds)
-            for candidate_model in transient_candidates[:3]:
+            for pass_idx, candidate_model in enumerate(transient_candidates[:3]):
+                if self._retry_backoff_seconds > 0:
+                    await asyncio.sleep(min(6.0, self._retry_backoff_seconds * (2 ** pass_idx)))
                 try:
                     return await self._invoke_model(
                         candidate_model=candidate_model,
@@ -379,6 +380,50 @@ class GeminiLLMClient:
         if last_exc is not None:
             raise last_exc
         raise ValueError("Gemini returned an empty response.")
+
+    async def _call_and_parse(
+        self,
+        *,
+        contents: Any,
+        config: types.GenerateContentConfig,
+        model_cls: type[BaseModel],
+    ) -> Any:
+        """Invoke Gemini across fallback models, auto-repairing truncated JSON or switching model on malformed JSON."""
+        candidates = list(dict.fromkeys([self._model, *_FALLBACK_GEMINI_MODELS]))
+        last_exc: Exception | None = None
+        for idx, candidate_model in enumerate(candidates):
+            try:
+                raw_text = await self._invoke_model(
+                    candidate_model=candidate_model,
+                    contents=contents,
+                    config=config,
+                )
+                return normalize_and_validate(raw_text, model_cls)
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                is_retired = any(tok in msg for tok in _RETIRED_MODEL_MARKERS)
+                is_json_malformed = isinstance(exc, json.JSONDecodeError) or "expecting" in msg
+                is_transient = isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or any(
+                    tok in msg for tok in _TRANSIENT_ERROR_MARKERS
+                )
+                if is_retired or is_json_malformed:
+                    logger.warning(
+                        "Gemini '%s' failed (%s); falling back to next model.",
+                        candidate_model,
+                        type(exc).__name__,
+                    )
+                    continue
+                if is_transient:
+                    if self._retry_backoff_seconds > 0 and idx < len(candidates) - 1:
+                        await asyncio.sleep(min(4.0, self._retry_backoff_seconds * (1.5 ** idx)))
+                    logger.warning("Transient Gemini error on '%s': %s", candidate_model, exc)
+                    continue
+                raise
+
+        if last_exc is not None:
+            raise last_exc
+        raise ValueError("Gemini returned no usable output.")
 
     async def generate_school_notes(
         self,
@@ -405,7 +450,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=SCHOOL_NOTES_PROMPT,
@@ -413,8 +458,8 @@ class GeminiLLMClient:
                 max_output_tokens=self._max_output_tokens,
                 response_schema=_to_gemini_response_schema(SchoolNotesDocument),
             ),
+            model_cls=SchoolNotesDocument,
         )
-        return normalize_and_validate(text, SchoolNotesDocument)
 
     async def generate_cheat_sheet(
         self,
@@ -439,7 +484,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=CHEATSHEET_9_16_PROMPT,
@@ -447,8 +492,8 @@ class GeminiLLMClient:
                 max_output_tokens=self._max_output_tokens,
                 response_schema=_to_gemini_response_schema(CheatSheetDocument),
             ),
+            model_cls=CheatSheetDocument,
         )
-        return normalize_and_validate(text, CheatSheetDocument)
 
     async def generate_cbse_paper(
         self,
@@ -477,7 +522,7 @@ class GeminiLLMClient:
             "Your previous output failed CBSE blueprint/arithmetic validation. Fix ALL of these:",
         )
 
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=CBSE_PAPER_PROMPT,
@@ -485,8 +530,8 @@ class GeminiLLMClient:
                 max_output_tokens=self._max_output_tokens,
                 response_schema=CBSE_PAPER_RESPONSE_SCHEMA,
             ),
+            model_cls=CbseQuestionPaperDocument,
         )
-        return normalize_and_validate(text, CbseQuestionPaperDocument)
 
     async def generate_college_notes(
         self,
@@ -511,7 +556,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=COLLEGE_NOTES_PROMPT,
@@ -519,8 +564,8 @@ class GeminiLLMClient:
                 max_output_tokens=self._max_output_tokens,
                 response_schema=COLLEGE_NOTES_RESPONSE_SCHEMA,
             ),
+            model_cls=CollegeNotesDocument,
         )
-        return normalize_and_validate(text, CollegeNotesDocument)
 
     async def enrich_college_topic(
         self,
@@ -555,7 +600,7 @@ class GeminiLLMClient:
             "full pass-by-pass dry_run_trace with real numbers, complete step-by-step derivations & solved_numericals "
             "covering collisions/formulas/edge cases, >= 3 detailed_theory_sections, and Basic/Medium/Hard Q&As."
         )
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=prompt,
             config=_build_generation_config(
                 system_instruction=COLLEGE_NOTES_PROMPT,
@@ -563,8 +608,8 @@ class GeminiLLMClient:
                 max_output_tokens=min(self._max_output_tokens, 32768),
                 response_schema=topic_schema,
             ),
+            model_cls=CollegeTopic,
         )
-        return normalize_and_validate(text, CollegeTopic)
 
     async def generate_assignment_solutions(
         self,
@@ -585,7 +630,7 @@ class GeminiLLMClient:
             "Your previous output failed strict validation. Fix ALL of these issues:",
         )
 
-        text = await self._call_gemini(
+        return await self._call_and_parse(
             contents=user_prompt,
             config=_build_generation_config(
                 system_instruction=ASSIGNMENT_SOLUTION_PROMPT,
@@ -593,8 +638,8 @@ class GeminiLLMClient:
                 max_output_tokens=self._max_output_tokens,
                 response_schema=_to_gemini_response_schema(AssignmentSolutionDocument),
             ),
+            model_cls=AssignmentSolutionDocument,
         )
-        return normalize_and_validate(text, AssignmentSolutionDocument)
 
     async def extract_syllabus_from_image(
         self,

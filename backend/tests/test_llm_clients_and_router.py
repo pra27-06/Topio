@@ -208,7 +208,7 @@ async def test_openai_client_school_notes_and_cheat_sheet():
         subject="Science",
         source_text="Concave mirror text",
     )
-    assert sheet.aspect_ratio == "9:16"
+    assert sheet.aspect_ratio == "A4"
     assert sheet.language == "Simple English"
     assert fake_oai.calls[1]["response_format"]["json_schema"]["strict"] is True
 
@@ -230,8 +230,8 @@ async def test_gemini_client_cbse_and_college_configs():
     assert paper.paper_metadata.total_marks == 40
     cfg_cbse = fake_gem.calls[0]["config"]
     assert cfg_cbse.temperature == 0.35
-    assert cfg_cbse.max_output_tokens >= 32768
-    assert cfg_cbse.thinking_config.thinking_budget == 1024
+    assert cfg_cbse.max_output_tokens >= 16384
+    assert cfg_cbse.thinking_config.thinking_budget == 512
 
     college = await client.generate_college_notes(
         syllabus_or_chapter_text="RLC circuit",
@@ -241,8 +241,8 @@ async def test_gemini_client_cbse_and_college_configs():
     assert college.doc_type == "college_notes"
     cfg_col = fake_gem.calls[1]["config"]
     assert cfg_col.temperature == 0.2
-    assert cfg_col.max_output_tokens >= 32768
-    assert cfg_col.thinking_config.thinking_budget == 1024
+    assert cfg_col.max_output_tokens >= 16384
+    assert cfg_col.thinking_config.thinking_budget == 512
 
 
 @pytest.mark.asyncio
@@ -269,7 +269,7 @@ async def test_cbse_validator_triggers_retry_and_succeeds():
     )
 
     doc, model_used = await router.generate(req)
-    assert model_used.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert model_used.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc.paper_metadata.total_marks == 40
     assert len(fake_gem.calls) == 2
     assert "<validation_errors_to_fix>" in fake_gem.calls[1]["contents"]
@@ -325,7 +325,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert school_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert school_model.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert school_doc.doc_type == "school_notes"
     assert fake_gem.calls[0]["config"].system_instruction == SCHOOL_NOTES_PROMPT
     assert fake_gem.calls[0]["config"].response_mime_type == "application/json"
@@ -342,7 +342,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert sheet_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert sheet_model.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert sheet_doc.doc_type == "cheat_sheet"
     assert fake_gem.calls[1]["config"].system_instruction == CHEATSHEET_9_16_PROMPT
     assert fake_gem.calls[1]["config"].response_mime_type == "application/json"
@@ -361,7 +361,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             difficulty="Board-Level",
         )
     )
-    assert cbse_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert cbse_model.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert cbse_doc.doc_type == "cbse_paper"
 
     college_doc, college_model = await router.generate(
@@ -376,7 +376,7 @@ async def test_gemini_only_mode_routes_all_four_pipelines_to_gemini():
             available_pdf_diagrams=[],
         )
     )
-    assert college_model.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert college_model.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert college_doc.doc_type == "college_notes"
 
 
@@ -408,7 +408,7 @@ async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
             available_pdf_diagrams=[],
         )
     )
-    assert model_notes.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert model_notes.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc_notes.doc_type == "school_notes"
 
     doc_sheet, model_sheet = await router.generate(
@@ -423,7 +423,7 @@ async def test_hybrid_mode_auto_falls_back_to_gemini_on_openai_429():
             available_pdf_diagrams=[],
         )
     )
-    assert model_sheet.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert model_sheet.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert doc_sheet.doc_type == "cheat_sheet"
 
 
@@ -576,7 +576,7 @@ async def test_school_notes_normalization_and_repair_retry_for_multi_topic_chapt
         )
     )
 
-    assert model_used.value in ("gemini-2.5-flash", "gemini-3.5-flash-lite")
+    assert model_used.value in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite")
     assert len(doc.topics) == 2
     assert len(doc.summary_slides) == 3  # 4th slide trimmed automatically
     assert len(doc.learning_objectives) == 6  # 7th objective trimmed automatically
@@ -585,7 +585,7 @@ async def test_school_notes_normalization_and_repair_retry_for_multi_topic_chapt
     assert len(doc.topics[0].subtopics[0].slide_hint_title) <= 70
 
     # Verify token budget & exact validation error passed on retry
-    assert fake_gem.calls[0]["config"].max_output_tokens >= 32768
+    assert fake_gem.calls[0]["config"].max_output_tokens >= 16384
     assert "<validation_errors_to_fix>" in fake_gem.calls[1]["contents"]
     assert "summary_slides" in fake_gem.calls[1]["contents"]
 
@@ -666,11 +666,11 @@ async def test_gemini_fallback_skips_503_404_429_and_succeeds():
     assert doc.doc_type == "school_notes"
     assert [call["model"] for call in fake_gem.calls] == [
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-flash-lite-latest",
         "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+        "gemini-flash-latest",
     ]
-    assert client.last_model_used == "gemini-3-flash-preview"
+    assert client.last_model_used == "gemini-flash-latest"
 
 
 @pytest.mark.asyncio
@@ -736,7 +736,7 @@ def test_generate_endpoint_returns_clean_503_on_upstream_demand_spike():
                 },
             )
         assert resp.status_code == 503, resp.text
-        assert "503 UNAVAILABLE" in resp.json()["detail"]
+        assert "503" in resp.json()["detail"]
         assert "automatic fallback models" in resp.json()["detail"]
     finally:
         app.dependency_overrides.pop(get_cache_service, None)

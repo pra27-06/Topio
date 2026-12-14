@@ -63,15 +63,26 @@ def _resolve_diagram_files(
         found = next((p for p in candidates if p.exists()), None)
 
         if found is None and supabase_client is not None:
-            try:
-                raw = supabase_client.storage.from_("extracted-diagrams").download(asset.storage_path)
-                if raw:
-                    dl_path = scratch_dir / f"{asset.diagram_id}.png"
-                    dl_path.parent.mkdir(parents=True, exist_ok=True)
-                    dl_path.write_bytes(raw)
-                    found = dl_path
-            except Exception:
-                found = None
+            remote_keys = list(
+                dict.fromkeys(
+                    [
+                        asset.storage_path,
+                        f"ncert_shared/{asset.diagram_id}.png",
+                        f"{asset.diagram_id}.png",
+                    ]
+                )
+            )
+            for remote_key in remote_keys:
+                try:
+                    raw = supabase_client.storage.from_("extracted-diagrams").download(remote_key)
+                    if raw:
+                        dl_path = scratch_dir / f"{asset.diagram_id}.png"
+                        dl_path.parent.mkdir(parents=True, exist_ok=True)
+                        dl_path.write_bytes(raw)
+                        found = dl_path
+                        break
+                except Exception:
+                    found = None
 
         if found is not None:
             resolved[asset.diagram_id] = found
@@ -111,6 +122,46 @@ class ExportService:
             needs_render = True
         if is_notes and (pptx_path is None or not pptx_path.exists()):
             needs_render = True
+
+        if needs_render and was_cache_hit and self._sb is not None:
+            try:
+                listed = self._sb.storage.from_("generated-exports").list(path=job_id) or []
+                names = {str(item.get("name") or "") for item in listed if isinstance(item, dict)}
+                has_pdf = "output.pdf" in names
+                has_png = (not is_cheat_sheet) or (
+                    "cheat_sheet_9_16.png" in names or "cheat_sheet_a4.png" in names
+                )
+                has_pptx = (not is_notes) or ("presentation.pptx" in names)
+                if has_pdf and has_png and has_pptx:
+                    pdf_signed = self._sb.storage.from_("generated-exports").create_signed_url(
+                        f"{job_id}/output.pdf", 3600
+                    )
+                    pdf_url_fast = pdf_signed.get("signedURL") or pdf_signed.get("signedUrl")
+                    png_url_fast = None
+                    if is_cheat_sheet:
+                        png_key = "cheat_sheet_9_16.png" if "cheat_sheet_9_16.png" in names else "cheat_sheet_a4.png"
+                        png_signed = self._sb.storage.from_("generated-exports").create_signed_url(
+                            f"{job_id}/{png_key}", 3600
+                        )
+                        png_url_fast = png_signed.get("signedURL") or png_signed.get("signedUrl")
+                    pptx_url_fast = None
+                    if is_notes:
+                        pptx_signed = self._sb.storage.from_("generated-exports").create_signed_url(
+                            f"{job_id}/presentation.pptx", 3600
+                        )
+                        pptx_url_fast = pptx_signed.get("signedURL") or pptx_signed.get("signedUrl")
+                    if pdf_url_fast:
+                        return ExportArtifacts(
+                            job_id=job_id,
+                            pdf_path=None,
+                            png_path=None,
+                            pptx_path=None,
+                            pdf_url=pdf_url_fast,
+                            png_url=png_url_fast,
+                            pptx_url=pptx_url_fast,
+                        )
+            except Exception:
+                pass
 
         if needs_render:
             diagram_map = _resolve_diagram_files(

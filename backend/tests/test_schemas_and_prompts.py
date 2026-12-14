@@ -244,9 +244,19 @@ def _build_valid_college_notes() -> dict:
                 "detailed_theory_sections": [
                     {
                         "heading": "KVL Formulation",
-                        "explanation_latex": "Applying Kirchhoff's Voltage Law around the series loop yields a second-order ODE.",
+                        "explanation_latex": "Applying Kirchhoff's Voltage Law around the series loop yields a second-order linear differential equation.",
                         "key_points": ["Inductor opposes sudden current change", "Capacitor opposes sudden voltage change"],
-                    }
+                    },
+                    {
+                        "heading": "Characteristic Roots & Damping Factor",
+                        "explanation_latex": "The characteristic roots $s_{1,2} = -\\alpha \\pm \\sqrt{\\alpha^2 - \\omega_0^2}$ classify underdamped, critically damped, and overdamped behavior.",
+                        "key_points": ["Neper frequency $\\alpha = R/(2L)$", "Resonant frequency $\\omega_0 = 1/\\sqrt{LC}$"],
+                    },
+                    {
+                        "heading": "Boundary Conditions & Initial Slopes",
+                        "explanation_latex": "Using continuity of inductor current $i(0^+)$ and capacitor voltage $v_C(0^+)$, the integration constants are uniquely determined.",
+                        "key_points": ["$i_L(0^+) = i_L(0^-)$", "$v_C(0^+) = v_C(0^-)$"],
+                    },
                 ],
                 "diagram": {
                     "pdf_diagram_id": None,
@@ -304,6 +314,26 @@ def _build_valid_college_notes() -> dict:
                         "rows": [{"parameter": "Condition", "values": ["$\\alpha < \\omega_0$", "$\\alpha = \\omega_0$"]}],
                         "key_takeaway": "Critical damping settles fastest without overshoot.",
                     }
+                ],
+                "practice_questions": [
+                    {
+                        "difficulty": "Basic",
+                        "question_text_latex": "Define Neper frequency $\\alpha$ and resonant frequency $\\omega_0$ for a series RLC circuit.",
+                        "model_answer_latex": "$\\alpha = R/(2L)$ quantifies exponential decay while $\\omega_0 = 1/\\sqrt{LC}$ sets natural oscillation frequency.",
+                        "marking_points": ["State $\\alpha$ formula", "State $\\omega_0$ formula"],
+                    },
+                    {
+                        "difficulty": "Medium",
+                        "question_text_latex": "What condition gives critical damping in a series RLC circuit?",
+                        "model_answer_latex": "Critical damping occurs when $\\alpha = \\omega_0$, i.e. $R = 2\\sqrt{L/C}$, yielding repeated real roots $s_1 = s_2 = -\\alpha$.",
+                        "marking_points": ["Equate $\\alpha = \\omega_0$", "Express $R$ in terms of $L, C$"],
+                    },
+                    {
+                        "difficulty": "Hard",
+                        "question_text_latex": "Explain why underdamped oscillations overshoot while overdamped responses decay sluggishly.",
+                        "model_answer_latex": "When $\\alpha < \\omega_0$, complex conjugate roots introduce $\\sin(\\omega_d t)$ and $\\cos(\\omega_d t)$ terms causing oscillatory overshoot before settling.",
+                        "marking_points": ["Complex conjugate roots", "Damped natural frequency $\\omega_d$"],
+                    },
                 ],
                 "exam_writing_tip": "Draw the RLC circuit and box the three damping conditions to lock in full 7 marks.",
                 "ppt_slides": [
@@ -368,19 +398,19 @@ def test_all_json_schemas_compile_and_router_matches():
     # Default Settings(llm_provider_mode="hybrid", openai_api_key="") falls back to Gemini
     gemini_default_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="")
     for kind in OutputKind:
-        assert select_model(kind, gemini_default_cfg).value == "gemini-3.5-flash-lite"
+        assert select_model(kind, gemini_default_cfg).value == "gemini-3-flash-preview"
 
     # Placeholder OpenAI key ("sk-...") also falls back to Gemini
     placeholder_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-...")
-    assert select_model(OutputKind.SCHOOL_NOTES, placeholder_cfg).value == "gemini-3.5-flash-lite"
-    assert select_model(OutputKind.CHEAT_SHEET, placeholder_cfg).value == "gemini-3.5-flash-lite"
+    assert select_model(OutputKind.SCHOOL_NOTES, placeholder_cfg).value == "gemini-3-flash-preview"
+    assert select_model(OutputKind.CHEAT_SHEET, placeholder_cfg).value == "gemini-3-flash-preview"
 
     # Hybrid mode with usable OpenAI key routes school_notes & cheat_sheet to gpt-4o-mini
     hybrid_cfg = Settings(llm_provider_mode="hybrid", openai_api_key="sk-proj-validtestkey12345")
     assert select_model(OutputKind.SCHOOL_NOTES, hybrid_cfg).value == "gpt-4o-mini"
     assert select_model(OutputKind.CHEAT_SHEET, hybrid_cfg).value == "gpt-4o-mini"
-    assert select_model(OutputKind.CBSE_PAPER, hybrid_cfg).value == "gemini-3.5-flash-lite"
-    assert select_model(OutputKind.COLLEGE_NOTES, hybrid_cfg).value == "gemini-3.5-flash-lite"
+    assert select_model(OutputKind.CBSE_PAPER, hybrid_cfg).value == "gemini-3-flash-preview"
+    assert select_model(OutputKind.COLLEGE_NOTES, hybrid_cfg).value == "gemini-3-flash-preview"
 
 
 def test_cbse_schema_sync_and_blueprint_validator():
@@ -424,7 +454,7 @@ def test_all_four_prompt_builders():
     assert "CBSE" in CBSE_PAPER_PROMPT
     assert "B.Tech" in COLLEGE_NOTES_PROMPT
     assert "Hinglish" in SCHOOL_NOTES_PROMPT
-    assert "9:16" in CHEAT_SHEET_PROMPT
+    assert "Vertical A4" in CHEAT_SHEET_PROMPT
 
     p1 = build_cbse_user_prompt(
         class_level="Class 10",

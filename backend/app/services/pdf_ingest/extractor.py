@@ -189,14 +189,25 @@ def extract_multiple_pdfs(
     return combined_hash, documents, combined_text
 
 
-def find_sparse_scanned_pages(doc: ExtractedPdfDocument, min_chars: int = 25) -> list[int]:
-    """Return 1-based page numbers whose native text layer is missing or sparse."""
-    sparse: list[int] = []
+def find_sparse_scanned_pages(
+    doc: ExtractedPdfDocument,
+    min_chars: int = 25,
+    pdf_bytes: bytes | None = None,
+) -> list[int]:
+    """Return 1-based page numbers whose native text layer is missing, sparse, photo-heavy, or noisy OCR."""
+    sparse_set: set[int] = set()
     for page in doc.pages:
         compact_len = len("".join((page.text or "").split()))
         if compact_len < min_chars:
-            sparse.append(page.page_number)
-    return sparse
+            sparse_set.add(page.page_number)
+
+    if pdf_bytes is not None:
+        from app.services.pdf_ingest.xerox_enhancer import analyze_pdf_scan_quality
+
+        report = analyze_pdf_scan_quality(pdf_bytes)
+        sparse_set.update(report.scanned_page_numbers)
+
+    return sorted(sparse_set)
 
 
 def render_pdf_pages_as_jpeg(
