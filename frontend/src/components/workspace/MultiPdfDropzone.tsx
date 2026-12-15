@@ -395,6 +395,12 @@ export function MultiPdfDropzone({
       setError("Please upload valid question paper PDFs (or scanned PNG/JPG pages).");
       return;
     }
+    if (pyqFiles.length + valid.length > 3) {
+      setError(
+        "Maximum 3 question paper files allowed (up to 16 pages total). Click Clear to replace existing PYQs.",
+      );
+      return;
+    }
 
     setError(null);
     setExtractingPyq(true);
@@ -414,7 +420,18 @@ export function MultiPdfDropzone({
         setXeroxResult?.(res.xerox);
       }
       if (res.extracted_questions && res.extracted_questions.length > 0) {
-        setExtractedQuestions?.(res.extracted_questions);
+        const mergedQs = [...extractedQuestions];
+        const seen = new Set(
+          mergedQs.map((q) => `${q.question_number}:${q.question_text.slice(0, 60)}`),
+        );
+        for (const q of res.extracted_questions) {
+          const key = `${q.question_number}:${q.question_text.slice(0, 60)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            mergedQs.push(q);
+          }
+        }
+        setExtractedQuestions?.(mergedQs);
       }
       if (res.diagrams && res.diagrams.length > 0) {
         setExtraDiagrams?.(res.diagrams);
@@ -992,6 +1009,8 @@ export function MultiPdfDropzone({
                   setPyqText("");
                   setPyqHashes?.([]);
                   setPyqFiles([]);
+                  setExtractedQuestions?.([]);
+                  setXeroxResult?.(null);
                 }}
                 className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-rose-600"
               >
@@ -1030,7 +1049,7 @@ export function MultiPdfDropzone({
             ) : (
               <div className="space-y-0.5 py-0.5">
                 <p className="text-[11px] font-bold text-slate-800">
-                  Drop University / College PYQ PDF (up to 3) — leave blank if you don&apos;t have one
+                  Drop up to 3 PYQ PDFs (max 16 pages total) — leave blank if you don&apos;t have one
                 </p>
                 <p className="text-[10px] text-slate-500">
                   Calibrates notes, derivations, code &amp; question papers to your exam&apos;s exact difficulty

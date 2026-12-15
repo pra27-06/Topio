@@ -841,8 +841,8 @@ async def test_router_returns_college_notes_gracefully_on_soft_validator_warning
         class_band=ClassBand.COLLEGE,
         subject="ES-201 Computational Methods",
         language="Hinglish",
-        chapters=[{"name": "Unit-2", "content": "Romberg's Algorithm & Simpson's Rule"}],
-        combined_text="Romberg's Algorithm & Simpson's Rule",
+        chapters=[{"name": "Unit-2", "content": "Romberg's Algorithm & Quadrature"}],
+        combined_text="Romberg's Algorithm & Quadrature",
         available_pdf_diagrams=[],
     )
     doc, _ = await router.generate(req)

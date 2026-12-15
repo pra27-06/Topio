@@ -767,6 +767,54 @@ class GeminiLLMClient:
             model_cls=CollegeTopic,
         )
 
+    async def generate_college_topic_group(
+        self,
+        *,
+        topic_id: str,
+        missing_subtopics: list[str],
+        subject_name: str | None,
+        language_mode: str,
+        full_syllabus_text: str,
+        reference_paper_text: str | None = None,
+    ) -> CollegeTopic:
+        """Generate one full-depth CollegeTopic covering specific omitted syllabus subtopics."""
+        topic_schema = copy.deepcopy(COLLEGE_NOTES_RESPONSE_SCHEMA["properties"]["topics"]["items"])
+        sub_list = "\n".join(f"- {sub}" for sub in missing_subtopics)
+        ref_block = (
+            f"\n<matching_unit_pyq_reference>\n{reference_paper_text[:5000]}\n</matching_unit_pyq_reference>"
+            if reference_paper_text
+            else ""
+        )
+        prompt = (
+            f"<subject>{subject_name or 'Engineering / University Course'}</subject>\n"
+            f"<language_mode>{language_mode}</language_mode>\n"
+            f"<assigned_topic_id>{topic_id}</assigned_topic_id>\n"
+            f"<subtopics_to_teach_completely>\n{sub_list}\n</subtopics_to_teach_completely>\n"
+            f"<syllabus_context>\n{full_syllabus_text[:8000]}\n</syllabus_context>"
+            f"{ref_block}\n"
+            "Generate ONE comprehensive, exam-mastery CollegeTopic JSON object teaching ALL listed "
+            "<subtopics_to_teach_completely> thoroughly from zero to university exam 10/10 depth. "
+            "Cover EVERY named method/theorem explicitly — never skip any item in the list! "
+            "Include: clear zero_to_hero_intuition, textbook_definition, key_terms_glossary, "
+            ">= 3 point-wise detailed_theory_sections (covering every listed subtopic), "
+            "step-by-step derivations (e.g. convergence order/error bounds), complete step-by-step "
+            "solved_numericals with real iteration tables, COMPLETE compilable C++ code_examples "
+            "for EVERY method/algorithm where implementation applies (with >= 6 line_by_line_explanation "
+            "items and numerical dry_run_trace), interactive visual_graphs where helpful, "
+            "Basic + Medium + Hard practice_questions (solving matching PYQ questions when present), "
+            "quick_recall, and 3 crisp Simple-English ppt_slides. Strictly stay within these syllabus subtopics."
+        )
+        return await self._call_and_parse(
+            contents=prompt,
+            config=_build_generation_config(
+                system_instruction=COLLEGE_NOTES_PROMPT,
+                temperature=0.2,
+                max_output_tokens=min(max(self._max_output_tokens, 16384), 32768),
+                response_schema=topic_schema,
+            ),
+            model_cls=CollegeTopic,
+        )
+
     async def generate_assignment_solutions(
         self,
         *,

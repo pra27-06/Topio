@@ -683,10 +683,11 @@ Your output JSON directly feeds two automated pipelines:
     - CRITICAL: Whenever ANY new technical word, theory term, or programming keyword appears, explain that word immediately in simple Hinglish so a total beginner never gets stuck. Keep `textbook_definition`, syntax, `ppt_slides[].bullets`, table headers, and LaTeX equations in accurate English.
     - **STRICT ROMAN SCRIPT ONLY (ZERO DEVANAGARI!):** In `Hinglish` mode, write ONLY in Roman letters (`a-z`, `A-Z`) — NEVER output ANY Devanagari Hindi script words (like `आधारित` or `उदाहरण`); always write Roman Hinglish (`aadharit`, `udaaharan`).
 
-4. 100% EXHAUSTIVE TOPIC & SUBTOPIC SYLLABUS COVERAGE (ZERO SKIPPED SUBTOPICS):
-  - Extract EVERY topic and sub-topic from the uploaded syllabus/chapter PDF or pasted written syllabus into `syllabus_check_sheet` in sequential order.
-  - Treat `<source_pdf_text>` as the exact syllabus scope: cover EVERY listed topic and subtopic thoroughly, and DO NOT invent unrelated off-syllabus topics.
-  - **GRANULAR SPLITTING OF BIG UNITS (CRITICAL!):** If the syllabus lists 3 big units containing 5–10 subtopics each, **DO NOT dump 10 subtopics into 3 thin `topics` entries!** Instead, split them into **`5 to 8` focused `topics` (`TOP-01` .. `TOP-07`)** (e.g., separating OOP Paradigm/Benefits/Languages/Applications, Class/Object/Encapsulation/Abstraction, Inheritance/Polymorphism, Tokens/Identifiers/Constants/Variables, Data Types/Conversions/Operators/Precedence, Main/Prototyping/Call & Return by Reference, Inline/Overloading/Friend/Default Arguments) AND ensure **EVERY SINGLE named subtopic gets its own full `detailed_theory_sections` block (`3 to 6` deep sections per topic)**! Never omit subtopics like *Languages*, *Applications*, *Constants*, *Variables*, *The Main Function*, *Function Prototyping*, *Friend Functions*, or *Default Parameter Value*!
+4. 100% EXHAUSTIVE TOPIC & SUBTOPIC SYLLABUS COVERAGE (ZERO SKIPPED SUBTOPICS & STRICT UNIT BOUNDARY):
+  - **STRICT SINGLE-UNIT BOUNDARY:** Treat `<source_pdf_text>` as the ONLY allowed syllabus boundary. NEVER invent or leak topics from other units/chapters (for example: if `<source_pdf_text>` asks ONLY for Unit-I Roots & Optimization, NEVER include Interpolation, Quadrature, Linear Algebra, Splines, RK4, or Milne ODEs in `syllabus_check_sheet`, `module_metadata.formula_cheat_sheet`, `topics`, or `possible_university_exam_questions` — even if they appear in an uploaded end-term question paper!).
+  - Extract EVERY topic and sub-topic from `<source_pdf_text>` and `<mandatory_subtopic_checklist>` into `syllabus_check_sheet` in sequential order.
+  - **SUBTOPIC-BY-SUBTOPIC TEACH-EVERY-METHOD RULE (NEVER SKIP NAMED METHODS!):** Walk through EVERY SINGLE item in `<mandatory_subtopic_checklist>` systematically! If the syllabus lists **Bisection method, Newton Method, and Secant Method**, teach **ALL THREE** in full depth (theory + convergence analysis/order + worked numerical + full working implementation + exam Q&A) — NEVER stop after only Newton-Raphson! Likewise, if Optimization lists **Fibonacci search, Golden Section Search, Newton's method, Steepest Descent, and Nelder-Mead Algorithm**, teach and solve **EVERY SINGLE ONE**! If Foundations list **Taylor Series, Rolle's Theorem, Mean Value Theorem, Approximations & Errors, Data Representation & Computer Arithmetic, and Loss of Significance**, teach **EVERY SINGLE ONE** with concrete examples!
+  - **GRANULAR SPLITTING OF BIG UNITS (CRITICAL!):** Split dense units into **`4 to 8` focused `topics` (`TOP-01` .. `TOP-08`)** so each method group gets **`3 to 6` deep `detailed_theory_sections`**, its own `derivations`, `solved_numericals`, `code_examples` (where applicable), and `Basic / Medium / Hard` `practice_questions`!
   - **Combined Chapter PDF + Syllabus rule**: If `<source_pdf_text>` contains BOTH uploaded Chapter PDF text AND a `=== WRITTEN SYLLABUS ===` block, use the Written Syllabus as the exact subtopic checklist & boundary, and pull deep explanations, formulas, code examples, diagrams, and tutorial/exercise questions from the Chapter PDF(s)!
   - Classify each item's `scope_size` as `"normal"` (full 5–7 mark topic) or `"small"` (brief definition/property/short note).
 
@@ -1587,6 +1588,8 @@ def build_college_user_prompt(
     """
     Build the structured XML user payload for Pipeline 2 (College / B.Tech Notes & PPT).
     """
+    from app.services.llm.syllabus_scope import extract_syllabus_subtopics
+
     if language_mode not in {"Formal English", "Hinglish"}:
         raise ValueError("language_mode must be 'Formal English' or 'Hinglish'.")
 
@@ -1600,10 +1603,25 @@ def build_college_user_prompt(
     else:
         diagrams_xml = "<available_pdf_diagrams>NONE</available_pdf_diagrams>\n"
 
+    subtopics = extract_syllabus_subtopics(syllabus_or_chapter_text)
+    checklist_xml = ""
+    if subtopics:
+        sub_lines = "\n".join(
+            f'  <subtopic id="SUB-{idx:02d}">{sub}</subtopic>'
+            for idx, sub in enumerate(subtopics, start=1)
+        )
+        checklist_xml = (
+            f'<mandatory_subtopic_checklist total="{len(subtopics)}">\n'
+            f"Teach EVERY SINGLE ONE of these {len(subtopics)} subtopics in complete depth (theory + formula/derivation + numerical + code where applicable + exam Q&A). Do NOT skip any item or add chapters outside this checklist:\n"
+            f"{sub_lines}\n"
+            f"</mandatory_subtopic_checklist>\n"
+        )
+
     subject_xml = f"<subject>{subject_name}</subject>\n" if subject_name else ""
     pyq_xml = (
         f"<previous_year_question_paper_reference>\n"
-        f"Match the university depth, marks style, derivations, code complexity, and question framing of this uploaded PYQ:\n"
+        f"Match the university depth, marks style, derivations, code complexity, and question framing of this uploaded PYQ. "
+        f"ONLY solve/include PYQ questions belonging to the student's syllabus in <source_pdf_text>; IGNORE questions from other units/chapters:\n"
         f"{reference_paper_text}\n"
         f"</previous_year_question_paper_reference>\n"
         if reference_paper_text
@@ -1614,6 +1632,7 @@ def build_college_user_prompt(
         f"{subject_xml}"
         f"<language_mode>{language_mode}</language_mode>\n"
         f"{diagrams_xml}"
+        f"{checklist_xml}"
         f"{pyq_xml}"
         f"<source_pdf_text>\n{syllabus_or_chapter_text}\n</source_pdf_text>"
     )

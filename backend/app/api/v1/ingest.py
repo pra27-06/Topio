@@ -71,6 +71,7 @@ _MAX_FILES_PER_REQUEST = 10
 _MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB per PDF
 _MAX_SYLLABUS_FILES = 5
 _MAX_SYLLABUS_BYTES = 15 * 1024 * 1024  # 15 MB per syllabus pic/PDF
+_MAX_PYQ_TOTAL_PAGES = 16  # Total page limit across up to 3 PYQ PDFs
 _IMAGE_MIME_BY_EXT = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -204,10 +205,13 @@ async def _run_xerox_pipeline_on_pdf(
     filename: str,
     parse_questions: bool = True,
     force_clean: bool = True,
+    max_pages: int = 8,
     client: GeminiLLMClient | None = None,
 ) -> tuple[XeroxPdfResponse, ParsedExamPaperPayload, list[tuple[int, bytes]]]:
     """Run shadow-removing Xerox enhancer + sequential Question-by-Question Vision parser."""
-    xerox_res = await asyncio.to_thread(enhance_pdf_to_xerox, pdf_bytes, filename, force=force_clean)
+    xerox_res = await asyncio.to_thread(
+        enhance_pdf_to_xerox, pdf_bytes, filename, max_pages=max_pages, force=force_clean
+    )
     source_hash = hashlib.sha256(pdf_bytes).hexdigest()
 
     parsed_payload = ParsedExamPaperPayload()
@@ -235,13 +239,13 @@ async def _run_xerox_pipeline_on_pdf(
             diag_dir = _INGEST_WORK_ROOT / source_hash / "diagrams"
             parsed_payload, diagrams, prompt_diagrams = await asyncio.wait_for(
                 parse_questions_from_xerox_pages(
-                    cleaned_page_images=xerox_res.cleaned_page_images[:6],
+                    cleaned_page_images=xerox_res.cleaned_page_images[:max(6, max_pages)],
                     filename=filename,
                     diagram_output_dir=diag_dir,
                     storage_prefix=f"extracted-diagrams/{source_hash}",
                     vision_client=client,
                 ),
-                timeout=34.0,
+                timeout=45.0,
             )
             combined_question_text = format_questions_as_text(parsed_payload)
             if parsed_payload.questions:
@@ -540,6 +544,7 @@ async def _extract_uploaded_text_bundle(
     xerox_diagrams = []
     xerox_prompt_diagrams = []
     is_question_paper = "question" in label.lower()
+    total_pdf_pages = 0
 
     for idx, upload in enumerate(files):
         filename = upload.filename or f"{label}_{idx + 1}"
@@ -567,6 +572,17 @@ async def _extract_uploaded_text_bundle(
             except ValueError as exc:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+            if is_question_paper:
+                total_pdf_pages += doc.page_count
+                if total_pdf_pages > _MAX_PYQ_TOTAL_PAGES:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"Uploaded question papers total {total_pdf_pages} pages. "
+                            f"Maximum {_MAX_PYQ_TOTAL_PAGES} pages allowed across up to {max_files} PYQ PDFs."
+                        ),
+                    )
+
             sparse_pages = find_sparse_scanned_pages(doc, pdf_bytes=content)
             extracted = (doc.full_text or "").replace("\x00", "").strip()
             noisy_ocr = bool(extracted) and _measure_text_noise_ratio(extracted) >= 0.20
@@ -581,6 +597,7 @@ async def _extract_uploaded_text_bundle(
                     filename=filename,
                     parse_questions=is_question_paper,
                     force_clean=bool(sparse_pages or noisy_ocr),
+                    max_pages=max_scan_pages,
                     client=_get_vision_client() if is_question_paper else None,
                 )
                 if xerox_result is None:

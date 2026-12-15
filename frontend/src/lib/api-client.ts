@@ -183,7 +183,7 @@ async function fetchWithRetry(
   const rawMsg = lastError instanceof Error ? lastError.message : "";
   if (rawMsg.toLowerCase().includes("abort")) {
     throw new Error(
-      "The file took longer than expected to analyze. Try uploading 1–4 pages at a time or retry — processed PDFs load instantly.",
+      "The file took longer than expected to analyze. Keep question paper bundles within 16 pages total across up to 3 PDFs and retry — processed files are cached.",
     );
   }
   throw new Error(
@@ -592,7 +592,7 @@ async function uploadExtractBundle(
   endpoint: "/v1/pdfs/syllabus-extract" | "/v1/pdfs/pyq-extract",
   files: File[],
   fallbackError: string,
-  options?: { onStatus?: (msg: string) => void },
+  options?: { onStatus?: (msg: string) => void; timeoutMs?: number },
 ): Promise<SyllabusExtractResponse> {
   const form = new FormData();
   for (const file of files) {
@@ -603,7 +603,7 @@ async function uploadExtractBundle(
     method: "POST",
     headers: authHeaders,
     body: form,
-  }, { maxAttempts: 3, timeoutMs: 65_000, onStatus: options?.onStatus });
+  }, { maxAttempts: 3, timeoutMs: options?.timeoutMs ?? 95_000, onStatus: options?.onStatus });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(cleanDisplayErrorMessage(err, fallbackError));
@@ -627,12 +627,73 @@ export async function extractPyqFiles(
   files: File[],
   options?: { onStatus?: (msg: string) => void },
 ): Promise<SyllabusExtractResponse> {
-  return uploadExtractBundle(
-    "/v1/pdfs/pyq-extract",
-    files,
-    "Failed to extract text from question paper PDF.",
-    options,
-  );
+  if (files.length <= 1) {
+    return uploadExtractBundle(
+      "/v1/pdfs/pyq-extract",
+      files,
+      "Failed to extract text from question paper PDF.",
+      { ...options, timeoutMs: 110_000 },
+    );
+  }
+
+  // Process multi-PDF PYQ uploads one file at a time to avoid single-request timeouts across 12-16 pages
+  const combinedTexts: string[] = [];
+  const allFilenames: string[] = [];
+  const allHashes: string[] = [];
+  const allQuestions: ExtractedQuestionItem[] = [];
+  const allDiagrams: DiagramAsset[] = [];
+  const allPromptDiagrams: { id: string; description: string }[] = [];
+  let firstTitle = "";
+  let latestXerox: XeroxPdfResponse | null = null;
+  let totalPages = 0;
+
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i];
+    options?.onStatus?.(`Analyzing question paper ${i + 1} of ${files.length} (${file.name})...`);
+    const single = await uploadExtractBundle(
+      "/v1/pdfs/pyq-extract",
+      [file],
+      `Failed to extract text from ${file.name}.`,
+      { timeoutMs: 110_000 },
+    );
+    totalPages += single.xerox?.page_count ?? 0;
+    if (totalPages > 16) {
+      throw new Error(
+        `Uploaded question papers total ${totalPages} pages. Please keep the bundle within 16 pages total across up to 3 PYQ PDFs.`,
+      );
+    }
+    if (!firstTitle && single.extracted_title) {
+      firstTitle = single.extracted_title;
+    }
+    if (single.extracted_text) {
+      combinedTexts.push(single.extracted_text);
+    }
+    allFilenames.push(...(single.source_filenames ?? []));
+    allHashes.push(...(single.source_hashes ?? []));
+    if (single.extracted_questions?.length) {
+      allQuestions.push(...single.extracted_questions);
+    }
+    if (single.diagrams?.length) {
+      allDiagrams.push(...single.diagrams);
+    }
+    if (single.available_pdf_diagrams?.length) {
+      allPromptDiagrams.push(...single.available_pdf_diagrams);
+    }
+    if (single.xerox) {
+      latestXerox = single.xerox;
+    }
+  }
+
+  return {
+    extracted_title: firstTitle,
+    extracted_text: combinedTexts.join("\n\n"),
+    source_filenames: Array.from(new Set(allFilenames)),
+    source_hashes: Array.from(new Set(allHashes)),
+    xerox: latestXerox,
+    extracted_questions: allQuestions,
+    diagrams: allDiagrams,
+    available_pdf_diagrams: allPromptDiagrams,
+  };
 }
 
 export async function getNcertCatalog(

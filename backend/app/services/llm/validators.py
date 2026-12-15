@@ -111,6 +111,14 @@ _CODE_IMPLEMENTATION_SUBJECT_MARKERS = (
     "array",
     "string",
     "matrix",
+    "bisection",
+    "newton",
+    "secant",
+    "fibonacci",
+    "golden section",
+    "steepest",
+    "nelder",
+    "implementation",
 )
 _QUANT_TOPIC_MARKERS = (
     "derivation",
@@ -140,7 +148,7 @@ _QUANT_TOPIC_MARKERS = (
     "polyphase",
 )
 _ALGORITHM_LABEL_RE = re.compile(
-    r"\b([A-Za-z][A-Za-z0-9\+\-]{2,}\s+(?:Sort|Search|Hashing|Traversal|Tree|List|Queue|Stack|Query|Algorithm))\b",
+    r"\b([A-Za-z][A-Za-z0-9\+\-]{2,}\s+(?:Sort|Search|Hashing|Traversal|Tree|List|Queue|Stack|Query|Algorithm|Method|Descent))\b",
     re.I,
 )
 
@@ -437,7 +445,25 @@ def validate_college_topic(
         named_algos = []
         for match in _ALGORITHM_LABEL_RE.finditer(topic_surface):
             phrase = re.sub(r"\s+", " ", match.group(1).strip().lower())
-            if phrase.startswith(("external ", "internal ", "stability ", "sorting ", "searching ")):
+            if phrase.startswith(
+                (
+                    "external ",
+                    "internal ",
+                    "stability ",
+                    "sorting ",
+                    "searching ",
+                    "direct ",
+                    "iterative ",
+                    "graphical ",
+                    "analytical ",
+                    "numerical ",
+                    "standard ",
+                    "conventional ",
+                    "given ",
+                    "general ",
+                    "simple ",
+                )
+            ):
                 continue
             named_algos.append(phrase)
         distinct_algos = list(dict.fromkeys(named_algos))
@@ -586,8 +612,17 @@ def _missing_syllabus_items(doc: CollegeNotesDocument) -> list[str]:
     return errors
 
 
-def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
-    """Verify syllabus check-sheet completeness, zero-placeholder code, derivations/numericals, Q&A tiers, and slides."""
+def validate_college_notes(
+    doc: CollegeNotesDocument,
+    *,
+    source_syllabus_text: str | None = None,
+) -> list[str]:
+    """Verify syllabus check-sheet completeness, strict unit boundary, zero-placeholder code, derivations/numericals, Q&A tiers, and slides."""
+    from app.services.llm.syllabus_scope import (
+        find_missing_syllabus_subtopics,
+        is_topic_on_syllabus,
+    )
+
     errors: list[str] = []
     if not doc.syllabus_check_sheet:
         errors.append("syllabus_check_sheet must not be empty")
@@ -596,6 +631,18 @@ def validate_college_notes(doc: CollegeNotesDocument) -> list[str]:
         errors.extend(topic_errs)
 
     errors.extend(_missing_syllabus_items(doc))
+
+    if source_syllabus_text and len(source_syllabus_text.strip()) >= 15:
+        for topic in doc.topics:
+            if not is_topic_on_syllabus(topic, source_syllabus_text):
+                errors.append(
+                    f"Off-syllabus topic '{topic.topic_title}' falls outside the student's entered syllabus/unit; remove off-syllabus chapters."
+                )
+        for missing_sub in find_missing_syllabus_subtopics(doc, source_syllabus_text):
+            errors.append(
+                f"Missing requested syllabus subtopic '{missing_sub}' — teach it with explanation, numerical/derivation, code (if applicable), and Q&A."
+            )
+
     return errors
 
 

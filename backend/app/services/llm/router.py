@@ -29,6 +29,13 @@ from app.services.edudel_service import fetch_edudel_pattern_context
 from app.services.pyq_dataset_service import fetch_dataset_pyq_exemplars
 from app.services.llm.gemini_client import GeminiLLMClient
 from app.services.llm.openai_client import OpenAILLMClient
+from app.services.llm.syllabus_scope import (
+    extract_clean_syllabus_text,
+    filter_pyq_questions_for_syllabus,
+    filter_raw_pyq_text_for_syllabus,
+    find_missing_syllabus_subtopics,
+    prune_off_syllabus_college_sections,
+)
 from app.services.llm.validators import (
     find_sparse_college_topics,
     validate_assignment_solutions,
@@ -66,15 +73,27 @@ class RouterRequest:
     extracted_questions: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _format_verified_questions_block(questions: list[dict[str, Any]]) -> str:
-    """Build deterministic Q1..Qn coverage block so Notes / Cheat Sheets / Papers cover every subpart."""
+def _format_verified_questions_block(
+    questions: list[dict[str, Any]],
+    *,
+    scoped_unit_only: bool = False,
+) -> str:
+    """Build deterministic Q1..Qn coverage block so Notes / Cheat Sheets / Papers cover matching questions."""
     if not questions:
         return ""
-    lines = [
-        f'<verified_exam_questions_sequential total="{len(questions)}">',
-        "MANDATORY INSTRUCTION: Cover and solve EVERY SINGLE ONE of these verified exam questions in exact sequential order "
+    header_tag = "matching_unit_pyq_questions" if scoped_unit_only else "verified_exam_questions_sequential"
+    instruction = (
+        "MANDATORY INSTRUCTION: These PYQ questions from the student's uploaded exam paper match the student's entered syllabus/unit. "
+        "Solve EVERY SINGLE ONE of these matching questions step-by-step inside the corresponding syllabus topic's solved_numericals / derivations / practice_questions (with diagram_id if present). "
+        "Do NOT add questions or topics from OTHER units/chapters outside <source_pdf_text>!"
+        if scoped_unit_only
+        else "MANDATORY INSTRUCTION: Cover and solve EVERY SINGLE ONE of these verified exam questions in exact sequential order "
         "(Q1 to QN — including every sub-part like (a), (b), (c)). Include step-by-step solutions, tree/graph traces, C/C++ algorithms, "
-        "marking breakdown, and underlying theory. Attach referenced diagram_id crops via `diagram.pdf_diagram_id`. NEVER skip any sub-question!",
+        "marking breakdown, and underlying theory. Attach referenced diagram_id crops via `diagram.pdf_diagram_id`. NEVER skip any sub-question!"
+    )
+    lines = [
+        f'<{header_tag} total="{len(questions)}">',
+        instruction,
     ]
     for q in questions:
         qno = q.get("question_number", "")
@@ -85,8 +104,27 @@ def _format_verified_questions_block(questions: list[dict[str, Any]]) -> str:
         diag = q.get("diagram_id")
         diag_tag = f' diagram_id="{diag}"' if diag else ""
         lines.append(f'  <q id="{qno}" unit="{unit}" marks="{marks}" topic="{tag}"{diag_tag}>{text}</q>')
-    lines.append("</verified_exam_questions_sequential>")
+    lines.append(f"</{header_tag}>")
     return "\n".join(lines)
+
+
+def _has_explicit_syllabus_boundary(req: RouterRequest) -> bool:
+    """Return True when the student provided a specific unit/chapter syllabus alongside optional PYQs."""
+    if req.output_kind == OutputKind.CBSE_PAPER:
+        return False
+    combined = (req.combined_text or "").strip()
+    ref = (req.reference_paper_text or "").strip()
+    if "=== WRITTEN SYLLABUS" in combined:
+        return True
+    if ref and combined and combined != ref:
+        return True
+    if req.chapters and combined and not combined.lstrip().startswith(("=== VERIFIED", "END TERM EXAMINATION")):
+        # Treat chapter PDFs or catalog unit selections accompanied by PYQ uploads as scoped syllabi
+        if req.extracted_questions or ref:
+            return True
+        if len(combined) <= 4500:
+            return True
+    return False
 
 
 def is_usable_openai_key(api_key: str) -> bool:
@@ -176,17 +214,55 @@ class LLMRouter:
         repair_errors: list[str] | None = None,
     ) -> tuple[DocumentUnion, list[str]]:
         kind = req.output_kind
-        q_seq_block = _format_verified_questions_block(req.extracted_questions)
-        effective_combined_text = (
-            f"{req.combined_text}\n\n{q_seq_block}".strip()
-            if q_seq_block
-            else req.combined_text
+        scoped_syllabus = _has_explicit_syllabus_boundary(req)
+        syllabus_scope_text = (
+            extract_clean_syllabus_text(req.combined_text) if scoped_syllabus else ""
         )
-        effective_ref_text = (
-            f"{q_seq_block}\n\n{req.reference_paper_text or ''}".strip()
-            if q_seq_block
-            else req.reference_paper_text
-        )
+        matched_questions: list[dict[str, Any]] = []
+
+        if scoped_syllabus and syllabus_scope_text:
+            effective_combined_text = req.combined_text
+            if req.extracted_questions:
+                matched_questions, skipped_questions = filter_pyq_questions_for_syllabus(
+                    req.extracted_questions,
+                    syllabus_scope_text,
+                    req.subject,
+                )
+                if matched_questions:
+                    effective_ref_text = _format_verified_questions_block(
+                        matched_questions, scoped_unit_only=True
+                    )
+                else:
+                    filtered_raw = filter_raw_pyq_text_for_syllabus(
+                        req.reference_paper_text or "", syllabus_scope_text
+                    )
+                    effective_ref_text = filtered_raw or (
+                        "Uploaded PYQ contained questions from other units "
+                        f"({len(skipped_questions)} skipped). Match university exam difficulty/rigor "
+                        "while teaching ONLY topics explicitly listed in <source_pdf_text>."
+                    )
+            elif req.reference_paper_text:
+                filtered_raw = filter_raw_pyq_text_for_syllabus(
+                    req.reference_paper_text, syllabus_scope_text
+                )
+                effective_ref_text = filtered_raw or (
+                    "Match the university exam difficulty & rigor from the uploaded PYQ while "
+                    "teaching ONLY topics explicitly listed in <source_pdf_text>."
+                )
+            else:
+                effective_ref_text = req.reference_paper_text
+        else:
+            q_seq_block = _format_verified_questions_block(req.extracted_questions)
+            effective_combined_text = (
+                f"{req.combined_text}\n\n{q_seq_block}".strip()
+                if q_seq_block
+                else req.combined_text
+            )
+            effective_ref_text = (
+                f"{q_seq_block}\n\n{req.reference_paper_text or ''}".strip()
+                if q_seq_block
+                else req.reference_paper_text
+            )
 
         if kind == OutputKind.SCHOOL_NOTES:
             if req.class_level is None:
@@ -290,6 +366,8 @@ class LLMRouter:
             return doc, validate_cbse_paper_blueprint(doc, expected_total_marks=req.total_marks)
 
         if kind == OutputKind.COLLEGE_NOTES:
+            from app.schemas.college_notes import SyllabusCheckItem
+
             gemini = self._get_gemini()
             doc = await gemini.generate_college_notes(
                 syllabus_or_chapter_text=effective_combined_text,
@@ -299,6 +377,64 @@ class LLMRouter:
                 reference_paper_text=effective_ref_text,
                 repair_errors=repair_errors,
             )
+
+            # 1. Strip any leaked off-syllabus chapters/formulas/exam Qs when an explicit unit/syllabus boundary was provided
+            if syllabus_scope_text:
+                prune_off_syllabus_college_sections(doc, syllabus_scope_text)
+
+            # 2. Generate any omitted requested syllabus subtopics in parallel so ZERO methods get skipped
+            if syllabus_scope_text and repair_errors is None and hasattr(gemini, "generate_college_topic_group"):
+                missing_subs = find_missing_syllabus_subtopics(doc, syllabus_scope_text)
+                if missing_subs:
+                    chunks = [
+                        missing_subs[i : i + 3]
+                        for i in range(0, min(len(missing_subs), 12), 3)
+                    ]
+                    logger.info(
+                        "Generating %d missing syllabus subtopic group(s) in parallel for %s: %s",
+                        len(chunks),
+                        req.subject,
+                        missing_subs,
+                    )
+                    start_idx = len(doc.topics) + 1
+                    try:
+                        extra_topics = await asyncio.wait_for(
+                            asyncio.gather(
+                                *(
+                                    gemini.generate_college_topic_group(
+                                        topic_id=f"TOP-{start_idx + offset:02d}",
+                                        missing_subtopics=chunk,
+                                        subject_name=req.subject,
+                                        language_mode=req.language,
+                                        full_syllabus_text=syllabus_scope_text,
+                                        reference_paper_text=effective_ref_text,
+                                    )
+                                    for offset, chunk in enumerate(chunks)
+                                ),
+                                return_exceptions=True,
+                            ),
+                            timeout=45.0,
+                        )
+                        for chunk, res in zip(chunks, extra_topics):
+                            if isinstance(res, Exception):
+                                logger.warning("Missing subtopic group generation failed (%s): %s", chunk, res)
+                            else:
+                                res.topic_id = f"TOP-{len(doc.topics) + 1:02d}"
+                                doc.topics.append(res)
+                                for sub_label in chunk:
+                                    doc.syllabus_check_sheet.append(
+                                        SyllabusCheckItem(
+                                            item_id=f"CHK-{len(doc.syllabus_check_sheet) + 1:02d}",
+                                            topic_name=res.topic_title[:80],
+                                            subtopic_name=sub_label[:120],
+                                            scope_size="normal",
+                                            exam_priority="High",
+                                            checked=False,
+                                        )
+                                    )
+                    except Exception as gap_exc:
+                        logger.warning("Parallel missing-subtopic generation timed out/skipped: %s", gap_exc)
+
             sparse = find_sparse_college_topics(doc)
             if sparse and repair_errors is None and hasattr(gemini, "enrich_college_topic"):
                 indices = list(sparse.keys())[:2]
@@ -332,7 +468,7 @@ class LLMRouter:
                             doc.topics[idx] = res
                 except Exception as enrich_exc:
                     logger.warning("Parallel CollegeTopic enrichment timed out/skipped: %s", enrich_exc)
-            return doc, validate_college_notes(doc)
+            return doc, validate_college_notes(doc, source_syllabus_text=syllabus_scope_text or None)
 
         if kind == OutputKind.ASSIGNMENT_SOLUTIONS:
             doc = await self._get_gemini().generate_assignment_solutions(
